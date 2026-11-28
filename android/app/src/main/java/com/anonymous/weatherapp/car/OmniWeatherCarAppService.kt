@@ -1072,10 +1072,25 @@ private fun fetchRadarTileMosaic(lat: Double, lon: Double, timestamp: Long): Lis
   for ((dx, dy) in offsets) {
     val x = centerTile.first + dx
     val y = centerTile.second + dy
-    val bitmap = fetchRadarTileBitmap(zoom, x, y, timestamp) ?: continue
+    val bitmap = fetchRadarTileBitmapWithRetry(zoom, x, y, timestamp)
+    // A neighboring tile alone is not an honest location-centered radar
+    // snapshot. Require the central tile, while allowing edge tiles to fail.
+    if (bitmap == null && dx == 0 && dy == 0) {
+      tiles.forEach { runCatching { it.bitmap.recycle() } }
+      return emptyList()
+    }
+    if (bitmap == null) continue
     tiles.add(RadarTileBitmap(x, y, bitmap))
   }
   return tiles
+}
+
+private fun fetchRadarTileBitmapWithRetry(zoom: Int, x: Int, y: Int, timestamp: Long): Bitmap? {
+  repeat(2) { attempt ->
+    fetchRadarTileBitmap(zoom, x, y, timestamp)?.let { return it }
+    if (attempt == 0) Thread.sleep(300L)
+  }
+  return null
 }
 
 private fun fetchRadarTileBitmap(zoom: Int, x: Int, y: Int, timestamp: Long): Bitmap? {
