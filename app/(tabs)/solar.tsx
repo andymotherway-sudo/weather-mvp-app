@@ -534,18 +534,19 @@ export default function SolarScreen() {
         </View>
 
         <View style={styles.spaceMetricGrid}>
-          <OmniMetricTile label="Transparency" value={aerosols} hint="Aerosol context" tone="#67E8F9" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile label="Visibility" value={formatVisibility(cloudHour?.visibilityM)} hint="At best window" tone="#93C5FD" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile label="Wind" value={formatWind(cloudHour?.windMps)} hint={cloudHour?.gustMps != null ? `Gusts ${formatWind(cloudHour.gustMps)}` : 'At best window'} tone="#7DD3FC" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile label="Temperature" value={formatTemperature(cloudHour?.temperatureC)} hint={cloudHour?.humidityPct != null ? `${Math.round(cloudHour.humidityPct)}% humidity` : 'At best window'} tone="#FB923C" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile label="Sky glow" value={skyGlow} hint={astro?.site?.bortleLabel ?? 'Site context'} tone="#C4B5FD" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile label="Moon" value={moon} hint={astro?.moonPhaseLabel ?? 'Moonlight'} tone="#E2E8F0" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Transparency" value={aerosols} hint="Aerosol context" tone="#67E8F9" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Visibility" value={formatVisibility(cloudHour?.visibilityM)} hint="At best window" tone="#93C5FD" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Wind" value={formatWind(cloudHour?.windMps)} hint={cloudHour?.gustMps != null ? `Gusts ${formatWind(cloudHour.gustMps)}` : 'At best window'} tone="#7DD3FC" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Temperature" value={formatTemperature(cloudHour?.temperatureC)} hint={cloudHour?.humidityPct != null ? `${Math.round(cloudHour.humidityPct)}% humidity` : 'At best window'} tone="#FB923C" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Sky glow" value={skyGlow} hint={astro?.site?.bortleLabel ?? 'Site context'} tone="#C4B5FD" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Moon" value={moon} hint={astro?.moonPhaseLabel ?? 'Moonlight'} tone="#E2E8F0" style={styles.spaceDashboardMetric} />
           <OmniMetricTile
             label="Kp"
             value={kpValue}
             hint={data ? kpNarrative(data.kp) : 'Space weather pending'}
             tone="#FBBF24"
             style={styles.spaceDashboardMetric}
+            compact
           />
           <OmniMetricTile
             label="Aurora"
@@ -553,6 +554,7 @@ export default function SolarScreen() {
             hint="Simple viewing likelihood"
             tone="#67E8F9"
             style={styles.spaceDashboardMetric}
+            compact
           />
         </View>
       </View>
