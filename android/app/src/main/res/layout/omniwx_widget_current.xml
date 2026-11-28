@@ -15,7 +15,7 @@
     <TextView
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
-      android:text="LOC"
+      android:text="OMNIwx"
       android:textColor="#7dd3fc"
       android:textSize="10sp"
       android:textStyle="bold" />
@@ -64,7 +64,7 @@
         android:text="--"
         android:textColor="#ffffff"
         android:textSize="44sp"
-        android:textStyle="normal" />
+        android:textStyle="bold" />
 
       <TextView
         android:id="@+id/widget_secondary"
@@ -84,7 +84,16 @@
       android:contentDescription="@null" />
   </LinearLayout>
 
+  <ImageView
+    android:id="@+id/widget_trend"
+    android:layout_width="match_parent"
+    android:layout_height="54dp"
+    android:layout_marginTop="4dp"
+    android:contentDescription="@null"
+    android:scaleType="fitXY" />
+
   <LinearLayout
+    android:id="@+id/widget_metrics"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
@@ -118,7 +127,49 @@
       android:textStyle="bold" />
   </LinearLayout>
 
+  <LinearLayout
+    android:id="@+id/widget_detail_metrics"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="7dp"
+    android:background="@drawable/omniwx_widget_panel"
+    android:orientation="horizontal">
+
+    <TextView
+      android:id="@+id/widget_wind_metric"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:text="Wind --"
+      android:textColor="#e0f2fe"
+      android:textSize="11sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_humidity_metric"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="center"
+      android:text="RH --"
+      android:textColor="#a5f3fc"
+      android:textSize="10sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_dew_metric"
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="end"
+      android:text="Dew --"
+      android:textColor="#bae6fd"
+      android:textSize="10sp"
+      android:textStyle="bold" />
+  </LinearLayout>
+
   <TextView
+    android:id="@+id/widget_divider"
     android:layout_width="match_parent"
     android:layout_height="1dp"
     android:layout_marginTop="8dp"

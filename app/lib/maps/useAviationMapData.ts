@@ -369,13 +369,35 @@ function decorateHazard(fc: GeoJsonFeatureCollection, fallbackLabel: string) {
 }
 
 function decoratePireps(fc: GeoJsonFeatureCollection) {
-  return decorateFeatures(fc, (feature) => {
+  return decorateFeatures(fc, (feature, idx) => {
+    const props = feature?.properties ?? {};
     const text = featureText(feature);
     const urgency = text.includes('uua') || text.includes('urgent');
     const meta = iconMetaFromText(text, urgency ? 'UUA' : 'UA');
+    const { hazardKey, hazardType, hazardShort } = hazardMeta(props, text);
+    const { baseFt, topFt } = deriveAltitudes(props);
+    const validFrom = parseIso(props?.validTimeFrom ?? props?.validTime ?? props?.receiptTime);
+    const validTime = parseIso(props?.validTime ?? props?.validTimeFrom ?? props?.receiptTime);
+    const expiresTime = parseIso(props?.validTimeTo ?? props?.expireTime ?? props?.expirationTime);
+    const issuedTime = parseIso(props?.issueTime ?? props?.issuedTime ?? props?.receiptTime);
+    const rawFeatureId = String(feature?.id ?? props?.id ?? props?.reportId ?? `pirep-${idx}`);
 
     return {
       ...meta,
+      sourceProduct: 'PIREP',
+      productKey: 'pirep',
+      hazardKey,
+      hazardType,
+      baseFt,
+      topFt,
+      altitudeLabel: altitudeLabel(baseFt, topFt),
+      issuedTime,
+      validFrom,
+      validTime,
+      expiresTime,
+      validKey: validTime ?? validFrom ?? expiresTime ?? issuedTime ?? rawFeatureId,
+      rawFeatureId,
+      iconLabel: hazardShort === 'OTHER' ? (urgency ? 'UUA' : 'UA') : hazardShort,
       iconRadius: urgency ? 8 : 7,
       iconStrokeColor: urgency ? '#fde68a' : 'rgba(2,6,23,0.95)',
       iconStrokeWidth: urgency ? 1.6 : 1.2,
@@ -474,6 +496,7 @@ async function fetchWorkerAviationOverlays() {
   return {
     products: json.products as Record<string, any>,
     errors: Array.isArray(json.errors) ? json.errors.map(String) : [],
+    updatedAt: typeof json.updatedAt === 'string' ? json.updatedAt : null,
   };
 }
 
@@ -485,11 +508,13 @@ export function useAviationMapData(enabled: boolean) {
   const [metar, setMetar] = useState<GeoJsonFeatureCollection>(EMPTY_FC);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   useEffect(() => {
     if (!enabled) {
       setLoading(false);
       setError(null);
+      setUpdatedAt(null);
       return;
     }
 
@@ -510,6 +535,7 @@ export function useAviationMapData(enabled: boolean) {
           setPirep(normalizeFeatureCollection(worker.products.pirep, 'pirep'));
           setMetar(normalizeFeatureCollection(worker.products.metar, 'metar'));
           setError(worker.errors.length ? `Partial aviation data: ${worker.errors.join(' / ')}` : null);
+          setUpdatedAt(worker.updatedAt);
           return;
         } catch {
           // Fall back to direct AWC calls for older worker deployments or transient worker failures.
@@ -564,9 +590,11 @@ export function useAviationMapData(enabled: boolean) {
         } else {
           setError(null);
         }
+        setUpdatedAt(new Date().toISOString());
       } catch (err: any) {
         if (cancelled) return;
         setError(err?.message ?? 'Failed to load aviation overlays');
+        setUpdatedAt(null);
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -605,18 +633,32 @@ export function useAviationMapData(enabled: boolean) {
       }),
     [gairmet, airsigmet, cwa]
   );
+  const allAdvisories = useMemo(
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: [...allHazards.features, ...pireps.features],
+    }),
+    [allHazards, pireps],
+  );
   const validTimes = useMemo(() => {
-    const values = new Set<string>();
+    // PIREPs are observed reports, not forecast-valid advisory polygons. Keep
+    // their per-report timestamps out of this control so it describes only
+    // the forecast validity period and cannot show duplicate clock labels.
+    const values = new Map<number, string>();
     allHazards.features.forEach((feature) => {
       const key = feature?.properties?.validKey;
-      if (typeof key === 'string' && Number.isFinite(Date.parse(key))) values.add(key);
+      const timestamp = typeof key === 'string' ? Date.parse(key) : Number.NaN;
+      if (!Number.isFinite(timestamp)) return;
+      const minute = Math.floor(timestamp / 60_000);
+      if (!values.has(minute)) values.set(minute, key);
     });
-    return Array.from(values).sort((a, b) => Date.parse(a) - Date.parse(b));
+    return Array.from(values.values()).sort((a, b) => Date.parse(a) - Date.parse(b));
   }, [allHazards]);
 
   return {
     loading,
     error,
+    updatedAt,
     turbulence,
     icing,
     advisories,
@@ -624,6 +666,7 @@ export function useAviationMapData(enabled: boolean) {
     pireps,
     metars,
     allHazards,
+    allAdvisories,
     validTimes,
   };
 }

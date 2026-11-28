@@ -6,9 +6,10 @@ Status: proposed product and provider choices, not an enabled billing system.
 The owner is being asked to confirm Free + Plus and Firebase Authentication.
 Prices and limits below are hypotheses to validate, not approved store products.
 
-This is the canonical commercial design. Execution gates remain in
+This is the canonical commercial design for Android and iOS. Execution gates remain in
 [production-readiness-plan.md](production-readiness-plan.md); builds and Play
-distribution follow [full-release-path.md](full-release-path.md).
+distribution follow [full-release-path.md](full-release-path.md). The iOS
+platform plan and parity boundaries live in [ios-release-plan.md](ios-release-plan.md).
 
 ## Current Foundation
 
@@ -44,6 +45,7 @@ A free registered account is an identity state, not a third subscription tier.
 | Advanced wxLab analysis and specialty planning tools | Preview at the point of use | Included only for launch-accepted features |
 | Advanced map layers/presets and GeoColor playback | Limited preview, only if cost-safe | Included only after device/cost acceptance |
 | High-resolution animation export and advanced customization | Not included in proposed paid launch | Included after provider/export review |
+| Extremes dashboard | Not included | Included after source, freshness, and cost review |
 | Basic widgets | Included | Included; advanced customization can be Plus |
 | Advertising | No ad network planned for initial launch | No ad network planned |
 
@@ -69,7 +71,8 @@ withhold official safety warnings behind a purchase prompt.
 | --- | --- | --- |
 | Firebase Authentication | Google sign-in, email/password, verification, recovery, session lifecycle | Weather profiles, subscription authority, our card storage |
 | Google Play Billing | Android checkout, payment processing, store subscription management | OMNIwx settings or profile database |
-| RevenueCat | Store integration, verified subscription state, lifecycle notifications, restores | Authenticating an OMNIwx login |
+| Apple In-App Purchase | iOS checkout, payment processing, store subscription management | OMNIwx settings or profile database |
+| RevenueCat | Play and App Store integration, verified subscription state, lifecycle notifications, restores | Authenticating an OMNIwx login |
 | Cloudflare Worker | Verify identity, authorize profile access, enforce premium API access, process authenticated billing events | Trusting client-supplied paid flags |
 | Cloudflare D1 | Profiles/preferences, ownership, compact entitlement projection and event deduplication | Reading/writing on every weather tile |
 | R2 / existing Cloud Run renderer | Existing bounded weather imagery pipeline | A new per-user profile or billing pipeline |
@@ -82,10 +85,12 @@ is a viable alternative, but installing two identity systems is not the plan.
 No phone/SMS login in v1, to avoid another abuse and per-message cost surface.
 Do not introduce Firestore: keep application-owned profile data in D1.
 
-For Play-distributed digital features, use Play Billing as the initial standard
-checkout path. Regional alternative-billing programs have specific eligibility
-and requirements; do not assume a Stripe web link is a compliant replacement.
-Web checkout is a later, separately reviewed project.
+For Play-distributed digital features, use Play Billing; for iOS-distributed
+digital features, use Apple In-App Purchase. RevenueCat must map the separate
+store products to the same `omniwx_plus` entitlement. Regional alternative-billing
+programs have specific eligibility and requirements; do not assume a Stripe web
+link is a compliant replacement. Web checkout is a later, separately reviewed
+project.
 
 ## Profile V1
 
@@ -147,6 +152,16 @@ Keep feature authorization separate from marketing labels. Use stable capability
 keys, for example `advanced_maps`, `wxlab_tools`, and `video_export`, and a bounded
 saved-location allowance. Monthly and annual products unlock the same entitlement
 `omniwx_plus`. Product IDs are proposed, not yet registered in the store.
+
+### Grandfathered Early Users
+
+Grandfathering is an account-bound permanent Plus grant, not a discounted
+subscription or a client-side bypass. Once identity is live, an approved
+server-side support/admin process may add exactly one `subscription_entitlements`
+record with `provider = omniwx_grandfather`, `status = grandfathered`, and no
+expiry for an eligible user. The resolver accepts only that exact combination;
+all normal subscription grants still require a future verified expiry. Keep the
+eligibility list and grant audit outside the client, never in source control.
 
 ## Billing And Entitlement Lifecycle
 

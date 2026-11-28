@@ -28,6 +28,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -93,6 +94,15 @@ data class WidgetWeather(
   val humidityPct: Double,
   val cloudPct: Double,
   val weatherCode: Int,
+  val updatedLabel: String,
+  val hourlyTemperaturesF: List<Double> = emptyList(),
+)
+
+data class WidgetSpaceWeather(
+  val kp: Double?,
+  val solarWindSpeed: Double?,
+  val bzNt: Double?,
+  val xrayClass: String?,
   val updatedLabel: String,
 )
 
@@ -306,6 +316,14 @@ object OmniwxWidgetData {
       ?.takeIf { it.key == cacheKey && now - it.savedAtMs in 0..WIDGET_WEATHER_CACHE_TTL_MS }
       ?.let { return it.weather }
 
+    // Launcher callbacks can outlive the app process. Reuse a fresh persisted
+    // snapshot as well, so adding/resizing several widgets after a process
+    // restart does not create a second upstream weather request.
+    readCachedWidgetWeather(context, place, WIDGET_WEATHER_CACHE_TTL_MS)?.let { cached ->
+      weatherCache = CachedWidgetWeather(cacheKey, now, cached)
+      return cached
+    }
+
     val weather = try {
       fetchWeatherFresh(place).also {
         saveCachedWidgetWeather(context, it)
@@ -354,6 +372,7 @@ object OmniwxWidgetData {
         "&longitude=${place.lon}" +
         "&current=temperature_2m,apparent_temperature,dew_point_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,relative_humidity_2m,cloud_cover" +
         "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
+        "&hourly=temperature_2m" +
         "&temperature_unit=fahrenheit" +
         "&wind_speed_unit=mph" +
         "&timezone=auto" +
@@ -362,6 +381,8 @@ object OmniwxWidgetData {
     val root = fetchJsonObject(url, "OMNIwx Android Widget")
     val current = root.getJSONObject("current")
     val daily = root.optJSONObject("daily")
+    val hourly = root.optJSONObject("hourly")
+    val hourlyStart = hourly?.optJSONArray("time").widgetHourlyStart(current.optString("time"))
 
     return WidgetWeather(
       place = place,
@@ -378,6 +399,7 @@ object OmniwxWidgetData {
       cloudPct = current.optDouble("cloud_cover", Double.NaN),
       weatherCode = current.optInt("weather_code", -1),
       updatedLabel = nowLabel(),
+      hourlyTemperaturesF = hourly?.optJSONArray("temperature_2m").widgetDoubles(start = hourlyStart, limit = 6) ?: emptyList(),
     )
   }
 
@@ -429,6 +451,7 @@ object OmniwxWidgetData {
       .put("cloudPct", weather.cloudPct)
       .put("weatherCode", weather.weatherCode)
       .put("updatedLabel", weather.updatedLabel)
+      .put("hourlyTemperaturesF", JSONArray(weather.hourlyTemperaturesF))
 
     widgetPrefs(context)
       .edit()
@@ -455,14 +478,18 @@ object OmniwxWidgetData {
     editor.commit()
   }
 
-  private fun readCachedWidgetWeather(context: Context, place: WidgetPlace): WidgetWeather? {
+  private fun readCachedWidgetWeather(
+    context: Context,
+    place: WidgetPlace,
+    maxAgeMs: Long = 6L * 60L * 60L * 1000L,
+  ): WidgetWeather? {
     val raw = widgetPrefs(context).getString(LAST_WEATHER_JSON, null)
       ?: return null
     return runCatching {
       val root = JSONObject(raw)
       if (root.optString("key") != weatherCacheKey(place)) return@runCatching null
       val savedAtMs = root.optLong("savedAtMs", 0L)
-      if (savedAtMs <= 0L || System.currentTimeMillis() - savedAtMs > 6L * 60L * 60L * 1000L) return@runCatching null
+      if (savedAtMs <= 0L || System.currentTimeMillis() - savedAtMs > maxAgeMs) return@runCatching null
       val cachedPlace = root.optJSONObject("place")?.let { placeFromJson(it) } ?: place
       WidgetWeather(
         place = cachedPlace,
@@ -479,48 +506,9 @@ object OmniwxWidgetData {
         cloudPct = root.optDouble("cloudPct", Double.NaN),
         weatherCode = root.optInt("weatherCode", -1),
         updatedLabel = root.optString("updatedLabel", "recent cache"),
+        hourlyTemperaturesF = root.optJSONArray("hourlyTemperaturesF").widgetDoubles(limit = 6),
       )
     }.getOrNull()
-  }
-
-  fun skyScore(weather: WidgetWeather): WidgetSkyScore {
-    // Fallback-only Sky Score. Prefer fetchSkyScore(), which reads the canonical
-    // app cache. This keeps the widget useful before the Space tab has refreshed.
-    var score = 86
-    score -= when (weather.weatherCode) {
-      0 -> 0
-      1, 2 -> 8
-      3 -> 20
-      45, 48 -> 30
-      51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> 34
-      71, 73, 75, 77, 85, 86 -> 38
-      95, 96, 99 -> 45
-      else -> 12
-    }
-    if (weather.cloudPct.isFinite()) score -= (weather.cloudPct * 0.42).roundToInt()
-    if (weather.humidityPct.isFinite() && weather.humidityPct > 70) score -= ((weather.humidityPct - 70) * 0.3).roundToInt()
-    if (weather.visibilityMiles.isFinite() && weather.visibilityMiles < 10) score -= ((10 - weather.visibilityMiles) * 2.2).roundToInt()
-    if (weather.gustMph.isFinite() && weather.gustMph > 18) score -= ((weather.gustMph - 18) * 0.7).roundToInt()
-    val clamped = score.coerceIn(0, 100)
-    val label = when {
-      clamped >= 90 -> "Excellent"
-      clamped >= 80 -> "Very Good"
-      clamped >= 65 -> "Good"
-      clamped >= 45 -> "Fair"
-      else -> "Poor"
-    }
-    val bestWindow = if (clamped >= 65) "Best window 9 PM-12 AM" else "Best window limited tonight"
-    return WidgetSkyScore(
-      score = clamped,
-      label = label,
-      bestWindow = bestWindow,
-      bortle = "Bortle unavailable",
-      cloudLow = "--",
-      cloudMid = "--",
-      cloudHigh = "${weather.cloudPct.roundLabel()}%",
-      clouds = "Clouds ${weather.cloudPct.roundLabel()}%",
-      aurora = "Aurora unavailable",
-    )
   }
 
   fun fetchSkyScore(context: Context): WidgetSkyScore? {
@@ -863,6 +851,126 @@ object OmniwxWidgetData {
     return bitmap
   }
 
+  /**
+   * Compact, factual cloud-layer instrument for the expanded Sky Score widget.
+   * It draws only the low/mid/high values supplied by the canonical Space cache;
+   * unknown inputs stay visibly unknown rather than being interpolated.
+   */
+  fun skyCloudProfileBitmap(low: String, mid: String, high: String): Bitmap {
+    val bitmap = Bitmap.createBitmap(640, 72, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val labels = listOf("LOW" to low, "MID" to mid, "HIGH" to high)
+    val colors = listOf(Color.rgb(56, 189, 248), Color.rgb(129, 140, 248), Color.rgb(192, 132, 252))
+    val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(186, 230, 253)
+      textSize = 20f
+      isFakeBoldText = true
+    }
+    val valuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.WHITE
+      textSize = 21f
+      textAlign = Paint.Align.RIGHT
+      isFakeBoldText = true
+    }
+    labels.forEachIndexed { index, (label, raw) ->
+      val top = 4f + index * 23f
+      val value = raw.filter { it.isDigit() }.toIntOrNull()?.coerceIn(0, 100)
+      canvas.drawText(label, 0f, top + 16f, labelPaint)
+      val track = RectF(74f, top + 2f, 560f, top + 16f)
+      canvas.drawRoundRect(track, 8f, 8f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(58, 148, 163, 184) })
+      if (value != null) {
+        canvas.drawRoundRect(
+          RectF(track.left, track.top, track.left + track.width() * value / 100f, track.bottom),
+          8f,
+          8f,
+          Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors[index] },
+        )
+        canvas.drawText("$value%", 632f, top + 17f, valuePaint)
+      } else {
+        canvas.drawText("--", 632f, top + 17f, valuePaint)
+      }
+    }
+    return bitmap
+  }
+
+  fun hasSkyCloudProfile(low: String, mid: String, high: String): Boolean {
+    return listOf(low, mid, high).any { it.any(Char::isDigit) }
+  }
+
+  fun fetchSpaceWeather(): WidgetSpaceWeather? = runCatching {
+    val root = fetchJsonObject("$OMNIWX_API_BASE/v1/space-weather/summary", "OMNIwx Android Widget")
+    if (!root.optBoolean("ok", false)) return@runCatching null
+    val imf = root.optJSONObject("imf")
+    val xray = root.optJSONObject("goesXray")
+    WidgetSpaceWeather(
+      kp = root.optDouble("kp", Double.NaN).takeIf(Double::isFinite),
+      solarWindSpeed = root.optDouble("solarWindSpeed", Double.NaN).takeIf(Double::isFinite),
+      bzNt = imf?.optDouble("bzGsmNt", Double.NaN)?.takeIf(Double::isFinite),
+      xrayClass = xray?.optString("classLabel")?.takeIf { it.isNotBlank() },
+      updatedLabel = root.optString("updatedAt").takeIf { it.isNotBlank() } ?: nowLabel(),
+    )
+  }.getOrNull()
+
+  /** Draws the next few verified hourly temperatures for standard and expanded widgets. */
+  fun hourlyTrendBitmap(weather: WidgetWeather?): Bitmap {
+    val bitmap = Bitmap.createBitmap(640, 144, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val temperatures = weather?.hourlyTemperaturesF?.filter(Double::isFinite).orEmpty()
+    val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(56, 189, 248)
+      alpha = 48
+      strokeWidth = 1.5f
+    }
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(250, 204, 21)
+      style = Paint.Style.STROKE
+      strokeWidth = 5f
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    val point = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(254, 240, 138) }
+    val temperatureText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(248, 250, 252)
+      textAlign = Paint.Align.CENTER
+      textSize = 20f
+      isFakeBoldText = true
+    }
+    val hourText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(186, 230, 253)
+      textAlign = Paint.Align.CENTER
+      textSize = 17f
+    }
+    listOf(30f, 64f, 98f).forEach { y -> canvas.drawLine(10f, y, 630f, y, grid) }
+    if (temperatures.size < 2) return bitmap
+
+    val minTemp = temperatures.minOrNull() ?: return bitmap
+    val maxTemp = temperatures.maxOrNull() ?: return bitmap
+    val span = (maxTemp - minTemp).takeIf { it >= 2.0 } ?: 2.0
+    val path = android.graphics.Path()
+    temperatures.forEachIndexed { index, value ->
+      val x = 18f + (index.toFloat() / (temperatures.size - 1).toFloat()) * 604f
+      val y = 100f - (((value - minTemp) / span) * 62.0).toFloat()
+      if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
+    }
+    canvas.drawPath(path, line)
+    temperatures.forEachIndexed { index, value ->
+      val x = 18f + (index.toFloat() / (temperatures.size - 1).toFloat()) * 604f
+      val y = 100f - (((value - minTemp) / span) * 62.0).toFloat()
+      canvas.drawCircle(x, y, 5.5f, point)
+      canvas.drawText("${value.roundToInt()}°", x, (y - 10f).coerceAtLeast(19f), temperatureText)
+    }
+    val calendar = Calendar.getInstance()
+    calendar.set(Calendar.MINUTE, 0)
+    calendar.set(Calendar.SECOND, 0)
+    calendar.set(Calendar.MILLISECOND, 0)
+    temperatures.indices.forEach { index ->
+      if (index > 0) calendar.add(Calendar.HOUR_OF_DAY, 1)
+      val x = 18f + (index.toFloat() / (temperatures.size - 1).toFloat()) * 604f
+      canvas.drawText(SimpleDateFormat("ha", Locale.US).format(calendar.time).lowercase(Locale.US), x, 132f, hourText)
+    }
+    return bitmap
+  }
+
   fun climateArchBitmap(climo: WidgetClimatology?): Bitmap {
     // Compact climate arch for medium widgets: high line, low line, and the
     // normal temperature range band. The large 4x4 widget uses the richer
@@ -1078,37 +1186,34 @@ object OmniwxWidgetData {
       }
     }
 
-    // Keep launcher updates cheap. Live tile composites can require dozens of
-    // network bitmap decodes during a widget refresh, which can make the
-    // foreground app feel sluggish on some devices.
+    return radarUnavailableBitmap(place?.name)
+  }
+
+  private fun radarUnavailableBitmap(placeName: String?): Bitmap {
     val bitmap = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.rgb(5, 17, 36)
-      style = Paint.Style.FILL
-    }
-    canvas.drawRect(0f, 0f, 720f, 360f, bg)
+    canvas.drawColor(Color.rgb(4, 15, 31))
     val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(56, 189, 248)
-      alpha = 38
+      alpha = 18
       strokeWidth = 2f
     }
     for (x in 0..720 step 72) canvas.drawLine(x.toFloat(), 0f, x.toFloat(), 360f, grid)
     for (y in 0..360 step 60) canvas.drawLine(0f, y.toFloat(), 720f, y.toFloat(), grid)
-    val precipCode = weather?.weatherCode ?: -1
-    val activePrecip = precipCode in listOf(51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99)
-    if (activePrecip) {
-      val colors = listOf(Color.rgb(34, 197, 94), Color.rgb(234, 179, 8), Color.rgb(249, 115, 22), Color.rgb(239, 68, 68))
-      colors.forEachIndexed { idx, color ->
-        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-          this.color = color
-          alpha = 160 - idx * 18
-          style = Paint.Style.FILL
-        }
-        canvas.drawOval(RectF(420f + idx * 18f, 72f + idx * 18f, 650f - idx * 8f, 260f - idx * 2f), p)
-      }
+    val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(226, 245, 255)
+      textSize = 28f
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      textAlign = Paint.Align.CENTER
     }
-    drawRadarWidgetOverlays(canvas, place?.name ?: "OMNIwx", weather, hasLiveTiles = false)
+    val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(125, 211, 252)
+      textSize = 18f
+      textAlign = Paint.Align.CENTER
+    }
+    canvas.drawText("Radar image unavailable", 360f, 164f, title)
+    canvas.drawText("Tap refresh or open Maps", 360f, 198f, detail)
+    placeName?.takeIf { it.isNotBlank() }?.let { canvas.drawText(it, 360f, 232f, detail) }
     return bitmap
   }
 
@@ -1713,7 +1818,9 @@ private fun skyScoreFromInspectJson(root: JSONObject): WidgetSkyScore? {
   return WidgetSkyScore(
     score = score.coerceIn(0, 100),
     label = skyQualityLabel(score),
-    bestWindow = skyWindowLine(score, low, mid, high),
+    // The inspect response has a canonical score but no verified hourly window.
+    // Do not turn one inspect snapshot into a made-up observing time.
+    bestWindow = "Open Space for hourly observing window",
     bortle = bortleLine(bortleClass, bortleLabel),
     cloudLow = pctLabel(low),
     cloudMid = pctLabel(mid),
@@ -1851,16 +1958,6 @@ private fun cloudLayerShort(low: Double?, mid: Double?, high: Double?): String {
   return "Clouds L ${pctLabel(low)} M ${pctLabel(mid)} H ${pctLabel(high)}"
 }
 
-private fun skyWindowLine(score: Int, low: Double?, mid: Double?, high: Double?): String {
-  val worstCloud = listOfNotNull(low, mid, high).filter { it.isFinite() }.maxOrNull()
-  return when {
-    score >= 80 && (worstCloud == null || worstCloud <= 25) -> "Best window favorable tonight"
-    score >= 65 -> "Best window worth checking"
-    score >= 45 -> "Best window limited tonight"
-    else -> "Poor observing window"
-  }
-}
-
 private fun pctLabel(value: Double?): String {
   return value?.takeIf { it.isFinite() }?.let { "${it.roundToInt()}%" } ?: "--"
 }
@@ -1922,6 +2019,19 @@ private fun drawSun(canvas: Canvas, cx: Float, cy: Float, radius: Float, fill: P
     val x2 = cx + ((radius + 23f) * cos(angle)).toFloat()
     val y2 = cy + ((radius + 23f) * sin(angle)).toFloat()
     canvas.drawLine(x1, y1, x2, y2, ray)
+  }
+}
+
+private fun JSONArray?.widgetHourlyStart(currentTime: String): Int {
+  if (this == null || currentTime.length < 13) return 0
+  val currentHour = currentTime.take(13)
+  return (0 until length()).firstOrNull { index -> optString(index).take(13) == currentHour } ?: 0
+}
+
+private fun JSONArray?.widgetDoubles(start: Int = 0, limit: Int): List<Double> {
+  if (this == null) return emptyList()
+  return (start.coerceIn(0, length()) until min(length(), start.coerceAtLeast(0) + limit)).mapNotNull { index ->
+    optDouble(index, Double.NaN).takeIf(Double::isFinite)
   }
 }
 

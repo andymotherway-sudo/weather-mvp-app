@@ -74,6 +74,14 @@ on:
           - "180"
           - "360"
           - "480"
+      max_class_a_ops:
+        description: "Hard R2 Class A cap (use 5 only for explicit stale-pack cleanup)"
+        required: true
+        default: "4"
+        type: choice
+        options:
+          - "4"
+          - "5"
 
 permissions:
   contents: read
@@ -108,6 +116,7 @@ jobs:
       MRMS_BACKFILL_FRAMES: ${{ github.event.inputs.backfill_frames || '2' }}
       MRMS_MIN_TIMELINE_FRAMES: ${{ github.event_name == 'schedule' && '2' || '1' }}
       MRMS_MAX_FRAME_AGE_MINUTES: ${{ github.event.inputs.max_frame_age_minutes || '360' }}
+      MRMS_MAX_CLASS_A_OPS: ${{ github.event.inputs.max_class_a_ops || '4' }}
       MRMS_APPLY: ${{ github.event_name == 'schedule' && 'true' || github.event.inputs.apply }}
       MRMS_SMOKE_BASE_URL: ${{ github.event.inputs.target_env == 'dev' && 'https://omniwx-api.omniwx.workers.dev' || 'https://omniwx-api-production.omniwx.workers.dev' }}
 
@@ -161,6 +170,7 @@ jobs:
           echo "backfill_frames=$MRMS_BACKFILL_FRAMES"
           echo "min_timeline_frames=$MRMS_MIN_TIMELINE_FRAMES"
           echo "max_frame_age_minutes=$MRMS_MAX_FRAME_AGE_MINUTES"
+          echo "max_class_a_ops=$MRMS_MAX_CLASS_A_OPS"
           if [ "$MRMS_APPLY" != "true" ]; then
             echo "::warning::This is a dry-run. It will render MRMS but will not write to R2 or advance the live app timeline."
           fi
@@ -182,10 +192,12 @@ jobs:
             --max-frame-age-minutes "$MRMS_MAX_FRAME_AGE_MINUTES"
             --min-retained-max-z "$MRMS_MAX_ZOOM"
             --sampling bilinear
+            --delivery packed
             --uploader s3
+            --max-class-a-ops "$MRMS_MAX_CLASS_A_OPS"
           )
           if [ "$MRMS_APPLY" = "true" ]; then
-            args+=(--apply)
+            args+=(--confirm packed-radar-writes --apply)
           else
             args+=(--skip-cleanup)
           fi
@@ -209,8 +221,8 @@ jobs:
           if (frames.length < minTimelineFrames) {
             throw new Error(`MRMS timeline has ${frames.length} frame(s), expected at least ${minTimelineFrames}`);
           }
-          if (frame.tileDelivery !== "worker-r2") {
-            throw new Error(`MRMS tileDelivery is ${frame.tileDelivery}, expected worker-r2`);
+          if (frame.tileDelivery !== "worker-r2-pack") {
+            throw new Error(`MRMS tileDelivery is ${frame.tileDelivery}, expected worker-r2-pack`);
           }
           if (requestedMaxZoom && Number(timeline.maxZoom || frame.maxZoom || 0) < requestedMaxZoom) {
             throw new Error(`MRMS maxZoom is ${timeline.maxZoom || frame.maxZoom}, expected at least ${requestedMaxZoom}`);

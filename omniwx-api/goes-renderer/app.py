@@ -13,6 +13,7 @@ from io import BytesIO
 import os
 import re
 from threading import BoundedSemaphore, Lock
+import time
 from typing import Any
 
 from flask import Flask, Response, jsonify, request
@@ -27,10 +28,10 @@ STAR_PAGE = "https://www.star.nesdis.noaa.gov/GOES/fulldisk_band.php?band=GEOCOL
 # The 1808px preview is suitable for a full-disk web animation, but it falls
 # apart at regional map zoom. 5424px keeps the renderer within Cloud Run's
 # memory envelope while supplying enough source detail for a 512px map tile.
-STAR_IMAGE = "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/{frame}_GOES19-ABI-FD-GEOCOLOR-5424x5424.jpg"
-# The STAR loop manifest references its 1808px preview. The timestamp is
-# shared by every published size, so use that preview only for discovery and
-# request the matching 5424px asset for rendering.
+STAR_IMAGE = "https://cdn.star.nesdis.noaa.gov/GOES19/ABI/FD/GEOCOLOR/{frame}_GOES19-ABI-FD-GEOCOLOR-{size}x{size}.jpg"
+# The STAR loop manifest references its 1808px preview. The timestamp is shared
+# by every published size, but map and export frames always use the matching
+# 5424px asset so a completed buffer never retains preview-quality imagery.
 FRAME_RE = re.compile(r"(20\d{9})_GOES19-ABI-FD-GEOCOLOR-1808x1808\.jpg")
 FRAME_ID_RE = re.compile(r"^20\d{9}$")
 # A fixed lock stripe avoids accumulating one lock for every historical scan
@@ -40,6 +41,11 @@ IMAGE_FRAME_LOCKS = tuple(Lock() for _ in range(16))
 # allocation. More would improve a cold loop only marginally while making
 # memory consumption and upstream bandwidth much less predictable.
 IMAGE_LOAD_LIMIT = BoundedSemaphore(2)
+SOURCE_FETCH_ATTEMPTS = 4
+SOURCE_RETRY_SECONDS = (1, 3, 7)
+# Keep individual NOAA requests bounded so all retries can complete within the
+# Cloud Run request deadline instead of one slow socket consuming the budget.
+SOURCE_REQUEST_TIMEOUT_SECONDS = 20
 
 # GOES-R fixed-grid geometry. The rendered GeoColor image is the full disk
 # resampled to a square, retaining ABI's +/- 0.151844 radian scan angle range.
@@ -95,25 +101,38 @@ def refreshable_frames() -> tuple[str, ...]:
 
 
 @lru_cache(maxsize=3)
-def load_image(frame: str) -> np.ndarray:
-    url = STAR_IMAGE.format(frame=frame)
-    response = requests.get(url, timeout=45, headers={"User-Agent": "omniwx-goes-renderer/1.0"})
-    response.raise_for_status()
-    with Image.open(BytesIO(response.content)) as image:
-        return np.asarray(image.convert("RGB"))
+def load_image(frame: str, source_size: int) -> np.ndarray:
+    url = STAR_IMAGE.format(frame=frame, size=source_size)
+    last_error: Exception | None = None
+    for attempt in range(SOURCE_FETCH_ATTEMPTS):
+        try:
+            response = requests.get(
+                url,
+                timeout=SOURCE_REQUEST_TIMEOUT_SECONDS,
+                headers={"User-Agent": "omniwx-goes-renderer/1.0"},
+            )
+            response.raise_for_status()
+            with Image.open(BytesIO(response.content)) as image:
+                return np.asarray(image.convert("RGB"))
+        except (requests.RequestException, OSError) as error:
+            last_error = error
+            if attempt < len(SOURCE_RETRY_SECONDS):
+                time.sleep(SOURCE_RETRY_SECONDS[attempt])
+
+    raise RuntimeError(f"NOAA GeoColor source remained unavailable after {SOURCE_FETCH_ATTEMPTS} attempts: {frame}") from last_error
 
 
-def fetch_image(frame: str) -> np.ndarray:
+def fetch_image(frame: str, source_size: int) -> np.ndarray:
     if not FRAME_ID_RE.fullmatch(frame):
         raise ValueError("invalid frame")
-    # A 5424px decoded RGB frame occupies roughly 85 MiB. Requests for the
-    # same frame share one load, while the semaphore permits only two distinct
-    # decodes at once. That keeps cold animations responsive without allowing
-    # an unbounded playback burst to consume the container's memory.
+    # A 5424px decoded RGB frame occupies roughly 85 MiB. Requests for the same
+    # frame and source size share one load, while the semaphore permits only two
+    # distinct decodes at once. That keeps cold animations responsive without
+    # allowing an unbounded playback burst to consume the container's memory.
     frame_lock = IMAGE_FRAME_LOCKS[hash(frame) % len(IMAGE_FRAME_LOCKS)]
     with frame_lock:
         with IMAGE_LOAD_LIMIT:
-            return load_image(frame)
+            return load_image(frame, source_size)
 
 
 def mercator_to_lat_lon(bbox: tuple[float, float, float, float], width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
@@ -133,7 +152,10 @@ def goes_pixel_coordinates(lon_deg: np.ndarray, lat_deg: np.ndarray, source_widt
     relative_lon = lon - SATELLITE_LON
     sx = SATELLITE_DISTANCE - radius * np.cos(lat) * np.cos(relative_lon)
     sy = -radius * np.cos(lat) * np.sin(relative_lon)
-    sz = radius * np.sin(lat)
+    # Geographic latitude is geodetic. The ellipsoid's polar axis is shorter
+    # than its equatorial axis, so its Z coordinate needs the flattening term.
+    # Omitting it shifts satellite samples north/south against map boundaries.
+    sz = radius * (1 - eccentricity_sq) * np.sin(lat)
     scan_x = np.arctan2(-sy, sx)
     scan_y = np.arctan2(sz, np.sqrt(sx * sx + sy * sy))
     visible = sx > 0
@@ -144,7 +166,10 @@ def goes_pixel_coordinates(lon_deg: np.ndarray, lat_deg: np.ndarray, source_widt
 
 
 def render(frame: str, bbox: tuple[float, float, float, float], width: int, height: int) -> bytes:
-    source = fetch_image(frame)
+    # Never complete a map/export frame from NOAA's 1808px preview. A phone can
+    # request a small viewport while the user is inspecting a state-scale area;
+    # using the 5424px source keeps that finished frame sharp at every size.
+    source = fetch_image(frame, 5424)
     lon, lat = mercator_to_lat_lon(bbox, width, height)
     px, py, visible = goes_pixel_coordinates(lon, lat, source.shape[1], source.shape[0])
     output = np.zeros((height, width, 4), dtype=np.uint8)

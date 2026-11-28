@@ -28,7 +28,7 @@ export interface Env extends OmniwxEnv {}
 
 const CLOUDFLARE_ACCESS_JWKS = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 let goesRendererIdToken: { token: string; expiresAt: number } | null = null;
-const GOES_GEOCOLOR_RENDER_VERSION = "3";
+const GOES_GEOCOLOR_RENDER_VERSION = "5";
 const GEOCOLOR_RENDER_RETRY_AFTER_SECONDS = 60;
 
 function cloudflareAccessJwks(teamDomain: string) {
@@ -14830,43 +14830,65 @@ async function handleWorkerRequest(
         });
       }
 
+      // Share the forecast cache with the hourly endpoint. The home-card cache
+      // is intentionally short-lived, but a provider throttle must not force a
+      // fresh Open-Meteo request while a recent forecast remains available.
+      const forecastCacheRequestUrl = new URL(request.url);
+      forecastCacheRequestUrl.pathname = "/api/openmeteo/hourly";
+      forecastCacheRequestUrl.search = forecastRequestUrl.search;
+      const forecastCacheKey = buildOmHourlyCacheKey(
+        forecastCacheRequestUrl,
+        builtForecast.lats,
+        builtForecast.lons,
+        builtForecast.units,
+      );
+
       const [forecastRes, airQualityRes] = await Promise.all([
-        (async () => {
-          const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), OPEN_METEO_TIMEOUT_MS);
-          try {
-            const res = await fetch(builtForecast.upstreamUrl, {
-              signal: ctrl.signal,
-              headers: { accept: "application/json" },
-            });
-            if (!res.ok) {
-              const text = await res.text().catch(() => "");
-              return new Response(
-                JSON.stringify({ ok: false, error: "Home summary forecast failed", status: res.status, body: text.slice(0, 200) }),
-                { status: res.status, headers: { "content-type": "application/json; charset=utf-8" } },
-              );
+        swrFetchJson(new Request(forecastCacheRequestUrl.toString()), ctx, {
+          cacheKey: forecastCacheKey,
+          ttlSeconds: OM_HOURLY_TTL_SECONDS,
+          staleSeconds: OM_HOURLY_STALE_SECONDS,
+          fetchUpstream: async () => {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), OPEN_METEO_TIMEOUT_MS);
+            try {
+              return await fetch(builtForecast.upstreamUrl, {
+                signal: ctrl.signal,
+                headers: { accept: "application/json" },
+              });
+            } finally {
+              clearTimeout(t);
             }
-            return res;
-          } finally {
-            clearTimeout(t);
-          }
-        })(),
+          },
+        }),
         fetchAirQualityHourlyResponse(builtAirQuality),
       ]);
 
       if (!currentRes.ok) {
-        const text = await currentRes.text().catch(() => "");
+        const retryAfter = currentRes.headers.get("retry-after");
         return new Response(
-          JSON.stringify({ ok: false, error: "Home summary current failed", status: currentRes.status, body: text.slice(0, 200) }),
-          { status: currentRes.status, headers: { "content-type": "application/json; charset=utf-8" } },
+          JSON.stringify({ ok: false, error: "Home summary current failed", status: currentRes.status }),
+          {
+            status: currentRes.status,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              ...(retryAfter ? { "retry-after": retryAfter } : {}),
+            },
+          },
         );
       }
 
       if (!forecastRes.ok) {
-        const text = await forecastRes.text().catch(() => "");
+        const retryAfter = forecastRes.headers.get("retry-after");
         return new Response(
-          JSON.stringify({ ok: false, error: "Home summary forecast failed", status: forecastRes.status, body: text.slice(0, 200) }),
-          { status: forecastRes.status, headers: { "content-type": "application/json; charset=utf-8" } },
+          JSON.stringify({ ok: false, error: "Home summary forecast failed", status: forecastRes.status }),
+          {
+            status: forecastRes.status,
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              ...(retryAfter ? { "retry-after": retryAfter } : {}),
+            },
+          },
         );
       }
 

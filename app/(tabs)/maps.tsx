@@ -44,12 +44,13 @@ import type { WmsOverlayConfig } from '../../components/maps/overlays/OverlayEng
 import { usePlace } from '../context/PlaceContext';
 import { useSettings } from '../context/SettingsContext';
 import { aviationFillColorExpression, aviationLineColorExpression } from '../lib/aviation/colors';
-import { filterAviationFeatures, pickCurrentValidTime, toggleFilterValue } from '../lib/aviation/filters';
+import { filterAviationFeatures, toggleFilterValue } from '../lib/aviation/filters';
 import { aviationFeaturesToFeatureCollection, normalizeAviationFeatureCollection } from '../lib/aviation/normalize';
 import type { AviationFeature, AviationHazardType, AviationProductType } from '../lib/aviation/types';
 import { useFireContext } from '../lib/fire/useFireContext';
 import { useLocations, type FavoriteLocation } from '../lib/locations/useLocations';
 import { LAYER_CATALOG_BY_ID } from '../lib/maps/layerCatalog';
+import { resolveAtmosphericComposition } from '../lib/maps/atmosphericComposition';
 import { NEXRAD_SITES, type NexradSite } from '../lib/maps/nexradSites';
 import type { RadarProductId } from '../lib/maps/radarIem';
 import { normalizeRadarSiteId } from '../lib/maps/radarIem';
@@ -66,7 +67,13 @@ import { useTropicalCycloneLayer } from '../lib/maps/useTropicalCycloneLayer';
 import { useTropicalOutlookLayer } from '../lib/maps/useTropicalOutlookLayer';
 import { useWildfireMapData } from '../lib/maps/useWildfireMapData';
 import { useWindVectorLayer } from '../lib/maps/useWindVectorLayer';
-import { canExportAnimationVideo, exportAnimationVideo, type AnimationVideoFrame } from '../lib/maps/videoExport';
+import {
+  canExportAnimationVideo,
+  exportAnimationVideo,
+  requestVideoExportNotificationPermission,
+  type AnimationVideoExportProgress,
+  type AnimationVideoFrame,
+} from '../lib/maps/videoExport';
 import { MAP_VIEWS } from '../lib/maps/views';
 import { API_BASE, MRMS_RADAR_PREVIEW_ENABLED, apiUrl } from '../lib/net/apiBase';
 import { fetchWithTimeout } from '../lib/net/fetchWithTimeout';
@@ -464,15 +471,17 @@ const RADAR_LOOP_HOUR_OPTIONS = [2, 3, 5] as const;
 type RadarLoopHours = (typeof RADAR_LOOP_HOUR_OPTIONS)[number];
 type AnimationCompositorKind = 'radar' | 'truecolor' | 'ir' | 'wv-east' | 'wv-west' | 'clouds';
 const BEST_ANIMATION_QUALITY: AnimationQuality = 'presentation';
-const GEOCOLOR_RENDER_VERSION = '3';
+const GEOCOLOR_RENDER_VERSION = '5';
 
 const NESDIS_GEOCOLOR_ARCHIVE_EXPORT_URL = `${API_BASE}/v1/satellite/nesdis/geocolor/exportImage`;
 const NESDIS_ABI13_ARCHIVE_EXPORT_URL = `${API_BASE}/v1/satellite/nesdis/abi13/exportImage`;
 const GIBS_WMTS_BASE = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best';
 const GIBS_IMERG_FRAME_STEP_MINUTES = 30;
 const GIBS_IMERG_SOURCE_LAG_MINUTES = 12 * 60;
-const EXPORT_BASEMAP_TEMPLATE_DARK = 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';
-const EXPORT_BASEMAP_LABELS_TEMPLATE_DARK = 'https://a.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png';
+const EXPORT_WORLD_COUNTRIES_QUERY =
+  'https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS/rest/services/World_Countries/FeatureServer/0/query';
+const EXPORT_US_STATES_QUERY =
+  'https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/0/query';
 
 function arcGisLockedRasterParam(rasterId?: number | null) {
   if (rasterId == null || !Number.isFinite(rasterId)) return '';
@@ -683,6 +692,27 @@ function buildArcGisImageExportUrl(args: {
   )},${Math.round(args.height)}&format=png32&transparent=true${timeParam}${mosaicParam}${sourceParam}${renderVersionParam}&f=image`;
 }
 
+function buildBoundaryDataUrl(args: { baseUrl: string; region: Region; inputSpatialReference?: 4326 | 3857 }) {
+  const west = Math.max(-180, args.region.longitude - args.region.longitudeDelta / 2);
+  const east = Math.min(180, args.region.longitude + args.region.longitudeDelta / 2);
+  const south = Math.max(-85, args.region.latitude - args.region.latitudeDelta / 2);
+  const north = Math.min(85, args.region.latitude + args.region.latitudeDelta / 2);
+  const inputSpatialReference = args.inputSpatialReference ?? 4326;
+  const query = new URLSearchParams({
+    f: 'json',
+    where: '1=1',
+    geometry: inputSpatialReference === 3857 ? mercatorBbox(args.region) : `${west},${south},${east},${north}`,
+    geometryType: 'esriGeometryEnvelope',
+    inSR: String(inputSpatialReference),
+    spatialRel: 'esriSpatialRelIntersects',
+    outFields: 'OBJECTID',
+    returnGeometry: 'true',
+    outSR: '4326',
+    resultRecordCount: '1000',
+  });
+  return `${args.baseUrl}?${query.toString()}`;
+}
+
 function buildGoesWmsImageUrl(args: {
   endpoint: string;
   layer: string;
@@ -785,10 +815,6 @@ async function fetchNesdisAbi13Frames(minutesBack: number): Promise<NesdisFrames
 
 function approxZoomFromLongitudeDelta(lonDelta: number) {
   return Math.round(Math.log2(360 / lonDelta));
-}
-
-function lonDeltaFromZoomLevel(zoom: number) {
-  return 360 / Math.pow(2, zoom);
 }
 
 function isNexradSite(site: NexradSite) {
@@ -1424,10 +1450,13 @@ export default function MapsScreen() {
   const [radarBufferedPlaybackReady, setRadarBufferedPlaybackReady] = useState(false);
   const [satellitePrimaryBufferStatus, setSatellitePrimaryBufferStatus] = useState<AnimationBufferStatus | null>(null);
   const [satelliteSecondaryBufferStatus, setSatelliteSecondaryBufferStatus] = useState<AnimationBufferStatus | null>(null);
+  const [satellitePrimaryReadyFrameIsos, setSatellitePrimaryReadyFrameIsos] = useState<string[]>([]);
+  const [infraredReadyFrameIsos, setInfraredReadyFrameIsos] = useState<string[]>([]);
   const [satellitePrimaryReady, setSatellitePrimaryReady] = useState(false);
   const [satelliteSecondaryReady, setSatelliteSecondaryReady] = useState(false);
   const [animationExporting, setAnimationExporting] = useState(false);
   const [animationExportStatus, setAnimationExportStatus] = useState<string | null>(null);
+  const [animationExportProgress, setAnimationExportProgress] = useState<AnimationVideoExportProgress | null>(null);
   const [radarMode, setRadarMode] = useState<'mosaic' | 'station'>('mosaic');
   const [wideRadarProvider, setWideRadarProvider] = useState<Extract<RadarProviderId, 'auto' | 'rainviewer' | 'mrms'>>('auto');
   const [wideMrmsProduct, setWideMrmsProduct] = useState<MrmsProductId>('MergedReflectivityQCComposite');
@@ -1460,6 +1489,8 @@ export default function MapsScreen() {
     'gairmet',
     'sigmet',
     'convectiveSigmet',
+    'cwa',
+    'pirep',
   ]);
   const [selectedAviationHazards, setSelectedAviationHazards] = useState<AviationHazardType[]>([
     'ice',
@@ -1468,6 +1499,8 @@ export default function MapsScreen() {
     'ifr',
     'mtnObscuration',
     'ts',
+    'obs',
+    'unknown',
   ]);
   const [selectedAviationAltitudeFt, setSelectedAviationAltitudeFt] = useState<number | null>(null);
   const [selectedAviationValidTime, setSelectedAviationValidTime] = useState<Date>(new Date());
@@ -1480,10 +1513,13 @@ export default function MapsScreen() {
 
   const mapCameraRef = useRef<any>(null);
   const locateSeedRegionRef = useRef<Region | null>(null);
-  const zoomButtonSeedRegionRef = useRef<Region | null>(null);
   const routeFocusSeedRegionRef = useRef<Region | null>(null);
   const radarStationSeedRegionRef = useRef<Region | null>(null);
   const lastCenteredRadarSiteRef = useRef<string | null>(null);
+  const initialPlaceSeedAppliedRef = useRef(
+    !!activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon),
+  );
+  const aviationModeWasActiveRef = useRef(false);
   const mapPressHandlerRef = useRef<(e: any) => void | Promise<void>>(() => {});
   const [region, setRegion] = useState<Region | null>(null);
   const [mapResetKey, setMapResetKey] = useState(0);
@@ -1574,6 +1610,14 @@ export default function MapsScreen() {
 
   const [mapZoom, setMapZoom] = useState<number>(4);
   const [radarBehaviorZoom, setRadarBehaviorZoom] = useState<number>(4);
+  const mapZoomRef = useRef(4);
+  const updateMapZoom = useCallback((nextZoom: number) => {
+    mapZoomRef.current = nextZoom;
+    setMapZoom(nextZoom);
+  }, []);
+  const trackLiveMapZoom = useCallback((nextZoom: number) => {
+    mapZoomRef.current = nextZoom;
+  }, []);
 
   const radarEnabled = !!state.layers?.['radar.reflectivity']?.enabled;
   const radarViewActive = state.viewId === 'radar' || state.viewId === 'storm';
@@ -1766,6 +1810,8 @@ export default function MapsScreen() {
   const [trueColorFrames, setTrueColorFrames] = useState<SatelliteFrame[]>([]);
   const [trueColorFrameStatus, setTrueColorFrameStatus] = useState<'idle' | 'loading' | 'ready' | 'stale' | 'unavailable'>('idle');
   const [trueColorSourceAgeMinutes, setTrueColorSourceAgeMinutes] = useState<number | null>(null);
+  const [trueColorCatalogRetry, setTrueColorCatalogRetry] = useState(0);
+  const trueColorCatalogRetryRef = useRef(0);
   const [infraredFrames, setInfraredFrames] = useState<SatelliteFrame[]>([]);
   const [infraredFrameStatus, setInfraredFrameStatus] = useState<'idle' | 'loading' | 'ready' | 'stale' | 'unavailable'>('idle');
   const [satelliteFrameIndex, setSatelliteFrameIndex] = useState(() =>
@@ -1779,9 +1825,13 @@ export default function MapsScreen() {
   });
   const satelliteWasActiveRef = useRef(false);
   const satelliteFrameIndexRef = useRef(satelliteFrameIndex);
-  const satellitePlaybackFrames = goesTrueColorEnabled
-    ? trueColorFrames
-    : goesEastIrEnabled && infraredFrames.length > 1
+  // A verified multi-frame catalog may drive the shared animation clock. A
+  // one-frame stale fallback remains visible, but must never freeze healthy
+  // infrared or cloud playback behind it.
+  const satellitePlaybackFrames =
+    goesTrueColorEnabled && trueColorFrames.length > 1
+      ? trueColorFrames
+      : goesEastIrEnabled && infraredFrames.length > 1
         ? infraredFrames
         : satelliteFrames;
   const satellitePlaybackFrameCount = satellitePlaybackFrames.length;
@@ -1815,19 +1865,59 @@ export default function MapsScreen() {
     goesEastWvEnabled ||
     goesWestWvEnabled ||
     cloudsEnabled;
+  // GeoColor is the master when both catalog products are active. Do not let
+  // it advance by itself: a matched infrared frame must be fully local first.
+  const satellitePairReadyForNextFrame = useMemo(() => {
+    if (
+      !goesTrueColorEnabled ||
+      !goesEastIrEnabled ||
+      satellitePlaybackFrames.length < 2 ||
+      trueColorFrames.length < 2 ||
+      infraredFrames.length < 2
+    ) {
+      return true;
+    }
+
+    const nextIndex = (clampIndex(satelliteFrameIndex, satellitePlaybackFrames.length) + 1) % satellitePlaybackFrames.length;
+    const nextTrueColorFrame = satellitePlaybackFrames[nextIndex];
+    const infraredIndex = nearestFrameIndexByIso(infraredFrames, nextTrueColorFrame?.iso);
+    const nextInfraredFrame = infraredIndex >= 0 ? infraredFrames[infraredIndex] : null;
+    return !!(
+      nextTrueColorFrame &&
+      nextInfraredFrame &&
+      satellitePrimaryReadyFrameIsos.includes(nextTrueColorFrame.iso) &&
+      infraredReadyFrameIsos.includes(nextInfraredFrame.iso)
+    );
+  }, [
+    goesEastIrEnabled,
+    goesTrueColorEnabled,
+    infraredFrames,
+    infraredReadyFrameIsos,
+    satelliteFrameIndex,
+    satellitePlaybackFrames,
+    satellitePrimaryReadyFrameIsos,
+    trueColorFrames.length,
+  ]);
   const bufferedSatelliteCanAdvance =
     !bufferedSatelliteCandidate ||
-    (satellitePrimaryLeadReady && satelliteSecondaryLeadReady);
+    (satellitePrimaryLeadReady && satelliteSecondaryLeadReady && satellitePairReadyForNextFrame);
 
   useEffect(() => {
     if (!goesTrueColorEnabled) {
       setTrueColorFrames([]);
       setTrueColorFrameStatus('idle');
       setTrueColorSourceAgeMinutes(null);
+      trueColorCatalogRetryRef.current = 0;
       return;
     }
 
+    // A background tab can be mounted before its map surface is ready. Waiting
+    // for focus prevents an early transient request from stranding True Color
+    // in an unavailable state until the user toggles the layer manually.
+    if (!isFocused) return;
+
     let cancelled = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     setTrueColorFrameStatus('loading');
     fetchNesdisGeoColorFrames(satelliteLoopMinutes)
       .then(({ frames, fallbackFrame, sourceAgeMinutes }) => {
@@ -1837,6 +1927,7 @@ export default function MapsScreen() {
           setSatelliteFrameIndex(frames.length - 1);
           setTrueColorFrameStatus('ready');
           setTrueColorSourceAgeMinutes(sourceAgeMinutes);
+          trueColorCatalogRetryRef.current = 0;
         } else if (fallbackFrame) {
           // Render the newest verified raster as a static image; never animate invented timestamps.
           setTrueColorFrames([fallbackFrame]);
@@ -1854,12 +1945,22 @@ export default function MapsScreen() {
         setTrueColorFrames([]);
         setTrueColorFrameStatus('unavailable');
         setTrueColorSourceAgeMinutes(null);
+
+        // One retry recovers a Worker/renderer cold start without creating an
+        // unbounded client polling path when the upstream is genuinely down.
+        if (trueColorCatalogRetryRef.current < 1) {
+          trueColorCatalogRetryRef.current += 1;
+          retryTimer = setTimeout(() => {
+            if (!cancelled) setTrueColorCatalogRetry((current) => current + 1);
+          }, 2500);
+        }
       });
 
     return () => {
       cancelled = true;
+      if (retryTimer != null) clearTimeout(retryTimer);
     };
-  }, [goesTrueColorEnabled, satelliteLoopMinutes]);
+  }, [goesTrueColorEnabled, isFocused, satelliteLoopMinutes, trueColorCatalogRetry]);
 
   useEffect(() => {
     if (!goesEastIrEnabled) {
@@ -2007,7 +2108,7 @@ export default function MapsScreen() {
     satellitePlaybackFrameCount,
   ]);
 
-  const cloudsOpacity = Number.isFinite(state.layers?.['sat.clouds']?.opacity)
+  const configuredCloudsOpacity = Number.isFinite(state.layers?.['sat.clouds']?.opacity)
     ? state.layers['sat.clouds'].opacity
     : 0.85;
   const frontsDay1Opacity = Number.isFinite(state.layers?.['wx.fronts.day1']?.opacity)
@@ -2044,11 +2145,11 @@ export default function MapsScreen() {
     ? state.layers['alerts.polygons'].opacity
     : 0.95;
 
-  const goesTrueColorOpacity = Number.isFinite(state.layers?.['sat.goes.truecolor']?.opacity)
+  const configuredTrueColorOpacity = Number.isFinite(state.layers?.['sat.goes.truecolor']?.opacity)
     ? state.layers['sat.goes.truecolor'].opacity
     : 0.96;
 
-  const goesEastIrOpacity = Number.isFinite(state.layers?.['sat.goesEast.ir']?.opacity)
+  const configuredInfraredOpacity = Number.isFinite(state.layers?.['sat.goesEast.ir']?.opacity)
     ? state.layers['sat.goesEast.ir'].opacity
     : 0.94;
 
@@ -2102,11 +2203,13 @@ export default function MapsScreen() {
   const aviationAvailableTimes = aviationData.validTimes ?? [];
 
   useEffect(() => {
-    if (!aviationModeActive || !aviationAvailableTimes.length) return;
-    const currentMs = selectedAviationValidTime.getTime();
-    const stillAvailable = aviationAvailableTimes.some((value) => Math.abs(Date.parse(value) - currentMs) < 60 * 1000);
-    if (!stillAvailable) setSelectedAviationValidTime(pickCurrentValidTime(aviationAvailableTimes));
-  }, [aviationAvailableTimes, aviationModeActive, selectedAviationValidTime]);
+    if (aviationModeActive && !aviationModeWasActiveRef.current) {
+      // An aviation session starts at the actual current time, not the next
+      // source timestamp. PIREPs remain independent observed reports.
+      setSelectedAviationValidTime(new Date());
+    }
+    aviationModeWasActiveRef.current = aviationModeActive;
+  }, [aviationModeActive]);
 
   const normalizedAviationHazards = useMemo(
     () => normalizeAviationFeatureCollection(aviationData.allHazards),
@@ -2146,6 +2249,7 @@ export default function MapsScreen() {
             selectedValidTime: selectedAviationValidTime,
             showUnknownAltitude: true,
             includeMissingValidTime: true,
+            ignoreValidTime: true,
           })
         : [],
     [
@@ -2219,6 +2323,20 @@ export default function MapsScreen() {
     loopHours: radarLoopHours,
     mrmsProduct: wideMrmsProduct,
   });
+
+  const atmosphericComposition = resolveAtmosphericComposition({
+    radarEnabled,
+    cloudsEnabled,
+    trueColorEnabled: goesTrueColorEnabled,
+    infraredEnabled: goesEastIrEnabled,
+    radarOpacity: radarCtl.radarOpacity,
+    cloudsOpacity: configuredCloudsOpacity,
+    trueColorOpacity: configuredTrueColorOpacity,
+    infraredOpacity: configuredInfraredOpacity,
+  });
+  const cloudsOpacity = atmosphericComposition.cloudsOpacity;
+  const goesTrueColorOpacity = atmosphericComposition.trueColorOpacity;
+  const goesEastIrOpacity = atmosphericComposition.infraredOpacity;
 
   const uiFrames = radarCtl.uiFrames;
   const uiTemplates = radarCtl.uiTemplates ?? [];
@@ -2855,6 +2973,8 @@ export default function MapsScreen() {
     setSatelliteSecondaryReady(false);
     setSatellitePrimaryBufferStatus(null);
     setSatelliteSecondaryBufferStatus(null);
+    setSatellitePrimaryReadyFrameIsos([]);
+    setInfraredReadyFrameIsos([]);
   }, [bufferedSatelliteKind]);
 
   const mapRadar = useMemo(() => {
@@ -2874,6 +2994,11 @@ export default function MapsScreen() {
 
     return {
       ...radarCtl.radar,
+      opacities: radarCtl.radar.opacities.map((opacity) =>
+        Math.abs(opacity - radarCtl.radarOpacity) < 0.001
+          ? atmosphericComposition.radarOpacity
+          : opacity,
+      ),
       tileMaxZ: radarTileMaxZ,
     };
   }, [
@@ -2882,6 +3007,8 @@ export default function MapsScreen() {
     radarBufferedPlaybackReady,
     isFocused,
     radarCtl.radar,
+    radarCtl.radarOpacity,
+    atmosphericComposition.radarOpacity,
     radarTileMaxZ,
   ]);
 
@@ -3308,6 +3435,23 @@ export default function MapsScreen() {
       animationCompositorKind && animationCompositorKind !== 'radar'
         ? animationCompositorKind
         : null;
+    // Once the disk-backed compositor has painted its first frame, remove the
+    // corresponding tile/image overlays. Leaving both visible blends two
+    // independently timed loops and makes the live animation look worse than
+    // the export, which composites a single complete frame.
+    if (!hiddenAnimationKind && bufferedSatelliteKind && bufferedSatelliteReady) {
+      const satellitePrefixes = [
+        'goes-truecolor',
+        'goes-abi13-ir',
+        'goes-east-ir',
+        'goes-west-ir',
+        'goes-east-wv',
+        'goes-west-wv',
+        'goes-east-visible',
+        'goes-west-visible',
+      ];
+      return overlays.filter((overlay) => !satellitePrefixes.some((prefix) => overlay.id.startsWith(prefix)));
+    }
     if (!hiddenAnimationKind) return overlays;
 
     if (hiddenAnimationKind === 'truecolor') {
@@ -3380,7 +3524,7 @@ export default function MapsScreen() {
   ]);
 
   const [stableInitialRegion] = useState<Region>(() => {
-    if (activePlace && activePlace.source !== 'gps') {
+    if (activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon)) {
       return {
         latitude: activePlace.lat,
         longitude: activePlace.lon,
@@ -3398,6 +3542,42 @@ export default function MapsScreen() {
   });
 
   useEffect(() => {
+    // PlaceContext hydrates after the tab can mount. Seed the map exactly once
+    // when that location arrives, instead of leaving a GPS user at the generic
+    // central-US fallback. Later GPS refreshes and user pans must not recenter.
+    if (initialPlaceSeedAppliedRef.current || routeFocusTarget) return;
+    const initialPlace = activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon)
+      ? activePlace
+      : loc.state.currentCoords && Number.isFinite(loc.state.currentCoords.lat) && Number.isFinite(loc.state.currentCoords.lon)
+        ? loc.state.currentCoords
+        : null;
+    if (!initialPlace) return;
+
+    const nextRegion: Region = {
+      latitude: initialPlace.lat,
+      longitude: initialPlace.lon,
+      latitudeDelta: 2.5,
+      longitudeDelta: 2.5,
+      zoom: approxZoomFromLongitudeDelta(2.5),
+    };
+    initialPlaceSeedAppliedRef.current = true;
+    locateSeedRegionRef.current = nextRegion;
+    setRegion(nextRegion);
+    updateMapZoom(nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta));
+    setRadarBehaviorZoom(nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta));
+    setMapResetKey((value) => value + 1);
+
+    requestAnimationFrame(() => {
+      locateSeedRegionRef.current = null;
+    });
+  }, [
+    activePlace,
+    loc.state.currentCoords,
+    routeFocusTarget,
+    updateMapZoom,
+  ]);
+
+  useEffect(() => {
     if (!routeFocusTarget) return;
 
     const nextRegion: Region = {
@@ -3412,7 +3592,7 @@ export default function MapsScreen() {
     routeFocusSeedRegionRef.current = nextRegion;
     setRegion(nextRegion);
     const nextZoom = nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta);
-    setMapZoom(nextZoom);
+    updateMapZoom(nextZoom);
     setRadarBehaviorZoom(nextZoom);
     setMapResetKey((value) => value + 1);
     setConsumedRouteFocusKey(routeFocusTarget.key);
@@ -3428,7 +3608,7 @@ export default function MapsScreen() {
         targetType: '',
       });
     });
-  }, [routeFocusTarget, router]);
+  }, [routeFocusTarget, router, updateMapZoom]);
 
   const effectiveRegion = region ?? stableInitialRegion;
 
@@ -3634,14 +3814,14 @@ export default function MapsScreen() {
     setCameraDebugLabel(`radar-station:${getStationDisplayId(selectedRadarSite)}`);
     setRegion(nextRegion);
     const nextZoom = nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta);
-    setMapZoom(nextZoom);
+    updateMapZoom(nextZoom);
     setRadarBehaviorZoom(nextZoom);
     setMapResetKey((value) => value + 1);
 
     requestAnimationFrame(() => {
       radarStationSeedRegionRef.current = null;
     });
-  }, [manualStationRadarMode, selectedRadarId3, selectedRadarSite]);
+  }, [manualStationRadarMode, selectedRadarId3, selectedRadarSite, updateMapZoom]);
 
   useEffect(() => {
     if (!manualStationRadarMode) lastCenteredRadarSiteRef.current = null;
@@ -3821,36 +4001,21 @@ export default function MapsScreen() {
 
   const handleMapZoomButton = useCallback((delta: number) => {
     const targetRegion = region ?? stableInitialRegion;
-    const requestedZoom = Number.isFinite(mapZoom) ? mapZoom : approxZoomFromLongitudeDelta(targetRegion.longitudeDelta);
+    const requestedZoom = Number.isFinite(mapZoomRef.current)
+      ? mapZoomRef.current
+      : approxZoomFromLongitudeDelta(targetRegion.longitudeDelta);
     const currentZoom = typeof requestedZoom === 'number' ? requestedZoom : approxZoomFromLongitudeDelta(targetRegion.longitudeDelta);
     const nextZoom = clampNumber(currentZoom + delta, 2, 15.5);
-    const nextLongitudeDelta = lonDeltaFromZoomLevel(nextZoom);
-    const nextLatitudeDelta = Math.max(0.0001, nextLongitudeDelta * 0.6);
-    const nextRegion: Region = {
-      latitude: targetRegion.latitude,
-      longitude: targetRegion.longitude,
-      latitudeDelta: nextLatitudeDelta,
-      longitudeDelta: nextLongitudeDelta,
-      zoom: nextZoom,
-    };
-
-    setRegion(nextRegion);
-    setMapZoom(nextZoom);
+    updateMapZoom(nextZoom);
+    setRadarBehaviorZoom(nextZoom);
     setCameraDebugLabel(`zoom-camera:${nextZoom.toFixed(2)}`);
-    if (mapCameraRef.current?.setCamera) {
-      mapCameraRef.current.setCamera({
-        centerCoordinate: [targetRegion.longitude, targetRegion.latitude],
-        zoomLevel: nextZoom,
-        animationDuration: 180,
-      });
-    } else {
-      zoomButtonSeedRegionRef.current = nextRegion;
-      setMapResetKey((value) => value + 1);
-      requestAnimationFrame(() => {
-        zoomButtonSeedRegionRef.current = null;
-      });
-    }
-  }, [mapZoom, region, stableInitialRegion]);
+    // A zoom control must never become a recenter control. Omitting the center
+    // keeps MapLibre anchored to its live viewport, including immediately after
+    // a user pan. Do not use zoomTo here: this package implements it as flyTo,
+    // whose delayed completion can override a pinch that starts immediately
+    // after a button press.
+    mapCameraRef.current?.setCamera?.({ zoomLevel: nextZoom, animationDuration: 0 });
+  }, [region, stableInitialRegion, updateMapZoom]);
 
   const currentViewTitle = activeLayerSummary.hasActiveLayers
     ? activeLayerSummary.title
@@ -3984,7 +4149,7 @@ export default function MapsScreen() {
           : buffering
             ? `${bufferedReady} of ${bufferedTotal} viewport frames are ready. Playback holds the current image until the next frame is available.`
           : bufferedFailed > 0
-            ? `${bufferedReady} frames are ready; ${bufferedFailed} unavailable source frames will be skipped.`
+            ? `${bufferedReady} frames are ready; ${bufferedFailed} frames could not be rendered after retries and will be skipped.`
           : status === 'stale'
             ? `Showing the last verified image${trueColorSourceAgeMinutes != null ? ` (${Math.round(trueColorSourceAgeMinutes / 60)}h old)` : ''}; no synthetic loop is shown.`
             : status === 'unavailable'
@@ -4201,13 +4366,57 @@ export default function MapsScreen() {
         })),
     [satellitePlaybackFrames],
   );
+  const trueColorCompositorFrames = useMemo(
+    () =>
+      trueColorFrames
+        .filter((frame: any) => typeof frame?.iso === 'string')
+        .map((frame: any, index: number) => ({
+          id: `truecolor-${index}-${frame.iso}`,
+          iso: frame.iso,
+          rasterId: typeof frame.rasterId === 'number' ? frame.rasterId : undefined,
+          sourceId: typeof frame.sourceId === 'string' ? frame.sourceId : undefined,
+        })),
+    [trueColorFrames],
+  );
+  const infraredCompositorFrames = useMemo(
+    () =>
+      infraredFrames
+        .filter((frame: any) => typeof frame?.iso === 'string')
+        .map((frame: any, index: number) => ({
+          id: `infrared-${index}-${frame.iso}`,
+          iso: frame.iso,
+          rasterId: typeof frame.rasterId === 'number' ? frame.rasterId : undefined,
+          sourceId: typeof frame.sourceId === 'string' ? frame.sourceId : undefined,
+        })),
+    [infraredFrames],
+  );
+  const cloudCompositorFrames = useMemo(
+    () =>
+      satelliteFrames
+        .filter((frame: any) => typeof frame?.iso === 'string')
+        .map((frame: any, index: number) => ({ id: `clouds-${index}-${frame.iso}`, iso: frame.iso })),
+    [satelliteFrames],
+  );
+  const animationClockIso =
+    (radarEnabled ? activeFrameIso : satellitePlaybackFrames[clampIndex(satelliteFrameIndex, satellitePlaybackFrames.length)]?.iso) ??
+    null;
+  const sourceFrameIndex = useCallback(
+    (frames: Array<{ iso?: string | null }>) => {
+      const matched = nearestFrameIndexByIso(frames, animationClockIso);
+      return matched >= 0 ? matched : Math.max(0, frames.length - 1);
+    },
+    [animationClockIso],
+  );
+  const trueColorPlaybackFrameIndex = sourceFrameIndex(trueColorCompositorFrames);
+  const infraredPlaybackFrameIndex = sourceFrameIndex(infraredCompositorFrames);
+  const cloudPlaybackFrameIndex = sourceFrameIndex(cloudCompositorFrames);
   const animationCompositorCoordinates = useMemo(
     () => animationCoordinates(animationViewportRegion),
     [animationViewportRegion],
   );
   const animationCompositorOpacity =
     activeAnimationKind === 'radar'
-      ? radarCtl.radarOpacity
+      ? atmosphericComposition.radarOpacity
       : activeAnimationKind === 'truecolor'
         ? goesTrueColorOpacity
         : activeAnimationKind === 'ir'
@@ -4337,42 +4546,55 @@ export default function MapsScreen() {
     [animationExportRegion, infraredUsingCatalog, product, stormMode],
   );
 
-  const buildSatelliteLayerUrls = useCallback(
-    (
-      frame: { iso: string; rasterId?: number },
-      width: number,
-      height: number,
-      options?: { exclude?: AnimationCompositorKind | null },
-    ) => {
-      const exclude = options?.exclude ?? null;
-      const urls: string[] = [];
+  const buildSatelliteExportLayers = useCallback(
+    (frame: { iso: string; rasterId?: number }, width: number, height: number) => {
+      const layers: Array<{ url: string; opacity: number }> = [];
+      const closestFrame = (frames: SatelliteFrame[]) => {
+        const index = nearestFrameIndexByIso(frames, frame.iso);
+        return index >= 0 ? frames[index] : frame;
+      };
 
-      if (cloudsEnabled && exclude !== 'clouds') {
-        urls.push(buildAnimationUrl('goes-east-visible', frame, width, height));
-        urls.push(buildAnimationUrl('goes-west-visible', frame, width, height));
+      // Keep export draw order aligned with the intended atmospheric stack:
+      // geographic true color first, then visible-cloud context, then IR detail.
+      if (goesTrueColorEnabled) {
+        layers.push({
+          url: buildAnimationUrl('geocolor', closestFrame(trueColorFrames), width, height),
+          opacity: goesTrueColorOpacity,
+        });
       }
-      if (goesTrueColorEnabled && exclude !== 'truecolor') {
-        urls.push(buildAnimationUrl('geocolor', frame, width, height));
+      if (cloudsEnabled) {
+        layers.push({ url: buildAnimationUrl('goes-east-visible', frame, width, height), opacity: cloudsOpacity });
+        layers.push({ url: buildAnimationUrl('goes-west-visible', frame, width, height), opacity: cloudsOpacity });
       }
-      if (goesEastIrEnabled && exclude !== 'ir') {
-        urls.push(buildAnimationUrl('goes-east-ir', frame, width, height));
+      if (goesEastIrEnabled) {
+        layers.push({
+          url: buildAnimationUrl('goes-east-ir', closestFrame(infraredFrames), width, height),
+          opacity: goesEastIrOpacity,
+        });
       }
-      if (goesEastWvEnabled && exclude !== 'wv-east') {
-        urls.push(buildAnimationUrl('goes-east-wv', frame, width, height));
+      if (goesEastWvEnabled) {
+        layers.push({ url: buildAnimationUrl('goes-east-wv', frame, width, height), opacity: goesEastWvOpacity });
       }
-      if (goesWestWvEnabled && exclude !== 'wv-west') {
-        urls.push(buildAnimationUrl('goes-west-wv', frame, width, height));
+      if (goesWestWvEnabled) {
+        layers.push({ url: buildAnimationUrl('goes-west-wv', frame, width, height), opacity: goesWestWvOpacity });
       }
 
-      return urls;
+      return layers;
     },
     [
       buildAnimationUrl,
       cloudsEnabled,
       goesEastIrEnabled,
       goesEastWvEnabled,
+      goesEastWvOpacity,
+      goesEastIrOpacity,
       goesTrueColorEnabled,
+      goesTrueColorOpacity,
       goesWestWvEnabled,
+      goesWestWvOpacity,
+      cloudsOpacity,
+      infraredFrames,
+      trueColorFrames,
     ],
   );
 
@@ -4417,12 +4639,24 @@ export default function MapsScreen() {
   ]);
 
   const animationExportFrames = useMemo<AnimationVideoFrame[]>(() => {
+    const exportBasemap = {
+      // Draw label-free country/continent and U.S. state boundaries directly
+      // in the export viewport; never bake city, ocean, or state names in.
+      boundaryDataUrls: [
+        buildBoundaryDataUrl({ baseUrl: EXPORT_WORLD_COUNTRIES_QUERY, region: animationExportRegion }),
+        buildBoundaryDataUrl({
+          baseUrl: EXPORT_US_STATES_QUERY,
+          region: animationExportRegion,
+          inputSpatialReference: 3857,
+        }),
+      ],
+    };
     if (!activeAnimationKind) {
       if (windParticleExportFrames.length < 2) return [];
       return windParticleExportFrames.map((windSegments, index) => ({
         label: `Flow ${index + 1}`,
         urls: [],
-        basemapTemplate: EXPORT_BASEMAP_TEMPLATE_DARK,
+        ...exportBasemap,
         region: animationExportRegion,
         zoom: mapZoom,
         windSegments,
@@ -4441,27 +4675,29 @@ export default function MapsScreen() {
         const tileTemplate = idx >= 0 ? uiTemplates[idx] : null;
         const satelliteIndex = nearestFrameIndexByIso(satellitePlaybackFrames, frame.iso);
         const satelliteFrame = satelliteIndex >= 0 ? satellitePlaybackFrames[satelliteIndex] : null;
-        const underlayUrls = satelliteFrame ? buildSatelliteLayerUrls(satelliteFrame, width, height) : [];
+        const underlayLayers = satelliteFrame ? buildSatelliteExportLayers(satelliteFrame, width, height) : [];
         return {
           label,
           urls: tileTemplate ? [] : [buildAnimationUrl('radar', frame, width, height)],
-          underlayUrls,
+          urlOpacities: tileTemplate ? [] : [atmosphericComposition.radarOpacity],
+          underlayUrls: underlayLayers.map((layer) => layer.url),
+          underlayOpacities: underlayLayers.map((layer) => layer.opacity),
           tileTemplate,
-          basemapTemplate: EXPORT_BASEMAP_TEMPLATE_DARK,
+          ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
-          opacity: radarCtl.radarOpacity,
+          opacity: atmosphericComposition.radarOpacity,
           windSegments,
           windOpacity: windParticlesOpacity,
         };
       }
       if (activeAnimationKind === 'truecolor') {
+        const layers = buildSatelliteExportLayers(frame, width, height);
         return {
           label,
-          urls: [
-            buildAnimationUrl('geocolor', frame, width, height),
-            ...buildSatelliteLayerUrls(frame, width, height, { exclude: 'truecolor' }),
-          ],
+          urls: layers.map((layer) => layer.url),
+          urlOpacities: layers.map((layer) => layer.opacity),
+          ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
           windSegments,
@@ -4469,12 +4705,12 @@ export default function MapsScreen() {
         };
       }
       if (activeAnimationKind === 'ir') {
+        const layers = buildSatelliteExportLayers(frame, width, height);
         return {
           label,
-          urls: [
-            buildAnimationUrl('goes-east-ir', frame, width, height),
-            ...buildSatelliteLayerUrls(frame, width, height, { exclude: 'ir' }),
-          ],
+          urls: layers.map((layer) => layer.url),
+          urlOpacities: layers.map((layer) => layer.opacity),
+          ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
           windSegments,
@@ -4482,12 +4718,12 @@ export default function MapsScreen() {
         };
       }
       if (activeAnimationKind === 'wv-west') {
+        const layers = buildSatelliteExportLayers(frame, width, height);
         return {
           label,
-          urls: [
-            buildAnimationUrl('goes-west-wv', frame, width, height),
-            ...buildSatelliteLayerUrls(frame, width, height, { exclude: 'wv-west' }),
-          ],
+          urls: layers.map((layer) => layer.url),
+          urlOpacities: layers.map((layer) => layer.opacity),
+          ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
           windSegments,
@@ -4495,26 +4731,25 @@ export default function MapsScreen() {
         };
       }
       if (activeAnimationKind === 'wv-east') {
+        const layers = buildSatelliteExportLayers(frame, width, height);
         return {
           label,
-          urls: [
-            buildAnimationUrl('goes-east-wv', frame, width, height),
-            ...buildSatelliteLayerUrls(frame, width, height, { exclude: 'wv-east' }),
-          ],
+          urls: layers.map((layer) => layer.url),
+          urlOpacities: layers.map((layer) => layer.opacity),
+          ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
           windSegments,
           windOpacity: windParticlesOpacity,
         };
       }
+      const layers = buildSatelliteExportLayers(frame, width, height);
       return {
         label,
-        urls: [
-          buildAnimationUrl('goes-east-visible', frame, width, height),
-          buildAnimationUrl('goes-west-visible', frame, width, height),
-          ...buildSatelliteLayerUrls(frame, width, height, { exclude: 'clouds' }),
-        ],
-          region: animationExportRegion,
+        urls: layers.map((layer) => layer.url),
+        urlOpacities: layers.map((layer) => layer.opacity),
+        ...exportBasemap,
+        region: animationExportRegion,
         zoom: mapZoom,
         windSegments,
         windOpacity: windParticlesOpacity,
@@ -4526,7 +4761,8 @@ export default function MapsScreen() {
     animationExportRegion,
     animationExportSize,
     buildAnimationUrl,
-    buildSatelliteLayerUrls,
+    atmosphericComposition.radarOpacity,
+    buildSatelliteExportLayers,
     cloudsEnabled,
     goesEastWvEnabled,
     mapZoom,
@@ -4551,11 +4787,20 @@ export default function MapsScreen() {
       return;
     }
 
-    setAnimationRecordRegion(effectiveRegion);
-    setAnimationBufferStatus(null);
-    setAnimationRecordMode(true);
+    // This is a user-initiated export, so it is the appropriate moment to ask
+    // for local-notification permission. A denied permission never blocks the
+    // export itself.
+    await requestVideoExportNotificationPermission();
+
     setAnimationExporting(true);
     setAnimationExportStatus(`Preparing ${exportFrames.length} frames`);
+    setAnimationExportProgress({
+      jobId: '',
+      stage: 'preparing',
+      completed: 0,
+      total: exportFrames.length,
+      message: 'Preparing source frames',
+    });
     if (activeAnimationKind === 'radar') {
       dispatch({ type: 'SET_RADAR_PLAYING', playing: true });
     } else if (activeAnimationKind) {
@@ -4575,14 +4820,24 @@ export default function MapsScreen() {
         fps: 30,
         secondsPerSourceFrame:
           !activeAnimationKind ? 0.12 : activeAnimationKind === 'truecolor' ? 0.62 : 0.46,
-          transitionSeconds: 0,
+        transitionSeconds: 0,
+        minimumDurationSeconds: 12,
+      }, (progress) => {
+        setAnimationExportProgress(progress);
+        setAnimationExportStatus(progress.message);
+      });
+      setAnimationExportProgress({
+        jobId: '',
+        stage: 'complete',
+        completed: 1,
+        total: 1,
+        message: 'Video saved',
       });
       setAnimationExportStatus(`Saved ${result.width}x${result.height} MP4`);
-      Alert.alert('Video saved', 'Your OMNIwx animation was saved to Movies/OMNIwx.');
     } catch (error: any) {
       const message = error?.message ?? 'The video export failed before it could be saved.';
-      setAnimationExportStatus('Export failed');
-      Alert.alert('Could not save video', message);
+      setAnimationExportStatus(message);
+      setAnimationExportProgress({ jobId: '', stage: 'failed', completed: 0, total: 1, message });
     } finally {
       setAnimationExporting(false);
     }
@@ -4592,8 +4847,26 @@ export default function MapsScreen() {
     animationExportFrames,
     animationExportSize,
     animationProductLabel,
-    effectiveRegion,
   ]);
+
+  const animationExportPercent = useMemo(() => {
+    if (!animationExportProgress) return 0;
+    const fraction = animationExportProgress.total > 0
+      ? animationExportProgress.completed / animationExportProgress.total
+      : 0;
+    switch (animationExportProgress.stage) {
+      case 'preparing':
+        return Math.round(5 + fraction * 55);
+      case 'encoding':
+        return Math.round(60 + fraction * 34);
+      case 'saving':
+        return Math.round(95 + fraction * 4);
+      case 'complete':
+        return 100;
+      default:
+        return 0;
+    }
+  }, [animationExportProgress]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -4604,7 +4877,6 @@ export default function MapsScreen() {
             regionEventMode="settled"
             initialRegion={
               routeFocusSeedRegionRef.current ??
-              zoomButtonSeedRegionRef.current ??
               locateSeedRegionRef.current ??
               radarStationSeedRegionRef.current ??
               stableInitialRegion
@@ -4613,6 +4885,7 @@ export default function MapsScreen() {
             radarBehaviorZoom={radarBehaviorZoom}
               boundaryReliefTone={boundaryReliefTone}
             cameraRef={mapCameraRef}
+            onZoomChange={trackLiveMapZoom}
             onMapPress={handleMapPress}
               onPanDrag={() => {
                 locateRequestIdRef.current += 1;
@@ -4631,13 +4904,49 @@ export default function MapsScreen() {
                 : approxZoomFromLongitudeDelta(nextRegion.longitudeDelta);
 
             setRegion(nextRegion);
-            setMapZoom(zFloat);
+            updateMapZoom(zFloat);
             if (meta?.isUserInteraction) setRadarBehaviorZoom(zFloat);
             if (meta?.isUserInteraction) radarCtl.refreshLocalIfNeeded();
           }}
           radar={mapRadar}
           overlays={renderedOverlays}
         >
+          {currentGpsGeoJson.features.length ? (
+            <MapLibreGL.ShapeSource id="current-gps-location-source" shape={currentGpsGeoJson as any}>
+              <MapLibreGL.CircleLayer
+                id="current-gps-location-glow"
+                style={{
+                  circleColor: '#38bdf8',
+                  circleOpacity: ['interpolate', ['linear'], ['zoom'], 3, 0.18, 8, 0.24, 12, 0.28] as any,
+                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 16, 7, 22, 12, 28] as any,
+                  circleBlur: 0.62,
+                  circlePitchAlignment: 'map',
+                }}
+              />
+              <MapLibreGL.CircleLayer
+                id="current-gps-location-ring"
+                style={{
+                  circleColor: 'rgba(14,165,233,0.30)',
+                  circleOpacity: 0.9,
+                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 9, 7, 12, 12, 15] as any,
+                  circleStrokeColor: 'rgba(224,242,254,0.92)',
+                  circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 1.8, 12, 2.4] as any,
+                  circlePitchAlignment: 'map',
+                }}
+              />
+              <MapLibreGL.CircleLayer
+                id="current-gps-location-dot"
+                style={{
+                  circleColor: '#7dd3fc',
+                  circleOpacity: 1,
+                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 4.5, 7, 5.5, 12, 7] as any,
+                  circleStrokeColor: '#eff6ff',
+                  circleStrokeWidth: 1.4,
+                  circlePitchAlignment: 'map',
+                }}
+              />
+            </MapLibreGL.ShapeSource>
+          ) : null}
           {bufferedRadarActive && radarPlaybackFrames.length > 1 ? (
             <BufferedAtmosphericLayer
               id="playback-radar"
@@ -4645,7 +4954,8 @@ export default function MapsScreen() {
               frames={radarPlaybackFrames}
               frameIndex={state.radarTime.frameIndex}
               coordinates={bufferedPlaybackCoordinates}
-              opacity={radarCtl.radarOpacity}
+              belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
+              opacity={atmosphericComposition.radarOpacity}
               blendMs={420}
               buildUrl={(frame, width, height) =>
                 buildAnimationUrl('radar', frame, width, height)
@@ -4661,12 +4971,18 @@ export default function MapsScreen() {
               frames={satelliteCompositorFrames}
               frameIndex={synchronizedSatelliteFrameIndex}
               coordinates={bufferedPlaybackCoordinates}
+              belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
               opacity={bufferedSatelliteOpacity}
               blendMs={460}
               transitionMode={bufferedSatelliteKind === 'truecolor' ? 'cut' : 'crossfade'}
               pixelRatioCap={bufferedSatelliteKind === 'truecolor' ? 3 : 1}
               maxImageWidth={bufferedSatelliteKind === 'truecolor' ? 2048 : undefined}
               maxImageHeight={bufferedSatelliteKind === 'truecolor' ? 2048 : undefined}
+              maxConcurrentDownloads={bufferedSatelliteKind === 'truecolor' ? 2 : undefined}
+              // GeoColor is an inspection product. Do not briefly paint the
+              // 1808px renderer preview and then replace it with the 5424px
+              // source: the temporary soft image makes state-scale imagery
+              // look broken and competes with the sharp initial render.
               buildUrl={(frame, width, height) =>
                 buildAnimationUrl(
                   bufferedSatelliteKind === 'truecolor'
@@ -4684,6 +5000,7 @@ export default function MapsScreen() {
                 )
               }
               onBufferStatus={setSatellitePrimaryBufferStatus}
+              onReadyFrameIsosChange={setSatellitePrimaryReadyFrameIsos}
               onDisplayReady={setSatellitePrimaryReady}
             />
           ) : null}
@@ -4694,6 +5011,7 @@ export default function MapsScreen() {
               frames={satelliteCompositorFrames}
               frameIndex={synchronizedSatelliteFrameIndex}
               coordinates={bufferedPlaybackCoordinates}
+              belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
               opacity={bufferedSatelliteOpacity}
               blendMs={460}
               buildUrl={(frame, width, height) =>
@@ -4702,6 +5020,70 @@ export default function MapsScreen() {
               onBufferStatus={setSatelliteSecondaryBufferStatus}
               onDisplayReady={setSatelliteSecondaryReady}
             />
+          ) : null}
+          {bufferedSatelliteKind !== 'truecolor' && trueColorUsingCatalog && trueColorCompositorFrames.length > 1 ? (
+            <BufferedAtmosphericLayer
+              id="playback-truecolor-synchronized"
+              enabled
+              frames={trueColorCompositorFrames}
+              frameIndex={trueColorPlaybackFrameIndex}
+              coordinates={bufferedPlaybackCoordinates}
+              belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
+              opacity={goesTrueColorOpacity}
+              blendMs={460}
+              transitionMode="cut"
+              pixelRatioCap={3}
+              maxImageWidth={2048}
+              maxImageHeight={2048}
+              maxConcurrentDownloads={1}
+              buildUrl={(frame, width, height) => buildAnimationUrl('geocolor', frame, width, height)}
+            />
+          ) : null}
+          {bufferedSatelliteKind !== 'ir' && infraredUsingCatalog && infraredCompositorFrames.length > 1 ? (
+            <BufferedAtmosphericLayer
+              id="playback-infrared-synchronized"
+              enabled
+              frames={infraredCompositorFrames}
+              frameIndex={infraredPlaybackFrameIndex}
+              coordinates={bufferedPlaybackCoordinates}
+              belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
+              opacity={goesEastIrOpacity}
+              blendMs={420}
+              transitionMode="cut"
+              maxConcurrentDownloads={1}
+              buildUrl={(frame, width, height) => buildAnimationUrl('goes-east-ir', frame, width, height)}
+              onReadyFrameIsosChange={setInfraredReadyFrameIsos}
+            />
+          ) : null}
+          {bufferedSatelliteKind !== 'clouds' && cloudsEnabled && cloudCompositorFrames.length > 1 ? (
+            <>
+              <BufferedAtmosphericLayer
+                id="playback-clouds-east-synchronized"
+                enabled
+                frames={cloudCompositorFrames}
+                frameIndex={cloudPlaybackFrameIndex}
+                coordinates={bufferedPlaybackCoordinates}
+                belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
+                opacity={cloudsOpacity}
+                blendMs={420}
+                transitionMode="cut"
+                maxConcurrentDownloads={1}
+                buildUrl={(frame, width, height) => buildAnimationUrl('goes-east-visible', frame, width, height)}
+              />
+              <BufferedAtmosphericLayer
+                id="playback-clouds-west-synchronized"
+                enabled
+                frames={cloudCompositorFrames}
+                frameIndex={cloudPlaybackFrameIndex}
+                coordinates={bufferedPlaybackCoordinates}
+                belowLayerID={currentGpsGeoJson.features.length ? 'current-gps-location-glow' : undefined}
+                opacity={cloudsOpacity}
+                blendMs={420}
+                transitionMode="cut"
+                maxConcurrentDownloads={1}
+                buildUrl={(frame, width, height) => buildAnimationUrl('goes-west-visible', frame, width, height)}
+              />
+            </>
           ) : null}
 
           {animationCompositorKind && animationCompositorFrames.length > 1 ? (
@@ -4835,7 +5217,12 @@ export default function MapsScreen() {
                 />
               </MapLibreGL.ShapeSource>
 
-              <MapLibreGL.ShapeSource id="aviation-mode-pireps-source" shape={aviationPirepsFc as any}>
+              <MapLibreGL.ShapeSource
+                id="aviation-mode-pireps-source"
+                shape={aviationPirepsFc as any}
+                // Keep point reports interactive when they overlap a larger advisory polygon.
+                onPress={handleAviationFeaturePress}
+              >
                 <MapLibreGL.CircleLayer
                   id="aviation-mode-pireps-points"
                   minZoomLevel={4}
@@ -5872,42 +6259,6 @@ export default function MapsScreen() {
             </MapLibreGL.ShapeSource>
           ) : null}
 
-          {currentGpsGeoJson.features.length ? (
-            <MapLibreGL.ShapeSource id="current-gps-location-source" shape={currentGpsGeoJson as any}>
-              <MapLibreGL.CircleLayer
-                id="current-gps-location-glow"
-                style={{
-                  circleColor: '#38bdf8',
-                  circleOpacity: ['interpolate', ['linear'], ['zoom'], 3, 0.18, 8, 0.24, 12, 0.28] as any,
-                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 16, 7, 22, 12, 28] as any,
-                  circleBlur: 0.62,
-                  circlePitchAlignment: 'map',
-                }}
-              />
-              <MapLibreGL.CircleLayer
-                id="current-gps-location-ring"
-                style={{
-                  circleColor: 'rgba(14,165,233,0.30)',
-                  circleOpacity: 0.9,
-                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 9, 7, 12, 12, 15] as any,
-                  circleStrokeColor: 'rgba(224,242,254,0.92)',
-                  circleStrokeWidth: ['interpolate', ['linear'], ['zoom'], 3, 1.2, 8, 1.8, 12, 2.4] as any,
-                  circlePitchAlignment: 'map',
-                }}
-              />
-              <MapLibreGL.CircleLayer
-                id="current-gps-location-dot"
-                style={{
-                  circleColor: '#7dd3fc',
-                  circleOpacity: 1,
-                  circleRadius: ['interpolate', ['linear'], ['zoom'], 3, 4.5, 7, 5.5, 12, 7] as any,
-                  circleStrokeColor: '#eff6ff',
-                  circleStrokeWidth: 1.4,
-                  circlePitchAlignment: 'map',
-                }}
-              />
-            </MapLibreGL.ShapeSource>
-          ) : null}
         </MapRenderer>
 
         <WindParticleOverlay
@@ -5942,6 +6293,24 @@ export default function MapsScreen() {
             </View>
           </View>
         )}
+
+        {animationExporting ? (
+          <View pointerEvents="none" style={[styles.exportProgressWrap, { top: 96 + insets.top }]}>
+            <Glass style={styles.exportProgressCard}>
+              <View style={styles.exportProgressHeader}>
+                <ActivityIndicator size="small" color="#67e8f9" />
+                <Text style={styles.exportProgressTitle}>Saving animation in the background</Text>
+                <Text style={styles.exportProgressPercent}>{animationExportPercent}%</Text>
+              </View>
+              <View style={styles.exportProgressTrack}>
+                <View style={[styles.exportProgressFill, { width: `${animationExportPercent}%` }]} />
+              </View>
+              <Text style={styles.exportProgressHint}>
+                {animationExportStatus ?? 'Preparing source frames'} · Keep using OMNIwx while this finishes.
+              </Text>
+            </Glass>
+          </View>
+        ) : null}
 
         {!animationRecordMode && showRadarLegend ? (
           <View style={[styles.legendWrap, styles.topLegendWrap]}>
@@ -6267,7 +6636,7 @@ export default function MapsScreen() {
             <AviationStatusStrip
               loading={aviationData.loading}
               error={aviationData.error}
-              updatedAt={aviationTimeSummary.issuedTime}
+              updatedAt={aviationData.updatedAt}
               validFrom={selectedAviationValidTime.toISOString()}
               validTo={aviationTimeSummary.expiresTime}
             />
@@ -8899,6 +9268,53 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0,0,0,0.7)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 8,
+  },
+  exportProgressWrap: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    alignItems: 'center',
+  },
+  exportProgressCard: {
+    width: '100%',
+    maxWidth: 460,
+    borderRadius: 18,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  exportProgressHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  exportProgressTitle: {
+    color: '#f8fafc',
+    fontSize: 13,
+    fontWeight: '900',
+    flex: 1,
+  },
+  exportProgressPercent: {
+    color: '#67e8f9',
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  exportProgressTrack: {
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: 'rgba(148,163,184,0.28)',
+    overflow: 'hidden',
+    marginTop: 10,
+  },
+  exportProgressFill: {
+    height: '100%',
+    borderRadius: 999,
+    backgroundColor: '#22d3ee',
+  },
+  exportProgressHint: {
+    color: 'rgba(226,232,240,0.82)',
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: 8,
   },
   satelliteLoopControls: {
     flexDirection: 'row',

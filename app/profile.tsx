@@ -207,8 +207,9 @@ export default function ProfileScreen() {
             </View>
 
             <View style={{ flex: 1 }}>
+              <Text style={styles.heroEyebrow}>YOUR OMNIWX</Text>
               <Text style={styles.title}>Settings</Text>
-              <Text style={styles.subtitle}>Home base, GPS mode, and preferences.</Text>
+              <Text style={styles.subtitle}>Tune your home base, maps, alerts, and forecast experience.</Text>
             </View>
           </View>
         </View>
@@ -458,9 +459,19 @@ export default function ProfileScreen() {
             </View>
           </View>
           {!entitlements.isPlus ? (
-            <Text style={styles.membershipNote}>
-              Plus is planned at $5.99 monthly or $49.99 annually. Accounts and purchases are not enabled in this build, so no charge can occur.
-            </Text>
+            <>
+              <Text style={styles.membershipNote}>
+                Plus is planned at $5.99 monthly or $49.99 annually. Accounts and purchases are not enabled in this build, so no charge can occur.
+              </Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Explore OMNIwx Plus plans"
+                style={styles.membershipAction}
+                onPress={() => router.push('/plus' as any)}
+              >
+                <Text style={styles.membershipActionText}>Explore OMNIwx Plus</Text>
+              </Pressable>
+            </>
           ) : null}
         </View>
 
@@ -543,7 +554,7 @@ const styles = StyleSheet.create({
     borderRadius: 420,
     backgroundColor: 'rgba(120,120,255,0.12)',
   },
-  container: { paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28 },
+  container: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 28 },
   center: { flex: 1, backgroundColor: '#020617', justifyContent: 'center', alignItems: 'center' },
   loadingState: { paddingHorizontal: 18 },
   loadingCard: { width: '100%', maxWidth: 520 },
@@ -579,6 +590,13 @@ const styles = StyleSheet.create({
   },
   logo: { width: 72, height: 82 },
 
+  heroEyebrow: {
+    color: 'rgba(186,230,253,0.88)',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1.2,
+    marginBottom: 3,
+  },
   title: { color: 'white', fontSize: 28, fontWeight: '900' },
   subtitle: { marginTop: 2, color: 'rgba(255,255,255,0.62)', fontWeight: '700', fontSize: 13 },
 
@@ -701,6 +719,17 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     fontWeight: '600',
   },
+  membershipAction: {
+    marginTop: 12,
+    minHeight: 42,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(14,165,233,0.22)',
+    borderWidth: 1,
+    borderColor: 'rgba(125,211,252,0.48)',
+  },
+  membershipActionText: { color: '#E0F2FE', fontSize: 13, fontWeight: '900' },
   checkDot: {
     minWidth: 42,
     height: 28,

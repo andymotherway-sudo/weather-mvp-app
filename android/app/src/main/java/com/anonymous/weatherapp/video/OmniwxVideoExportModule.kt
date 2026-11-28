@@ -27,14 +27,21 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
 import com.facebook.react.bridge.WritableMap
+import com.facebook.react.modules.core.DeviceEventManagerModule
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.math.floor
 import kotlin.math.ln
@@ -65,20 +72,52 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
 
   override fun getName(): String = "OmniwxVideoExport"
 
+  private fun emitProgress(
+    jobId: String,
+    stage: String,
+    completed: Int,
+    total: Int,
+    message: String,
+  ) {
+    OmniwxVideoExportForegroundService.update(reactContext, jobId, stage, completed, total, message)
+    // Export remains native-side while the user continues using the app. These
+    // events only update non-blocking React Native progress UI.
+    val payload = Arguments.createMap().apply {
+      putString("jobId", jobId)
+      putString("stage", stage)
+      putInt("completed", completed)
+      putInt("total", total)
+      putString("message", message)
+    }
+    reactContext
+      .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+      .emit("omniwxVideoExportProgress", payload)
+  }
+
   @ReactMethod
   fun exportAnimation(options: ReadableMap, promise: Promise) {
     // Encoding and network downloads must not run on React Native's JS thread.
     // The Promise is resolved/rejected when this background worker finishes.
+    // This call originates from a button press, so Android permits starting
+    // foreground work before the user backgrounds the app.
+    val jobId = options.optString("jobId", "export-${System.currentTimeMillis()}")
+    OmniwxVideoExportForegroundService.start(reactContext, jobId)
     thread(name = "omniwx-video-export") {
+      var completed = false
+      var completionMessage = "No video was saved. Open Maps to try again."
       try {
+        pruneSourceCache()
         val frames = readFrames(options.getArray("frames"))
         if (frames.size < 2) throw IllegalArgumentException("At least two animation frames are required.")
+
+        emitProgress(jobId, "preparing", 0, frames.size, "Preparing source frames")
 
         val width = normalizedEven(options.optInt("width", 1280), 320, 1920)
         val height = normalizedEven(options.optInt("height", 720), 320, 1920)
         val fps = options.optInt("fps", 30).coerceIn(12, 30)
         val secondsPerSourceFrame = options.optDouble("secondsPerSourceFrame", 0.52).coerceIn(0.25, 2.0)
         val transitionSeconds = options.optDouble("transitionSeconds", 0.22).coerceIn(0.0, secondsPerSourceFrame)
+        val minimumDurationSeconds = options.optDouble("minimumDurationSeconds", 12.0).coerceIn(4.0, 30.0)
         val title = options.optString("title", "OMNIwx")
         val subtitle = options.optString("subtitle", "Weather animation")
         val product = options.optString("productLabel", "Weather loop")
@@ -87,8 +126,69 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         // are composite layers; exporting partial layers would cause flashing or
         // misleading blank frames. Radar frames can now arrive as tile templates
         // so the MP4 uses the same time-resolved source as the on-map animation.
-        val prepared = frames.mapNotNull { frame -> prepareFrame(width, height, frame) }
-        if (prepared.size < 2) throw IllegalStateException("Could not download enough frames to export video.")
+        // Geographic tiles do not change between timeline frames. Rendering them
+        // once avoids hundreds of duplicate network requests during a five-hour
+        // export. Source imagery still remains unique to each source timestamp.
+        val staticMapLayers = prepareStaticMapLayers(width, height, frames.first())
+        val preparedByIndex = arrayOfNulls<PreparedFrame>(frames.size)
+        val diagnosticsByIndex = arrayOfNulls<FramePreparationResult>(frames.size)
+        // The protected GeoColor renderer admits two full-disk source decodes
+        // at a time. Matching that limit keeps a long, cold export from
+        // queueing its own requests until the client-side timeout expires.
+        val workerCount = min(2, max(1, Runtime.getRuntime().availableProcessors() / 2))
+        val executor = Executors.newFixedThreadPool(workerCount)
+        try {
+          val completions = ExecutorCompletionService<FramePreparationResult>(executor)
+          frames.forEachIndexed { index, frame ->
+            completions.submit(Callable {
+              val failures = mutableListOf<String>()
+              val prepared = runCatching { prepareFrame(width, height, frame, staticMapLayers, failures) }
+                .onFailure { failures += "compose:${it.javaClass.simpleName}" }
+                .getOrNull()
+              FramePreparationResult(index, frame.label, prepared, failures.distinct())
+            })
+          }
+          repeat(frames.size) { completed ->
+            val result = completions.take().get()
+            preparedByIndex[result.index] = result.prepared
+            diagnosticsByIndex[result.index] = result
+            val detail = if (result.prepared != null) {
+              "Frame ${result.index + 1}/${frames.size} ready: ${result.label}"
+            } else {
+              "Frame ${result.index + 1}/${frames.size} unavailable: ${result.failures.joinToString(", ").ifBlank { "unknown" }}"
+            }
+            android.util.Log.i("OMNIwxVideoExport", detail)
+            emitProgress(jobId, "preparing", completed + 1, frames.size, detail)
+          }
+        } finally {
+          executor.shutdownNow()
+          staticMapLayers.recycle()
+        }
+        // Preserve the original source order even though preparation completes
+        // concurrently. A video must never reorder its weather timeline.
+        val prepared = preparedByIndex.filterNotNull()
+        // A two-frame loop may technically encode, but it misrepresents a
+        // multi-hour weather animation as flashing. Two thirds is enough for
+        // a useful chronological story when a small number of source images
+        // are transiently unavailable, without padding or replaying frames.
+        val minimumPreparedFrames = max(3, kotlin.math.ceil(frames.size * (2.0 / 3.0)).toInt())
+        if (prepared.size < minimumPreparedFrames) {
+          val failureSummary = diagnosticsByIndex
+            .filterNotNull()
+            .filter { it.prepared == null }
+            .flatMap { it.failures.ifEmpty { listOf("unknown") } }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .take(3)
+            .joinToString(", ") { "${it.key} x${it.value}" }
+          throw IllegalStateException(
+            "Only ${prepared.size} of ${frames.size} timeline frames were ready. " +
+              "At least $minimumPreparedFrames ready frames are required for a smooth chronological video. " +
+              "Unavailable sources: ${failureSummary.ifBlank { "unknown" }}."
+          )
+        }
 
         val output = File(reactContext.cacheDir, "omniwx-export-${System.currentTimeMillis()}.mp4")
         encodeVideo(
@@ -99,11 +199,16 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           fps = fps,
           secondsPerSourceFrame = secondsPerSourceFrame,
           transitionSeconds = transitionSeconds,
+          minimumDurationSeconds = minimumDurationSeconds,
           title = title,
           subtitle = subtitle,
           product = product,
+          onProgress = { completed, total ->
+            emitProgress(jobId, "encoding", completed, total, "Rendering video")
+          },
         )
 
+        emitProgress(jobId, "saving", 0, 1, "Saving to Movies")
         val savedUri = saveToMovies(output)
         val result = Arguments.createMap().apply {
           putString("uri", savedUri.toString())
@@ -112,9 +217,16 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           putInt("height", height)
           putInt("frameCount", prepared.size)
         }
+        emitProgress(jobId, "complete", 1, 1, "Video saved")
+        completed = true
+        completionMessage = "Your animation is ready in Movies/OMNIwx."
         promise.resolve(result)
       } catch (t: Throwable) {
-        promise.reject("OMNIWX_VIDEO_EXPORT_FAILED", t.message ?: "Video export failed.", t)
+        completionMessage = t.message ?: "Video export failed."
+        emitProgress(jobId, "failed", 0, 1, completionMessage)
+        promise.reject("OMNIWX_VIDEO_EXPORT_FAILED", completionMessage, t)
+      } finally {
+        OmniwxVideoExportForegroundService.finish(reactContext, completed, completionMessage)
       }
     }
   }
@@ -127,9 +239,11 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     fps: Int,
     secondsPerSourceFrame: Double,
     transitionSeconds: Double,
+    minimumDurationSeconds: Double,
     title: String,
     subtitle: String,
     product: String,
+    onProgress: (completed: Int, total: Int) -> Unit,
   ) {
     // Android's broadly compatible MP4 choice is H.264/AVC. We manually feed
     // YUV420 frames to the codec rather than using a Surface so we can draw the
@@ -155,44 +269,53 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
       codec.start()
 
-      val holdFrames = max(1, (secondsPerSourceFrame * fps).roundToInt())
+      // A recording must progress through the selected weather window once.
+      // Padding a short catalog by looping it made sparse five-hour satellite
+      // exports jump from their newest scene back to the oldest scene. Extend
+      // each real frame instead, which keeps the video chronological and lets
+      // the caller request a minimum useful duration without fabricated loops.
+      val effectiveSecondsPerSourceFrame = max(
+        secondsPerSourceFrame,
+        minimumDurationSeconds / frames.size.coerceAtLeast(1).toDouble(),
+      )
+      val holdFrames = max(1, (effectiveSecondsPerSourceFrame * fps).roundToInt())
       val transitionFrames = min(holdFrames - 1, (transitionSeconds * fps).roundToInt())
       val solidFrames = max(1, holdFrames - transitionFrames)
-
       frames.forEachIndexed { index, current ->
-        // Forward loop: after the last frame, blend back to the first. This
-        // matches user expectation better than ping-pong playback for weather.
-        val next = frames[(index + 1) % frames.size]
-        repeat(solidFrames) {
-          val bitmap = composeFrame(width, height, current, null, 0f, title, subtitle, product)
-          presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
-            drainEncoder(codec, muxer, bufferInfo, false) {
-              if (!muxerStarted) {
-                trackIndex = muxer.addTrack(codec.outputFormat)
-                muxer.start()
-                muxerStarted = true
+          // Do not wrap the last scene back to the first. A recording is a
+          // forward pass through the selected time range, not a GIF loop.
+          val next = frames.getOrNull(index + 1)
+          repeat(solidFrames) {
+            val bitmap = composeFrame(width, height, current, null, 0f, title, subtitle, product)
+            presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
+              drainEncoder(codec, muxer, bufferInfo, false) {
+                if (!muxerStarted) {
+                  trackIndex = muxer.addTrack(codec.outputFormat)
+                  muxer.start()
+                  muxerStarted = true
+                }
+                trackIndex
               }
-              trackIndex
             }
+            bitmap.recycle()
           }
-          bitmap.recycle()
-        }
-        for (step in 1..transitionFrames) {
-          val blend = step.toFloat() / (transitionFrames + 1).toFloat()
-          val bitmap = composeFrame(width, height, current, next, blend, title, subtitle, product)
-          presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
-            drainEncoder(codec, muxer, bufferInfo, false) {
-              if (!muxerStarted) {
-                trackIndex = muxer.addTrack(codec.outputFormat)
-                muxer.start()
-                muxerStarted = true
+          for (step in 1..(if (next == null) 0 else transitionFrames)) {
+            val blend = step.toFloat() / (transitionFrames + 1).toFloat()
+            val bitmap = composeFrame(width, height, current, next, blend, title, subtitle, product)
+            presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
+              drainEncoder(codec, muxer, bufferInfo, false) {
+                if (!muxerStarted) {
+                  trackIndex = muxer.addTrack(codec.outputFormat)
+                  muxer.start()
+                  muxerStarted = true
+                }
+                trackIndex
               }
-              trackIndex
             }
+            bitmap.recycle()
           }
-          bitmap.recycle()
+          onProgress(index + 1, frames.size)
         }
-      }
 
       val inputIndex = codec.dequeueInputBuffer(10_000)
       if (inputIndex >= 0) {
@@ -215,21 +338,32 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     }
   }
 
-  private fun prepareFrame(width: Int, height: Int, frame: ExportFrame): PreparedFrame? {
-    val underlayBitmaps = frame.underlayUrls.mapNotNull { downloadBitmap(it, connectTimeoutMs = 7_000, readTimeoutMs = 10_000) }
+  private fun prepareFrame(
+    width: Int,
+    height: Int,
+    frame: ExportFrame,
+    staticMapLayers: StaticMapLayers,
+    failures: MutableList<String>,
+  ): PreparedFrame? {
+    val underlayBitmaps = frame.underlayUrls.mapNotNull {
+      downloadBitmap(it, connectTimeoutMs = 10_000, readTimeoutMs = 35_000, attempts = 4, failures = failures, purpose = "underlay")
+    }
     if (underlayBitmaps.size != frame.underlayUrls.size) {
       underlayBitmaps.forEach { runCatching { it.recycle() } }
       return null
     }
 
-    val tileScene = renderTileScene(width, height, frame, underlayBitmaps)
+    val tileScene = renderTileScene(width, height, frame, underlayBitmaps, frame.underlayOpacities, failures)
     underlayBitmaps.forEach { runCatching { it.recycle() } }
 
-    val urlBitmaps = frame.urls.mapNotNull { downloadBitmap(it, connectTimeoutMs = 7_000, readTimeoutMs = 10_000) }
+    val urlBitmaps = frame.urls.mapNotNull {
+      downloadBitmap(it, connectTimeoutMs = 10_000, readTimeoutMs = 35_000, attempts = 4, failures = failures, purpose = "source")
+    }
     val sourceBitmaps = listOfNotNull(tileScene) + urlBitmaps
     val expectedCount = frame.urls.size + if (frame.tileTemplate != null) 1 else 0
     val windOnlyFrame = expectedCount == 0 && frame.windSegments.isNotEmpty() && !frame.basemapTemplate.isNullOrBlank()
     if ((!windOnlyFrame && sourceBitmaps.isEmpty()) || sourceBitmaps.size != expectedCount) {
+      if (failures.isEmpty()) failures += "incomplete-layer"
       sourceBitmaps.forEach { runCatching { it.recycle() } }
       return null
     }
@@ -240,14 +374,18 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         height,
         RenderSourceFrame(
           bitmaps = sourceBitmaps,
+          bitmapOpacities = (if (tileScene != null) listOf(1.0) else emptyList()) + frame.urlOpacities,
           basemapTemplate = frame.basemapTemplate,
           basemapBoundaryTemplate = frame.basemapBoundaryTemplate,
+          basemapBoundaryOpacity = frame.basemapBoundaryOpacity,
           basemapOverlayTemplate = frame.basemapOverlayTemplate,
+          basemapOverlayOpacity = frame.basemapOverlayOpacity,
           region = frame.region,
           zoom = frame.zoom,
           windSegments = frame.windSegments,
           windOpacity = frame.windOpacity,
-        )
+        ),
+        staticMapLayers,
       )
       PreparedFrame(label = frame.label, scene = scene)
     } finally {
@@ -349,7 +487,12 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     return out
   }
 
-  private fun composeSatelliteScene(width: Int, height: Int, frame: RenderSourceFrame): Bitmap {
+  private fun composeSatelliteScene(
+    width: Int,
+    height: Int,
+    frame: RenderSourceFrame,
+    staticMapLayers: StaticMapLayers,
+  ): Bitmap {
     // A source frame may include more than one bitmap layer. Draw every layer
     // with aspect-fit rules so radar/satellite products keep their shape.
     val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -358,12 +501,133 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
 
     canvas.drawColor(Color.rgb(5, 10, 22))
     drawExportGrid(canvas, width, height)
-    drawTileTemplateLayer(canvas, width, height, frame.basemapTemplate, frame.region, frame.zoom, 245)
-    frame.bitmaps.forEach { drawBitmapFit(canvas, it, width, height, paint) }
-    drawTileTemplateLayer(canvas, width, height, frame.basemapBoundaryTemplate, frame.region, frame.zoom, 190)
-    drawTileTemplateLayer(canvas, width, height, frame.basemapOverlayTemplate, frame.region, frame.zoom, 235)
+    staticMapLayers.base?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
+    frame.bitmaps.forEachIndexed { index, bitmap ->
+      val opacity = frame.bitmapOpacities.getOrNull(index)?.coerceIn(0.0, 1.0) ?: 1.0
+      drawBitmapFit(canvas, bitmap, width, height, paint.apply { alpha = (opacity * 255.0).roundToInt() })
+    }
+    paint.alpha = 255
+    staticMapLayers.boundaries?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
+    staticMapLayers.labels?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
     drawWindSegments(canvas, frame.windSegments, frame.windOpacity)
     return out
+  }
+
+  private fun prepareStaticMapLayers(width: Int, height: Int, frame: ExportFrame): StaticMapLayers =
+    StaticMapLayers(
+      base = renderStaticTileLayer(width, height, frame.basemapTemplate, frame.region, frame.zoom, 245),
+      boundaries = renderBoundaryDataLayer(width, height, frame.boundaryDataUrls, frame.region, frame.zoom),
+      labels = renderStaticTileLayer(
+        width,
+        height,
+        frame.basemapOverlayTemplate,
+        frame.region,
+        frame.zoom,
+        ((frame.basemapOverlayOpacity ?: 0.92) * 255.0).roundToInt(),
+      ),
+    )
+
+  private fun renderStaticTileLayer(
+    width: Int,
+    height: Int,
+    tileTemplate: String?,
+    region: ExportRegion?,
+    zoom: Double?,
+    alpha: Int,
+  ): Bitmap? {
+    if (tileTemplate.isNullOrBlank() || region == null) return null
+    return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { out ->
+      val canvas = Canvas(out)
+      canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+      drawTileTemplateLayer(canvas, width, height, tileTemplate, region, zoom, alpha)
+    }
+  }
+
+  private fun renderBoundaryDataLayer(
+    width: Int,
+    height: Int,
+    urls: List<String>,
+    region: ExportRegion?,
+    zoom: Double?,
+  ): Bitmap? {
+    if (urls.isEmpty() || region == null) return null
+    val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+    urls.forEachIndexed { index, url ->
+      val payload = downloadText(url, connectTimeoutMs = 4_000, readTimeoutMs = 7_000) ?: return@forEachIndexed
+      drawBoundaryFeatures(canvas, payload, region, zoom, index == 0)
+    }
+    return out
+  }
+
+  private fun drawBoundaryFeatures(
+    canvas: Canvas,
+    payload: String,
+    region: ExportRegion,
+    zoom: Double?,
+    countryLayer: Boolean,
+  ) {
+    val features = runCatching { JSONObject(payload).optJSONArray("features") }.getOrNull() ?: return
+    val z = (zoom ?: approxZoom(region.longitudeDelta)).roundToInt().coerceIn(1, 13)
+    val tileSize = 256
+    val west = region.longitude - region.longitudeDelta / 2.0
+    val east = region.longitude + region.longitudeDelta / 2.0
+    val north = (region.latitude + region.latitudeDelta / 2.0).coerceIn(-85.0, 85.0)
+    val south = (region.latitude - region.latitudeDelta / 2.0).coerceIn(-85.0, 85.0)
+    val westWorld = lonToWorldPixel(west, z, tileSize)
+    val eastWorld = lonToWorldPixel(east, z, tileSize)
+    val northWorld = latToWorldPixel(north, z, tileSize)
+    val southWorld = latToWorldPixel(south, z, tileSize)
+    val leftWorld = min(westWorld, eastWorld)
+    val topWorld = min(northWorld, southWorld)
+    val spanX = max(1.0, kotlin.math.abs(eastWorld - westWorld))
+    val spanY = max(1.0, kotlin.math.abs(southWorld - northWorld))
+    // Satellite export images fill this exact Mercator bbox. Match that pixel
+    // transform rather than re-centering from latitude/longitude deltas, whose
+    // arithmetic latitude midpoint diverges from the Mercator midpoint.
+    val scaleX = canvas.width / spanX
+    val scaleY = canvas.height / spanY
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG).apply {
+      style = Paint.Style.STROKE
+      strokeJoin = Paint.Join.ROUND
+      strokeCap = Paint.Cap.ROUND
+      color = if (countryLayer) Color.argb(225, 210, 240, 252) else Color.argb(170, 174, 222, 240)
+      strokeWidth = if (countryLayer) 2.2f else 1.35f
+    }
+    for (featureIndex in 0 until features.length()) {
+      val geometry = features.optJSONObject(featureIndex)?.optJSONObject("geometry") ?: continue
+      val rings = geometry.optJSONArray("rings") ?: continue
+      drawBoundaryRings(canvas, rings, z, tileSize, leftWorld, topWorld, scaleX, scaleY, paint)
+    }
+  }
+
+  private fun drawBoundaryRings(
+    canvas: Canvas,
+    rings: JSONArray,
+    zoom: Int,
+    tileSize: Int,
+    leftWorld: Double,
+    topWorld: Double,
+    scaleX: Double,
+    scaleY: Double,
+    paint: Paint,
+  ) {
+    for (ringIndex in 0 until rings.length()) {
+      val ring = rings.optJSONArray(ringIndex) ?: continue
+      val path = android.graphics.Path()
+      for (pointIndex in 0 until ring.length()) {
+        val point = ring.optJSONArray(pointIndex) ?: continue
+        val lon = point.optDouble(0, Double.NaN)
+        val lat = point.optDouble(1, Double.NaN)
+        if (!lon.isFinite() || !lat.isFinite()) continue
+        val world = lonLatToWorldPixel(lon, lat, zoom, tileSize)
+        val x = ((world.first - leftWorld) * scaleX).toFloat()
+        val y = ((world.second - topWorld) * scaleY).toFloat()
+        if (pointIndex == 0) path.moveTo(x, y) else path.lineTo(x, y)
+      }
+      canvas.drawPath(path, paint)
+    }
   }
 
   private fun drawWindSegments(canvas: Canvas, segments: List<WindSegment>, opacity: Double?) {
@@ -402,7 +666,14 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     }
   }
 
-  private fun renderTileScene(width: Int, height: Int, frame: ExportFrame, underlays: List<Bitmap> = emptyList()): Bitmap? {
+  private fun renderTileScene(
+    width: Int,
+    height: Int,
+    frame: ExportFrame,
+    underlays: List<Bitmap> = emptyList(),
+    underlayOpacities: List<Double> = emptyList(),
+    failures: MutableList<String>? = null,
+  ): Bitmap? {
     val template = frame.tileTemplate ?: return null
     val region = frame.region ?: return null
     val z = (frame.zoom ?: approxZoom(region.longitudeDelta)).roundToInt().coerceIn(1, 12)
@@ -433,8 +704,19 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     val canvas = Canvas(out)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
     canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-    underlays.forEach { drawBitmapFit(canvas, it, width, height, paint.apply { alpha = 255 }) }
-    drawTileTemplateLayer(canvas, width, height, template, region, frame.zoom, ((frame.opacity ?: 0.9) * 255.0).roundToInt())
+    underlays.forEachIndexed { index, bitmap ->
+      val opacity = underlayOpacities.getOrNull(index)?.coerceIn(0.0, 1.0) ?: 1.0
+      drawBitmapFit(canvas, bitmap, width, height, paint.apply { alpha = (opacity * 255.0).roundToInt() })
+    }
+    val loadedTiles = drawTileTemplateLayer(
+      canvas, width, height, template, region, frame.zoom,
+      ((frame.opacity ?: 0.9) * 255.0).roundToInt(), failures,
+    )
+    if (loadedTiles == 0) {
+      out.recycle()
+      if (failures?.isEmpty() != false) failures?.add("missing-tile")
+      return null
+    }
     paint.alpha = 255
     return out
   }
@@ -447,8 +729,9 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     region: ExportRegion?,
     zoom: Double?,
     alpha: Int,
-  ) {
-    if (tileTemplate.isNullOrBlank() || region == null) return
+    failures: MutableList<String>? = null,
+  ): Int {
+    if (tileTemplate.isNullOrBlank() || region == null) return 0
     val isLabelOverlay = tileTemplate.contains("only_labels", ignoreCase = true)
     val zBase = (zoom ?: approxZoom(region.longitudeDelta)).roundToInt()
     // Exported place labels look softer and larger than the live map if we
@@ -484,6 +767,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       this.alpha = alpha.coerceIn(0, 255)
     }
 
+    var loadedTiles = 0
     for (ty in minTileY..maxTileY) {
       for (txRaw in minTileX..maxTileX) {
         val tx = ((txRaw % (1 shl z)) + (1 shl z)) % (1 shl z)
@@ -491,7 +775,15 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           .replace("{z}", z.toString())
           .replace("{x}", tx.toString())
           .replace("{y}", ty.toString())
-        val tile = downloadBitmap(url, connectTimeoutMs = 2_500, readTimeoutMs = 3_500) ?: continue
+        val tile = downloadBitmap(
+          url,
+          connectTimeoutMs = 2_500,
+          readTimeoutMs = 3_500,
+          attempts = 3,
+          failures = failures,
+          purpose = "tile",
+        ) ?: continue
+        loadedTiles += 1
         val left = ((txRaw * tileSize) - leftWorld) * scale
         val top = ((ty * tileSize) - topWorld) * scale
         val dst = RectF(
@@ -504,6 +796,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         tile.recycle()
       }
     }
+    return loadedTiles
   }
 
   private fun drawExportGrid(canvas: Canvas, width: Int, height: Int) {
@@ -547,6 +840,17 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       textSize = width * 0.017f
       typeface = android.graphics.Typeface.DEFAULT_BOLD
     }
+    val timeCaptionPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(148, 163, 184)
+      textSize = width * 0.011f
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+      letterSpacing = 0.08f
+    }
+    val timeValuePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(103, 232, 249)
+      textSize = width * 0.022f
+      typeface = android.graphics.Typeface.DEFAULT_BOLD
+    }
 
     val pad = width * 0.025f
     val top = pad
@@ -561,9 +865,19 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       canvas.drawText(title, pad + 24f, top + height * 0.043f, titlePaint)
     }
     canvas.drawText(subtitle, pad + 24f, top + height * 0.084f, smallPaint)
-    val rightLabel = "$product  •  $frameLabel"
-    val rightWidth = cyanPaint.measureText(rightLabel)
-    canvas.drawText(rightLabel, width - pad - 24f - rightWidth, top + height * 0.062f, cyanPaint)
+    // Keep the source-frame clock separate from product text so an exported
+    // video remains legible when shared without its surrounding app UI.
+    val timeWidth = min(width * 0.23f, 220f)
+    val timeHeight = height * 0.066f
+    val timeLeft = width - pad - 24f - timeWidth
+    val timeTop = top + height * 0.018f
+    val timePanel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(156, 15, 23, 42) }
+    canvas.drawRoundRect(RectF(timeLeft, timeTop, timeLeft + timeWidth, timeTop + timeHeight), 16f, 16f, timePanel)
+    canvas.drawText("FRAME TIME", timeLeft + 14f, timeTop + timeHeight * 0.34f, timeCaptionPaint)
+    canvas.drawText(frameLabel, timeLeft + 14f, timeTop + timeHeight * 0.76f, timeValuePaint)
+    val productText = product.uppercase(Locale.US)
+    val productWidth = cyanPaint.measureText(productText)
+    canvas.drawText(productText, width - pad - 24f - productWidth, top + height * 0.094f, cyanPaint)
 
     canvas.drawRoundRect(RectF(pad, height - pad - 48f, width - pad, height - pad), 20f, 20f, panelPaint)
     canvas.drawText("OMNIwx", pad + 24f, height - pad - 17f, smallPaint)
@@ -692,9 +1006,98 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     return Uri.fromFile(dest)
   }
 
-  private fun downloadBitmap(url: String, connectTimeoutMs: Int = 12_000, readTimeoutMs: Int = 18_000): Bitmap? {
-    // Fail a single URL by returning null; exportAnimation decides whether there
-    // are still enough complete frames to proceed.
+  private fun downloadBitmap(
+    url: String,
+    connectTimeoutMs: Int = 12_000,
+    readTimeoutMs: Int = 18_000,
+    attempts: Int = 1,
+    failures: MutableList<String>? = null,
+    purpose: String = "image",
+  ): Bitmap? {
+    // Renderer cold starts and transient upstream misses are recoverable. Keep
+    // retries limited and sequential so a long satellite export cannot turn
+    // into an uncontrolled burst of costly renderer requests.
+    val cacheFile = cachedSourceFile(url)
+    if (cacheFile.exists()) {
+      BitmapFactory.decodeFile(cacheFile.absolutePath)?.let { return it }
+      cacheFile.delete()
+      failures?.add("$purpose:decode-cache")
+    }
+    repeat(attempts.coerceIn(1, 4)) { attempt ->
+      var conn: HttpURLConnection? = null
+      var retryAfterMs = if (attempt == 0) 0L else 1_200L * attempt
+      try {
+        conn = (URL(url).openConnection() as HttpURLConnection).apply {
+          connectTimeout = connectTimeoutMs
+          readTimeout = readTimeoutMs
+          requestMethod = "GET"
+          setRequestProperty("User-Agent", "OMNIwx Video Export")
+          setRequestProperty("Accept", "image/png,image/jpeg,image/*")
+        }
+        val responseCode = conn.responseCode
+        if (responseCode in 200..299) {
+          val temp = File(cacheFile.parentFile, "${cacheFile.name}.part")
+          conn.inputStream.use { input -> FileOutputStream(temp).use { output -> input.copyTo(output) } }
+          if (!temp.renameTo(cacheFile)) {
+            temp.copyTo(cacheFile, overwrite = true)
+            temp.delete()
+          }
+          BitmapFactory.decodeFile(cacheFile.absolutePath)?.let { return it }
+          cacheFile.delete()
+          failures?.add("$purpose:decode")
+          return null
+        }
+        failures?.add("$purpose:http-$responseCode")
+        if (responseCode !in setOf(408, 429, 500, 502, 503, 504)) return null
+        conn.getHeaderField("Retry-After")?.toLongOrNull()?.let { seconds ->
+          retryAfterMs = (seconds * 1_000L).coerceIn(1_000L, 5_000L)
+        }
+      } catch (error: Exception) {
+        val category = when (error) {
+          is java.net.SocketTimeoutException -> "timeout"
+          is java.net.UnknownHostException -> "network"
+          else -> "network-${error.javaClass.simpleName.take(32)}"
+        }
+        failures?.add("$purpose:$category")
+      } finally {
+        conn?.disconnect()
+      }
+      if (attempt + 1 < attempts.coerceIn(1, 4)) Thread.sleep(retryAfterMs)
+    }
+    return null
+  }
+
+  private fun cachedSourceFile(url: String): File {
+    val directory = File(reactContext.cacheDir, "omniwx-video-sources").apply { mkdirs() }
+    val digest = MessageDigest.getInstance("SHA-256")
+      .digest(url.toByteArray(Charsets.UTF_8))
+      .joinToString("") { byte -> "%02x".format(byte) }
+    return File(directory, "$digest.img")
+  }
+
+  // Keep successful source downloads available for retries and a resumed export,
+  // without turning the app cache into an unbounded media archive.
+  private fun pruneSourceCache() {
+    val directory = File(reactContext.cacheDir, "omniwx-video-sources")
+    val files = directory.listFiles()?.toList().orEmpty()
+    val cutoff = System.currentTimeMillis() - 24L * 60L * 60L * 1_000L
+    files.filter { it.name.endsWith(".part") || it.lastModified() < cutoff }.forEach { it.delete() }
+
+    val retained = directory.listFiles()?.filter { it.isFile }?.sortedBy { it.lastModified() }.orEmpty()
+    var totalBytes = retained.sumOf { it.length() }
+    val maxBytes = 160L * 1024L * 1024L
+    for (file in retained) {
+      if (totalBytes <= maxBytes) break
+      val bytes = file.length()
+      if (file.delete()) totalBytes -= bytes
+    }
+  }
+
+  private fun downloadText(
+    url: String,
+    connectTimeoutMs: Int,
+    readTimeoutMs: Int,
+  ): String? {
     var conn: HttpURLConnection? = null
     return try {
       conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -702,10 +1105,9 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         readTimeout = readTimeoutMs
         requestMethod = "GET"
         setRequestProperty("User-Agent", "OMNIwx Video Export")
-        setRequestProperty("Accept", "image/png,image/jpeg,image/*")
+        setRequestProperty("Accept", "application/json")
       }
-      if (conn.responseCode !in 200..299) return null
-      BitmapFactory.decodeStream(conn.inputStream)
+      if (conn.responseCode !in 200..299) null else conn.inputStream.bufferedReader().use { it.readText() }
     } catch (_: Exception) {
       null
     } finally {
@@ -728,6 +1130,8 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           urlsArray.getString(j)?.takeIf { it.isNotBlank() }?.let { urls.add(it) }
         }
       }
+      val urlOpacities = item.getDoubleList("urlOpacities")
+      val boundaryDataUrls = item.getStringList("boundaryDataUrls")
       val underlayUrlsArray = item.getArray("underlayUrls")
       val underlayUrls = mutableListOf<String>()
       if (underlayUrlsArray != null) {
@@ -735,6 +1139,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           underlayUrlsArray.getString(j)?.takeIf { it.isNotBlank() }?.let { underlayUrls.add(it) }
         }
       }
+      val underlayOpacities = item.getDoubleList("underlayOpacities")
       val tileTemplate = item.optNullableString("tileTemplate")
       val windSegmentsArray = item.getArray("windSegments")
       val windSegments = mutableListOf<WindSegment>()
@@ -755,11 +1160,16 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           ExportFrame(
             label = item.optString("label", "Frame ${i + 1}"),
             urls = urls,
+            urlOpacities = urlOpacities,
+            boundaryDataUrls = boundaryDataUrls,
             underlayUrls = underlayUrls,
+            underlayOpacities = underlayOpacities,
             tileTemplate = tileTemplate,
             basemapTemplate = item.optNullableString("basemapTemplate"),
             basemapBoundaryTemplate = item.optNullableString("basemapBoundaryTemplate"),
+            basemapBoundaryOpacity = item.optNullableDouble("basemapBoundaryOpacity"),
             basemapOverlayTemplate = item.optNullableString("basemapOverlayTemplate"),
+            basemapOverlayOpacity = item.optNullableDouble("basemapOverlayOpacity"),
             region = item.getMap("region")?.toExportRegion(),
             zoom = item.optNullableDouble("zoom"),
             opacity = item.optNullableDouble("opacity"),
@@ -783,11 +1193,16 @@ private data class ExportRegion(
 private data class ExportFrame(
   val label: String,
   val urls: List<String>,
+  val urlOpacities: List<Double> = emptyList(),
+  val boundaryDataUrls: List<String> = emptyList(),
   val underlayUrls: List<String> = emptyList(),
+  val underlayOpacities: List<Double> = emptyList(),
   val tileTemplate: String? = null,
   val basemapTemplate: String? = null,
   val basemapBoundaryTemplate: String? = null,
+  val basemapBoundaryOpacity: Double? = null,
   val basemapOverlayTemplate: String? = null,
+  val basemapOverlayOpacity: Double? = null,
   val region: ExportRegion? = null,
   val zoom: Double? = null,
   val opacity: Double? = null,
@@ -797,9 +1212,12 @@ private data class ExportFrame(
 
 private data class RenderSourceFrame(
   val bitmaps: List<Bitmap>,
+  val bitmapOpacities: List<Double> = emptyList(),
   val basemapTemplate: String? = null,
   val basemapBoundaryTemplate: String? = null,
+  val basemapBoundaryOpacity: Double? = null,
   val basemapOverlayTemplate: String? = null,
+  val basemapOverlayOpacity: Double? = null,
   val region: ExportRegion? = null,
   val zoom: Double? = null,
   val windSegments: List<WindSegment> = emptyList(),
@@ -820,6 +1238,25 @@ private data class PreparedFrame(
   val scene: Bitmap,
 )
 
+private data class FramePreparationResult(
+  val index: Int,
+  val label: String,
+  val prepared: PreparedFrame?,
+  val failures: List<String>,
+)
+
+private data class StaticMapLayers(
+  val base: Bitmap?,
+  val boundaries: Bitmap?,
+  val labels: Bitmap?,
+) {
+  fun recycle() {
+    listOfNotNull(base, boundaries, labels).forEach { bitmap ->
+      runCatching { bitmap.recycle() }
+    }
+  }
+}
+
 private fun ReadableMap.optInt(name: String, fallback: Int): Int =
   if (hasKey(name) && !isNull(name)) getInt(name) else fallback
 
@@ -834,6 +1271,26 @@ private fun ReadableMap.optNullableString(name: String): String? =
 
 private fun ReadableMap.optNullableDouble(name: String): Double? =
   if (hasKey(name) && !isNull(name)) getDouble(name) else null
+
+private fun ReadableMap.getDoubleList(name: String): List<Double> {
+  val array = if (hasKey(name) && !isNull(name)) getArray(name) else null
+  if (array == null) return emptyList()
+  return buildList {
+    for (index in 0 until array.size()) {
+      runCatching { array.getDouble(index) }.getOrNull()?.let(::add)
+    }
+  }
+}
+
+private fun ReadableMap.getStringList(name: String): List<String> {
+  val array = if (hasKey(name) && !isNull(name)) getArray(name) else null
+  if (array == null) return emptyList()
+  return buildList {
+    for (index in 0 until array.size()) {
+      array.getString(index)?.takeIf { it.isNotBlank() }?.let(::add)
+    }
+  }
+}
 
 private fun ReadableMap.toExportRegion(): ExportRegion? {
   val lat = optNullableDouble("latitude") ?: return null

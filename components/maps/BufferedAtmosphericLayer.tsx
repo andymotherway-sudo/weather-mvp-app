@@ -39,10 +39,21 @@ type Props = {
   pixelRatioCap?: number;
   maxImageWidth?: number;
   maxImageHeight?: number;
+  previewMaxImageWidth?: number;
+  previewMaxImageHeight?: number;
+  maxConcurrentDownloads?: number;
+  belowLayerID?: string;
   buildUrl: (frame: FrameLike, width: number, height: number) => string;
   onBufferStatus?: (status: AnimationBufferStatus) => void;
+  /**
+   * Reports source timestamps with a full-resolution local image. A parent can
+   * use this to keep multiple atmospheric products on one playback clock.
+   */
+  onReadyFrameIsosChange?: (isos: string[]) => void;
   onDisplayReady?: (ready: boolean) => void;
 };
+
+const FRAME_DOWNLOAD_RETRY_DELAYS_MS = [0, 1200, 3000, 7000, 15000];
 
 function clampIndex(index: number, count: number) {
   if (count <= 0) return 0;
@@ -51,6 +62,27 @@ function clampIndex(index: number, count: number) {
 
 function coordinateKey(coordinates: ImageCorners) {
   return coordinates.flat().map((value) => Number(value).toFixed(4)).join(',');
+}
+
+function mercatorY(latitude: number) {
+  // ImageSource projects its corners in Web Mercator. Match that projection when
+  // asking the renderer for pixels or MapLibre must stretch the image to fit.
+  const safeLatitude = Math.max(-85.05112878, Math.min(85.05112878, latitude));
+  const radians = (safeLatitude * Math.PI) / 180;
+  return Math.log(Math.tan(Math.PI / 4 + radians / 2));
+}
+
+function projectedAspectRatio(coordinates: ImageCorners) {
+  const west = coordinates[0]?.[0];
+  const east = coordinates[1]?.[0];
+  const north = coordinates[0]?.[1];
+  const south = coordinates[2]?.[1];
+  if (![west, east, north, south].every(Number.isFinite)) return 1;
+
+  const width = Math.abs(((east as number) - (west as number)) * Math.PI / 180);
+  const height = Math.abs(mercatorY(north as number) - mercatorY(south as number));
+  if (width <= 0 || height <= 0) return 1;
+  return Math.max(0.1, Math.min(10, width / height));
 }
 
 function shortHash(input: string) {
@@ -75,22 +107,39 @@ export function BufferedAtmosphericLayer(props: Props) {
     pixelRatioCap = 1,
     maxImageWidth = 1152,
     maxImageHeight = 1408,
-    buildUrl,
-    onBufferStatus,
-    onDisplayReady,
-  } = props;
+    previewMaxImageWidth,
+    previewMaxImageHeight,
+    maxConcurrentDownloads = 2,
+    belowLayerID,
+  buildUrl,
+  onBufferStatus,
+  onReadyFrameIsosChange,
+  onDisplayReady,
+} = props;
   const window = useWindowDimensions();
   const frameScale = frames.length >= 18 ? 1.02 : frames.length >= 12 ? 1.12 : 1.28;
   const deviceScale = Math.min(Math.max(1, PixelRatio.get()), Math.max(1, pixelRatioCap));
-  const requestedWidth = Math.max(576, Math.round(window.width * frameScale * deviceScale));
-  const requestedHeight = Math.max(640, Math.round(window.height * frameScale * deviceScale));
-  // Clamp the long edge without changing the viewport aspect ratio. Independent
-  // caps stretch a viewport image when MapLibre projects it onto the map.
+  const projectedAspect = projectedAspectRatio(coordinates);
+  const requestedLongEdge = Math.max(640, Math.round(Math.max(window.width, window.height) * frameScale * deviceScale));
+  // Render pixels with the exact projected aspect of the ImageSource bounds.
+  // The app window includes system UI and map chrome, so its aspect can differ
+  // from the map viewport. Using it directly here caused newly attached GOES
+  // images to visibly squeeze or stretch before their next stable frame.
+  const requestedWidth = projectedAspect >= 1 ? requestedLongEdge : Math.round(requestedLongEdge * projectedAspect);
+  const requestedHeight = projectedAspect >= 1 ? Math.round(requestedLongEdge / projectedAspect) : requestedLongEdge;
+  // Clamp the long edge without changing the projected viewport aspect ratio.
   const imageScale = Math.min(1, maxImageWidth / requestedWidth, maxImageHeight / requestedHeight);
   const imageWidth = Math.max(128, Math.round(requestedWidth * imageScale));
   const imageHeight = Math.max(128, Math.round(requestedHeight * imageScale));
+  const previewScale =
+    previewMaxImageWidth && previewMaxImageHeight
+      ? Math.min(1, previewMaxImageWidth / imageWidth, previewMaxImageHeight / imageHeight)
+      : 1;
+  const previewWidth = Math.max(128, Math.round(imageWidth * previewScale));
+  const previewHeight = Math.max(128, Math.round(imageHeight * previewScale));
   const buildUrlRef = useRef(buildUrl);
   const onBufferStatusRef = useRef(onBufferStatus);
+  const onReadyFrameIsosChangeRef = useRef(onReadyFrameIsosChange);
   const onDisplayReadyRef = useRef(onDisplayReady);
   const frameIndexRef = useRef(frameIndex);
   const opacityRef = useRef(opacity);
@@ -101,6 +150,9 @@ export function BufferedAtmosphericLayer(props: Props) {
   useEffect(() => {
     onBufferStatusRef.current = onBufferStatus;
   }, [onBufferStatus]);
+  useEffect(() => {
+    onReadyFrameIsosChangeRef.current = onReadyFrameIsosChange;
+  }, [onReadyFrameIsosChange]);
   useEffect(() => {
     onDisplayReadyRef.current = onDisplayReady;
   }, [onDisplayReady]);
@@ -135,6 +187,11 @@ export function BufferedAtmosphericLayer(props: Props) {
 
   const [cachedUris, setCachedUris] = useState<Map<string, string>>(() => new Map());
   const [failedIds, setFailedIds] = useState<Set<string>>(() => new Set());
+  const [previewSlot, setPreviewSlot] = useState<{
+    sourceRequestId: string;
+    requestId: string;
+    localUri: string;
+  } | null>(null);
   const [slots, setSlots] = useState<[Slot | null, Slot | null]>([null, null]);
   const frontSlotRef = useRef<0 | 1>(0);
   const displayedRequestIdRef = useRef<string | null>(null);
@@ -150,6 +207,7 @@ export function BufferedAtmosphericLayer(props: Props) {
     transitionTokenRef.current += 1;
     setCachedUris(new Map());
     setFailedIds(new Set());
+    setPreviewSlot(null);
     setSlots([null, null]);
     activeFadeRef.current?.stop();
     activeFadeRef.current = null;
@@ -164,6 +222,7 @@ export function BufferedAtmosphericLayer(props: Props) {
     if (!enabled || !requests.length) {
       setCachedUris(new Map());
       setFailedIds(new Set());
+      setPreviewSlot(null);
       setSlots([null, null]);
       activeFadeRef.current?.stop();
       activeFadeRef.current = null;
@@ -215,36 +274,98 @@ export function BufferedAtmosphericLayer(props: Props) {
         return distanceA - distanceB;
       });
 
+    const downloadFrame = async (request: (typeof requests)[number]) => {
+      let lastError: unknown;
+      // Renderer misses can briefly fail while Cloud Run is warming or an
+      // upstream NOAA image is being decoded. Do not turn that transient state
+      // into a permanently skipped timeline frame on the first attempt.
+      for (let attempt = 0; attempt < FRAME_DOWNLOAD_RETRY_DELAYS_MS.length; attempt += 1) {
+        try {
+          return await cacheAtmosphericFrame(request.remoteUrl);
+        } catch (error) {
+          lastError = error;
+          const delayMs = FRAME_DOWNLOAD_RETRY_DELAYS_MS[attempt + 1];
+          if (delayMs) await new Promise<void>((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+      throw lastError;
+    };
+
+    const cacheRequest = async (request: (typeof requests)[number]) => {
+      try {
+        const localUri = await downloadFrame(request);
+        if (cancelled) return;
+        setCachedUris((current) => {
+          const next = new Map(current);
+          next.set(request.requestId, localUri);
+          return next;
+        });
+      } catch {
+        if (cancelled) return;
+        setFailedIds((current) => {
+          const next = new Set(current);
+          next.add(request.requestId);
+          return next;
+        });
+      }
+    };
+
     const worker = async (queue: number[]) => {
       while (queue.length && !cancelled) {
         const index = queue.shift();
         if (index == null) return;
         const request = requests[index];
-        try {
-          const localUri = await cacheAtmosphericFrame(request.remoteUrl);
-          if (cancelled) return;
-          setCachedUris((current) => {
-            const next = new Map(current);
-            next.set(request.requestId, localUri);
-            return next;
-          });
-        } catch {
-          if (cancelled) return;
-          setFailedIds((current) => {
-            const next = new Set(current);
-            next.add(request.requestId);
-            return next;
-          });
-        }
+        await cacheRequest(request);
       }
     };
 
     const queue = [...order];
-    void Promise.all([worker(queue), worker(queue)]);
+    const warmPreviewThenBuffer = async () => {
+      const previewEnabled = previewScale < 1;
+      const firstRequest = requests[desired];
+      // Start the visible preview and the sharp current frame together. The
+      // previous sequence waited for the preview before beginning the actual
+      // display-quality frame, which made first load unnecessarily slow. This
+      // still uses only two requests initially and remains under the shared
+      // three-download ceiling in animationFrameCache.
+      const primaryFullFrame = async () => {
+        const firstIndex = queue.indexOf(desired);
+        if (firstIndex >= 0) queue.splice(firstIndex, 1);
+        if (!firstRequest) return;
+        await cacheRequest(firstRequest);
+      };
+
+      const previewFrame = async () => {
+        if (!previewEnabled || !firstRequest) return;
+        const previewRemoteUrl = buildUrlRef.current(firstRequest.frame, previewWidth, previewHeight);
+        const previewRequestId = `${firstRequest.frame.id}:preview:${shortHash(previewRemoteUrl)}`;
+        try {
+          const localUri = await cacheAtmosphericFrame(previewRemoteUrl);
+          if (cancelled) return;
+          setPreviewSlot({
+            sourceRequestId: firstRequest.requestId,
+            requestId: previewRequestId,
+            localUri,
+          });
+        } catch {
+          // Preview is an optimization only; the sharp frame can recover on
+          // its own and remains the display source of truth.
+        }
+      };
+
+      await Promise.all([previewFrame(), primaryFullFrame()]);
+      if (!cancelled) {
+        const workerCount = Math.max(1, Math.min(2, Math.floor(maxConcurrentDownloads)));
+        await Promise.all(Array.from({ length: workerCount }, () => worker(queue)));
+      }
+    };
+
+    setPreviewSlot(null);
+    void warmPreviewThenBuffer();
     return () => {
       cancelled = true;
     };
-  }, [enabled, requests]);
+  }, [enabled, maxConcurrentDownloads, previewHeight, previewScale, previewWidth, requests]);
 
   useEffect(() => {
     const requestIds = new Set(requests.map((request) => request.requestId));
@@ -265,27 +386,43 @@ export function BufferedAtmosphericLayer(props: Props) {
     });
   }, [cachedUris, enabled, failedIds, requests]);
 
+  useEffect(() => {
+    if (!onReadyFrameIsosChangeRef.current) return;
+    const cachedRequestIds = new Set(cachedUris.keys());
+    const readyIsos = requests
+      .filter((request) => cachedRequestIds.has(request.requestId))
+      .map((request) => request.frame.iso)
+      .filter((iso, index, all) => all.indexOf(iso) === index);
+    onReadyFrameIsosChangeRef.current(readyIsos);
+  }, [cachedUris, requests]);
+
   const desiredIndex = clampIndex(frameIndex, requests.length);
   const desiredRequest = requests[desiredIndex] ?? null;
-  const desiredLocalUri = desiredRequest ? cachedUris.get(desiredRequest.requestId) ?? null : null;
+  const fullResolutionUri = desiredRequest ? cachedUris.get(desiredRequest.requestId) ?? null : null;
+  const desiredPreview =
+    desiredRequest && previewSlot?.sourceRequestId === desiredRequest.requestId ? previewSlot : null;
+  const desiredLocalUri = fullResolutionUri ?? desiredPreview?.localUri ?? null;
+  const desiredDisplayRequestId = fullResolutionUri
+    ? desiredRequest?.requestId ?? null
+    : desiredPreview?.requestId ?? null;
 
   useEffect(() => {
-    if (!enabled || !desiredRequest || !desiredLocalUri) return;
+    if (!enabled || !desiredRequest || !desiredLocalUri || !desiredDisplayRequestId) return;
     const desiredFrame = desiredRequest.frame;
     if (
-      displayedRequestIdRef.current === desiredRequest.requestId ||
-      transitioningRequestIdRef.current === desiredRequest.requestId
+      displayedRequestIdRef.current === desiredDisplayRequestId ||
+      transitioningRequestIdRef.current === desiredDisplayRequestId
     ) return;
 
     const token = transitionTokenRef.current + 1;
     transitionTokenRef.current = token;
-    transitioningRequestIdRef.current = desiredRequest.requestId;
+    transitioningRequestIdRef.current = desiredDisplayRequestId;
     const slotOpacities = slotOpacityRefs.current;
     const currentFront = frontSlotRef.current;
     const nextFront: 0 | 1 = currentFront === 0 ? 1 : 0;
     const nextSlot: Slot = {
       frameId: desiredFrame.id,
-      requestId: desiredRequest.requestId,
+      requestId: desiredDisplayRequestId,
       localUri: desiredLocalUri,
       coordinates,
     };
@@ -300,7 +437,7 @@ export function BufferedAtmosphericLayer(props: Props) {
     const completeCut = () => {
       if (transitionTokenRef.current !== token) return;
       const safeOpacity = Math.max(0, Math.min(1, opacity));
-      displayedRequestIdRef.current = desiredRequest.requestId;
+      displayedRequestIdRef.current = desiredDisplayRequestId;
       transitioningRequestIdRef.current = null;
       frontSlotRef.current = nextFront;
       slotOpacities[currentFront].setValue(0);
@@ -361,7 +498,7 @@ export function BufferedAtmosphericLayer(props: Props) {
       fade.start(({ finished }) => {
         if (!finished || transitionTokenRef.current !== token) return;
         activeFadeRef.current = null;
-        displayedRequestIdRef.current = desiredRequest.requestId;
+        displayedRequestIdRef.current = desiredDisplayRequestId;
         transitioningRequestIdRef.current = null;
         frontSlotRef.current = nextFront;
         slotOpacities[currentFront].setValue(0);
@@ -381,7 +518,7 @@ export function BufferedAtmosphericLayer(props: Props) {
         slotOpacities[heldFront === 0 ? 1 : 0].setValue(0);
       }
     };
-  }, [blendMs, coordinates, desiredLocalUri, desiredRequest, enabled, opacity, transitionMode]);
+  }, [blendMs, coordinates, desiredDisplayRequestId, desiredLocalUri, desiredRequest, enabled, opacity, transitionMode]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -416,6 +553,7 @@ export function BufferedAtmosphericLayer(props: Props) {
             <MapLibreGL.Animated.RasterLayer
               id={`${id}-slot-${slotIndex}-layer`}
               sourceID={`${id}-slot-${slotIndex}-source`}
+              belowLayerID={belowLayerID}
               style={{
                 rasterOpacity: slotOpacityRefs.current[slotIndex],
                 rasterFadeDuration: 0,

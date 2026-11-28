@@ -41,6 +41,7 @@ export type MapRendererProps = {
   radarBehaviorZoom?: number | null;
   regionEventMode?: 'continuous' | 'settled';
   onRegionChangeComplete: (r: Region, meta?: { isUserInteraction: boolean }) => void;
+  onZoomChange?: (zoom: number) => void;
   onPanDrag?: () => void;
   radar: RadarOverlay;
   children?: React.ReactNode;
@@ -196,7 +197,10 @@ function BoundaryReliefLayers({ tone }: { tone: 'teal' | 'orange' }) {
         sourceLayerID="boundary"
         layerIndex={901}
         minZoomLevel={1}
-        filter={['all', ['==', 'admin_level', 2], ['==', 'maritime', 0]] as any}
+        // International borders often omit `maritime` entirely. Treat only
+        // explicit maritime boundaries as excluded so country outlines remain
+        // visible over satellite imagery.
+        filter={['all', ['==', 'admin_level', 2], ['!=', 'maritime', 1]] as any}
         style={{
           lineColor: palette.glow,
           lineOpacity: ['interpolate', ['linear'], ['zoom'], 1, 0.38, 4, 0.66, 7, 0.82],
@@ -210,7 +214,7 @@ function BoundaryReliefLayers({ tone }: { tone: 'teal' | 'orange' }) {
         sourceLayerID="boundary"
         layerIndex={902}
         minZoomLevel={1}
-        filter={['all', ['==', 'admin_level', 2], ['==', 'maritime', 0]] as any}
+        filter={['all', ['==', 'admin_level', 2], ['!=', 'maritime', 1]] as any}
         style={{
           lineColor: palette.core,
           lineOpacity: ['interpolate', ['linear'], ['zoom'], 1, 0.42, 4, 0.82, 7, 0.96],
@@ -269,6 +273,7 @@ export function MapRenderer(props: MapRendererProps) {
     radarBehaviorZoom,
     regionEventMode = 'continuous',
     onRegionChangeComplete,
+    onZoomChange,
     onPanDrag,
     radar,
     overlays,
@@ -409,6 +414,10 @@ export function MapRenderer(props: MapRendererProps) {
     const zoom = typeof zRaw === 'number' && Number.isFinite(zRaw) ? clamp(zRaw, 1, 20) : null;
     if (zoom !== null) {
       liveZoomRef.current = zoom;
+      // Parent state is intentionally debounced, but camera controls need the
+      // exact live gesture zoom so a button press cannot jump back to a stale
+      // settled level immediately after a pinch gesture.
+      onZoomChange?.(zoom);
       if (!isUser && Math.abs(zoom - liveZoom) > 0.001) setLiveZoom(zoom);
     }
 
@@ -590,7 +599,10 @@ export function MapRenderer(props: MapRendererProps) {
       >
         <MapLibreGL.Camera
           ref={cameraRef}
-          defaultSettings={{ centerCoordinate: initialCamera.centerCoordinate, zoomLevel: initialCamera.zoomLevel }}
+          // MapLibre treats a changed defaultSettings object as a possible
+          // camera update on Android. Keep this mount-only object stable so
+          // parent region updates cannot undo a pinch after a button zoom.
+          defaultSettings={initialCamera}
           followUserLocation={false}
         />
 

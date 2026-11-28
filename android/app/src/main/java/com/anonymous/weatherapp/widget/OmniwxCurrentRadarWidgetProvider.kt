@@ -3,13 +3,14 @@ package com.anonymous.weatherapp.widget
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
+import android.view.View
 import android.widget.RemoteViews
 import com.anonymous.weatherapp.R
 
 // Current + radar widget. The radar panel is a native bitmap generated from
 // live map/radar tiles when available, with a styled fallback board when the
 // network or widget cache is not ready.
-class OmniwxCurrentRadarWidgetProvider : AppWidgetProvider() {
+class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 
@@ -20,7 +21,10 @@ class OmniwxCurrentRadarWidgetProvider : AppWidgetProvider() {
       val weatherError = weatherResult?.exceptionOrNull()?.shortWidgetMessage()
         ?: OmniwxWidgetData.lastWeatherError(context)
       appWidgetIds.forEach { id ->
-        appWidgetManager.updateAppWidget(id, buildViews(context, place, weather, loading = false, weatherError = weatherError))
+        appWidgetManager.updateAppWidget(
+          id,
+          buildViews(context, place, weather, loading = false, weatherError = weatherError, sizeClass = appWidgetManager.omniwxWidgetSizeClass(id)),
+        )
       }
     }
   }
@@ -30,11 +34,23 @@ class OmniwxCurrentRadarWidgetProvider : AppWidgetProvider() {
     place: WidgetPlace?,
     weather: WidgetWeather?,
     loading: Boolean,
-    weatherError: String? = null
+    weatherError: String? = null,
+    sizeClass: OmniwxWidgetSizeClass = OmniwxWidgetSizeClass.STANDARD,
   ): RemoteViews {
-    return RemoteViews(context.packageName, R.layout.omniwx_widget_current_radar).apply {
+    // A 4x2 launcher slot needs a horizontal dashboard, while the tall layout
+    // preserves radar as the hero when a user expands to 4x4.
+    val layout = when (sizeClass) {
+      OmniwxWidgetSizeClass.COMPACT -> R.layout.omniwx_widget_current_radar_compact
+      OmniwxWidgetSizeClass.STANDARD -> R.layout.omniwx_widget_current_radar_wide
+      OmniwxWidgetSizeClass.EXPANDED -> R.layout.omniwx_widget_current_radar
+    }
+    return RemoteViews(context.packageName, layout).apply {
       setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/maps"))
       setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
+      val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
+      setViewVisibility(R.id.widget_detail, if (compact) View.GONE else View.VISIBLE)
+      setViewVisibility(R.id.widget_range_line, if (compact) View.GONE else View.VISIBLE)
+      setViewVisibility(R.id.widget_footer, if (compact) View.GONE else View.VISIBLE)
       if (loading) {
         setTextViewText(R.id.widget_title, "OMNIwx")
         setTextViewText(R.id.widget_temp, "--")
@@ -82,6 +98,15 @@ class OmniwxCurrentRadarWidgetProvider : AppWidgetProvider() {
       setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode))
       setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(weather.place, weather))
     }
+  }
+
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: android.os.Bundle,
+  ) {
+    onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
   }
 
   private fun smartWeatherPhrase(weather: WidgetWeather): String {

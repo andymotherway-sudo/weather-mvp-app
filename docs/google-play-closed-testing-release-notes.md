@@ -1,34 +1,106 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.272**
-Android version code: **10290**
+Release: **OMNIwx 1.1.298**
+Android version code: **10316**
 Track: **Closed testing / internal testing candidate**
-Date: **November 15, 2026**
+Date: **November 28, 2026**
 
 ## Play Console Paste Notes
 
-Improves consistency and recovery states across Land, Hourly, Almanac, Maps,
-astronomy, marine, aviation, and extremes. Refines astronomy seeing language and
-marine condition signals so derived guidance is clearer about its inputs and
-limitations. Adds a safe, inactive foundation for future OMNIwx Free and Plus
-accounts; purchases and paid feature enforcement are not enabled in this build.
+Reliable home-screen widgets: fixes Android widget addition and refresh,
+uses a compact Sky Score preview, and prevents blank widget data.
 
 ## Tester Notes
 
 Please focus on these areas:
 
+- Add or resize the Current + Radar widget to its largest size. Confirm it uses
+  the new full-radar composition with a compact top header and bottom weather
+  instrument panel, rather than the legacy stacked layout. If the radar image
+  cannot load, confirm it says so plainly and does not show synthetic rings as
+  though they are live radar.
+
 - Move among Land, Hourly, Almanac, Maps, Space, Nautical, Aviation, and
   Extremes. Verify shared loading, unavailable, and retry states are readable
   and do not overlap navigation or map controls.
+- Open Maps, the layer selector, the Maps drawer, wxLearn, and weather
+  explanations on a small phone and a tablet if available. Confirm every sheet
+  clears system bars, has even side gutters, and leaves all buttons reachable.
+- Open Storm Scope. Confirm `Exit` is visible beside `Done` at the top of the
+  controller rather than being buried at the bottom of the sheet.
+- Open Settings. Confirm the header and cards remain centered and readable on
+  both narrow phones and larger screens without edge-clipped controls.
+- Start a long GeoColor, infrared, or layered video export, then leave Maps and
+  use another tab. Confirm a local notification reports saved or failed when it
+  finishes. If notification permission is denied, confirm the in-app result is
+  still shown. Force-closing the app is not supported during an active export.
+- Start a five-hour export, then lock the screen or switch to another app.
+  Confirm the visible "Creating OMNIwx video" notification continues updating
+  and that a completion or actionable failure notification arrives without
+  reopening Maps.
+- Test an export with some source frames unavailable. A usable two-thirds
+  chronological timeline should save once; sparse timelines must still fail
+  clearly rather than replaying frames or producing a flashing loop.
+- Save a five-hour GeoColor plus infrared video. Confirm preparation remains
+  fast and country/continent and U.S. state borders track the imagery without
+  an offset. No city, ocean, country, or state labels should be baked into it.
+- Start that export after reopening the app, before imagery has fully warmed.
+  Confirm source preparation waits and retries as needed rather than failing
+  immediately with zero ready frames; sparse timelines must still fail clearly.
 - Test default and increased Android font/display scaling. Cards, mode toggles,
   buttons, and status messages should remain usable without clipped actions.
 - Change saved locations repeatedly and verify forecasts, timestamps, and
   location context update without retaining stale content from the prior place.
+- Add Current Conditions, Current + Radar, Sky Score, and Aviation widgets at
+  compact, standard, and expanded launcher sizes. Confirm each can be added
+  without a launcher error, refreshes after OMNIwx is closed, and renders data
+  from the same cache as the app. For Sky Score, confirm the compact picker
+  preview is not clipped; its score and observing window must come from Space
+  data, with no score or time window invented when that data is unavailable.
+- Resize the Current Conditions widget. Confirm the six-point temperature
+  curve starts near the current local hour, and wind, humidity, and dew point
+  appear only on the expanded layout. Turn off connectivity and confirm cached
+  content is not presented as live after refresh fails.
+- Add the new Space Weather widget. Confirm it opens Space, refreshes through
+  the existing widget refresh action, displays Kp/solar-wind/Bz/X-ray values
+  when the cached Worker summary is available, and shows an unavailable state
+  rather than stale data presented as current.
 - In Maps, pan and zoom before changing products. Verify the camera remains
   stable and missing data is represented as unavailable rather than current.
-- Exercise standard radar and GeoColor playback. Report blank first-open maps,
-  unexpected camera resets, stale source labels, flashing, frame jumps, or slow
-  recovery after a failed frame.
+- Pan away from the selected or GPS location, then use the map `+` and `-`
+  buttons repeatedly. Verify only zoom changes and the map never recenters.
+- In Aviation, select every product and hazard, then change altitude and valid
+  time. Verify CWA and PIREP reports remain discoverable when their filters are
+  selected and no product silently falls into an unselectable category.
+- Change Settings from Fahrenheit to Celsius, then revisit Land and Hourly.
+  Verify temperatures, dew points, wind/gust labels, and forecast graphs use
+  Celsius and km/h where shown; switching back must restore Fahrenheit and mph.
+- Toggle several overlays while scrolled within the selector. Verify the list
+  stays at the same position and no active-layers card appears above it.
+- Exercise standard radar and GeoColor playback. Confirm GeoColor does not
+  briefly show a soft or stretched preview, the sharp frame is state-scale
+  readable when it appears, and the loop continues without blank frames,
+  flashing, or stale source labels. It must not remain at one ready frame with
+  the remaining frames marked skipped.
+- Turn on Infrared and GeoColor independently at several zoom levels. Confirm
+  each image retains correct geographic proportions with no vertical stretching.
+- While GeoColor or infrared is still buffering, confirm the animation keeps
+  moving from its current timestamp rather than jumping back to the first or
+  newest catalog frame when another source image finishes loading.
+- Turn on GeoColor with infrared, radar, or clouds. Confirm the map advances
+  as one clean scene rather than showing an independently timed duplicate
+  beneath it. The blue current-location dot must remain visible above imagery.
+- Save a layered GeoColor/infrared, radar/GeoColor, and radar/clouds video.
+  Confirm the export matches the map's intended relative layer visibility.
+- Open Maps with True Color already enabled. Confirm it loads without a manual
+  layer toggle after a cold app launch or tab switch.
+- In Aviation, choose All products and scan valid times. Confirm each clock
+  label is distinct, PIREPs remain visible as recent reports, and the header
+  has a real update time rather than `pending`.
+- Save five-hour GeoColor plus infrared and radar videos. Confirm each uses the
+  complete chronological timeline once, lasts at least 12 seconds, does not
+  jump from the newest scene back to the oldest, and reports incomplete imagery
+  rather than saving a flashing two-frame loop.
 - Review astronomy seeing and marine condition labels. Confirm they describe
   estimated or derived guidance and remain cautious when inputs are missing.
 - Open Profile and confirm the OMNIwx Free status is informational. No purchase,
@@ -36,19 +108,19 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.272`
-- Android version code: `10290`
+- App version: `1.1.298`
+- Android version code: `10316`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
 - Lint check: `npm run lint -- --quiet`
-- Worker focused tests: `npm run test:unit`
+- Worker tests: `npm test -- --run`
 - Android build: `npm run build:android:prod`
 
 ## Release Verification Notes
 
-- App lint and TypeScript checks pass locally.
-- Worker TypeScript and 12 focused unit tests pass locally.
+- App lint and TypeScript checks must pass locally before artifact creation.
+- Worker tests and the GeoColor renderer syntax check must pass before production promotion.
 - The full Worker integration harness cannot run on the local Windows ARM64
   host because `workerd` does not support that platform. A Linux GitHub CI gate
   now runs the full Worker suite before integration.
@@ -58,32 +130,129 @@ Please focus on these areas:
 - Existing free weather remains available without account creation. The client
   contains no local premium override and does not trust client-provided paid
   status.
-- This release does not resume MRMS or Level III publishers. Existing radar
-  fallbacks remain required while owned timelines are paused or stale.
-- Production Worker deployment is not part of the app build step. Backend and D1
-  activation require a separate approved deployment and migration procedure.
+- This release does not resume MRMS or Level III publishers. A single packed
+  MRMS pilot frame is serving through the Worker, but its corrected no-write
+  runner has not yet been deployed; schedules remain paused and existing
+  fallbacks remain required.
+- The Worker shares the home-summary and hourly forecast cache key, reducing
+  duplicate Open-Meteo requests. Its failure response remains privacy-safe and
+  concise. No D1 migration or radar-publisher activation is part of this release.
+- This is an app-only native widget redesign. The existing widget suite now
+  shares OMNIwx headers and progressive compact, balanced, and detailed
+  layouts. Current + Radar and Sky Score now use separate compact, balanced,
+  and detailed native compositions; Aviation can now be placed at 2x2 and uses
+  a dedicated balanced dashboard. Current Conditions now renders labeled
+  six-hour forecast values from its existing cache. No Worker deploy,
+  production configuration change, D1 migration, or radar-publisher activation
+  is required. The existing widget refresh path remains serialized and cached.
 - Before Play upload, verify the production Worker and renew `NOAA_NCEI_TOKEN`
   if records are expected to work.
 
+## Production Evidence Before Build
+
+- Worker deployment: `omniwx-api-production` version
+  `2eb6b3fc-9fa4-484d-8f76-d3e60a4634da`.
+- Production `/v1/health`, `/v1/radar/backend/status`, and a Mesa home-summary
+  request returned successful responses after deployment. Radar writers remain
+  disabled; no production D1 migration or publisher activation occurred.
+- The private GeoColor renderer is production revision
+  `omniwx-goes-renderer-00010-f5z`, serving 100% of traffic from image
+  `sha256:b61db6dea0e7e76f42ac9e00139fb85976d768e1da264e2dc1e10864c6d58078`.
+- Its cap remains two instances; its request deadline is 120 seconds and each
+  NOAA source request is capped at 20 seconds across four attempts.
+- The production frame catalog returned 11 frames. A fresh cache-v4 512px
+  export returned `200 image/png` (446,666 bytes) through the production Worker.
+- Radar publishers remain paused; no D1 migration or publisher activation is
+  part of this release.
+- On November 24, production `/v1/health` returned `ok` and the radar backend
+  status confirmed its D1 writes remain disabled. This is an app-only Maps and
+  export release, so no Worker deployment was required. Level III remains
+  intentionally stale while its publisher is paused and is not represented as
+  fresh owned imagery.
+
 ## Built Artifact Evidence
 
-- Build: `npm run build:android:prod`, successful in 4m 18s; 999 actionable
-  tasks (91 executed, 908 up-to-date).
-- Artifact: `android/app/build/outputs/bundle/release/app-release.aab`,
-  170843093 bytes; modified `2026-11-15T16:38:25.6321870Z`.
-- SHA-256: `94D260DA2B421136BECDA98C5D4E0FA2C7764A14365665CE91A78983428FFE57`.
-- Native manifest: `com.anonymous.weatherapp`, version `1.1.272`, version code
-  `10290`.
-- Embedded Expo config: `1.1.272 / 10290`, `production`,
-  `https://omniwx-api-production.omniwx.workers.dev`, build label
-  `internal-test-aab-10290`.
-- `jarsigner -verify -certs` passed. Signer SHA-256 is
-  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`, matching the configured upload
-  certificate used by the previous candidate.
+### `1.1.298` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 28, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170884780` bytes. Build timestamp: `2026-11-28T16:50:02Z`.
+- SHA-256: `29B5A01FE5A595DE27A0FEE4B82802341ABDB58ADD00CDC60B5BF03938B8D757`
+- Embedded configuration confirms app version `1.1.298`, Android version code
+  `10316`, build label `internal-test-aab-10316`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
+### `1.1.297` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 28, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170884085` bytes. Build timestamp: `2026-11-28T15:55:17Z`.
+- SHA-256: `F663356DC899AF977F774820D5F3589DDCFEAB273AC615C162B851C54545010D`
+- Embedded configuration confirms app version `1.1.297`, Android version code
+  `10315`, build label `internal-test-aab-10315`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
+### `1.1.296` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 27, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170879554` bytes. Build timestamp: `2026-11-27T23:42:32Z`.
+- SHA-256: `89E9C35B63E5FC7D937117D265DE904F8F08358AD79D6972D8258B0B44AC4ED6`
+- Embedded configuration confirms app version `1.1.296`, Android version code
+  `10314`, build label `internal-test-aab-10314`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
+### `1.1.295` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 27, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170877152` bytes. Build timestamp: `2026-11-27T23:10:52Z`.
+- SHA-256: `824BFE566CE2D35F4B798B3A8545067B35F4533A452AB3D80B65AAC38B921BE3`
+- Embedded configuration confirms app version `1.1.295`, Android version code
+  `10313`, build label `internal-test-aab-10313`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
+### `1.1.294` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 26, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `110335526` bytes. Build timestamp: `2026-11-27T04:48:13Z`.
+- SHA-256: `195DB5FF74FBF8E1BC62AADDE7326AA49DAA164FDD92D05EA241102EE6D9E28F`
+- Embedded configuration confirms app version `1.1.294`, Android version code
+  `10312`, build label `internal-test-aab-10312`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
+### Previous `1.1.293` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 26, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170865743` bytes. Build timestamp: `2026-11-27T04:18:44Z`.
+- SHA-256: `EDD4FECBB0B893FFBFC209A7D16701ABC78A2EC917EE8235A692A94093BF362B`
+- Embedded configuration confirms app version `1.1.293`, Android version code
+  `10311`, build label `internal-test-aab-10311`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76`
+
+## `1.1.296` Tester Focus
+
+- Add Current Conditions, Current + Radar, Sky Score, Aviation, Airport Board,
+  Route Briefing, Climatology, Climate Arch, and Space Weather widgets on a
+  Pixel and Samsung launcher. Resize each through its supported sizes and
+  confirm compact widgets retain the decision metric without clipped text.
+- Confirm Airport Board, Route Briefing, Climatology, and Climate Arch refresh
+  after resize and retain their existing active-place or aviation selection.
+- Confirm tapping each widget still deep-links to the intended OMNIwx screen.
 
 ## Remaining Acceptance
 
-- Upload to the intended Play internal-testing track.
+- Upload only version code `10316` to the intended Play internal-testing track.
 - Install the Play-delivered build on physical Android devices.
 - Complete the tester checks above, with Maps and imagery playback treated as
-  the highest-risk acceptance area.
+  the highest-risk acceptance area. Specifically verify a five-hour GeoColor
+  plus infrared recording contains the full forward timeline and no repeated
+  two-frame loop.

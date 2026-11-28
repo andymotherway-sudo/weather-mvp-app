@@ -184,5 +184,5 @@ jobs:
               "",
             ];
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
-            NODE
+          NODE
           done

@@ -33,6 +33,7 @@ import { useOpenMeteoForecast } from '../lib/openmeteo/hooks';
 import { fetchFavoritePreviewBatch, fetchHourlyForecastBatch, nearestTimeIndex } from '../lib/weather/batch';
 import { useAppChrome } from '../lib/theme/useAppChrome';
 import { useCurrentWeather } from '../lib/weather/hooks';
+import { displayTemperature, displayWind, type TemperatureUnit } from '../lib/weather/displayUnits';
 import { useHomeSummaryBundle } from '../lib/weather/useHomeSummaryBundle';
 import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
@@ -95,15 +96,19 @@ function formatSurfaceVisibility(valueMi: number | null) {
 
 function isTemporaryWeatherError(message?: string | null) {
   if (!message) return false;
-  return /\bHTTP\s+5\d\d\b/i.test(message) || /timeout|timed out|network request failed|failed to fetch/i.test(message);
+  return /\b(?:HTTP\s+)?(?:429|5\d\d)\b/i.test(message) || /rate[ -]?limit|timeout|timed out|network request failed|failed to fetch/i.test(message);
 }
 
 function formatWeatherError(message?: string | null) {
   if (!message) return null;
+  if (/\b(?:HTTP\s+)?429\b|rate[ -]?limit/i.test(message)) {
+    return 'Weather data is temporarily busy. Please try again in a minute.';
+  }
   if (/\bHTTP\s+502\b/i.test(message)) return 'A weather service returned a temporary bad gateway response. Please try again.';
   if (/\bHTTP\s+5\d\d\b/i.test(message)) return 'A weather service is temporarily unavailable. Please try again.';
   if (/timeout|timed out/i.test(message)) return 'The weather request timed out. Please try again.';
   if (/network request failed|failed to fetch/i.test(message)) return 'The weather service could not be reached. Please check your connection.';
+  if (/^\s*[\[{]/.test(message)) return 'Weather data could not be loaded. Please try again.';
   return message;
 }
 
@@ -2404,6 +2409,7 @@ function SimpleSummary({
   pressureTrend,
   narrative,
   hideWind,
+  tempUnit,
 }: {
   dewpointF: number | null;
   humidityPct: number | null;
@@ -2418,6 +2424,7 @@ function SimpleSummary({
   pressureTrend: { arrow: '↑' | '↓' | '→'; label: 'Rising' | 'Falling' | 'Steady'; deltaHpa: number | null };
   narrative?: string;
   hideWind?: boolean;
+  tempUnit: TemperatureUnit;
 }) {
   const hasMoisture = dewpointF != null || humidityPct != null;
   const hasWind = !hideWind && (windMph != null || gustMph != null || windDirDeg != null);
@@ -2454,7 +2461,7 @@ function SimpleSummary({
           <View style={ss.grid2}>
             <View style={ss.cell}>
               <Text style={ss.k}>Dew Point</Text>
-              <Text style={ss.v}>{dewpointF != null ? `${Math.round(dewpointF)}°F` : '—'}</Text>
+              <Text style={ss.v}>{displayTemperature(dewpointF, tempUnit)}</Text>
             </View>
             <View style={ss.cell}>
               <Text style={ss.k}>RH</Text>
@@ -2478,13 +2485,13 @@ function SimpleSummary({
             <View style={ss.cell}>
               <Text style={ss.k}>Speed</Text>
               <Text style={ss.v}>
-                {windMph != null ? `${Math.round(windMph)} mph` : '—'}{' '}
+                {displayWind(windMph, tempUnit)}{' '}
                 <Text style={{ opacity: 0.7 }}>{windDirText}</Text>
               </Text>
             </View>
             <View style={ss.cell}>
               <Text style={ss.k}>Gusts</Text>
-              <Text style={ss.v}>{gustMph != null ? `${Math.round(gustMph)} mph` : '—'}</Text>
+              <Text style={ss.v}>{displayWind(gustMph, tempUnit)}</Text>
             </View>
           </View>
         </View>
@@ -2658,6 +2665,7 @@ function SimpleDailyOverview({
   hourly,
   moonDays,
   timeZone,
+  tempUnit,
 }: {
   tempF: number | null;
   condition: string;
@@ -2684,6 +2692,7 @@ function SimpleDailyOverview({
     moonPhaseLabel?: string | null;
   }>;
   timeZone?: string | null;
+  tempUnit: TemperatureUnit;
 }) {
   const { chrome } = useAppChrome();
   const today = daily[0] ?? null;
@@ -2694,7 +2703,7 @@ function SimpleDailyOverview({
     [moonDays]
   );
   const todaySplit = buildDayNightSummary(today?.date ?? today?.time, hourly);
-  const fmtWind = (v: number | null) => (v != null ? `${Math.round(v)} mph` : '—');
+  const fmtWind = (v: number | null) => displayWind(v, tempUnit);
   const todayHi =
     safeNum(today?.tempMaxF ?? today?.temperatureMaxF ?? today?.temperature_2m_max ?? today?.maxTempF ?? today?.highF) ?? null;
   const todayLo =
@@ -2726,15 +2735,15 @@ function SimpleDailyOverview({
     .join(' • ');
   const currentAqiValue = airQualityIndex != null ? `${Math.round(airQualityIndex)}` : '—';
   const currentAqiSub = airQualityLabel?.replace(/^AQI\s*:?\s*/i, '').trim() || undefined;
-  const todayWindSub = gustMph != null ? `Gust ${Math.round(gustMph)} mph` : '—';
-  const tonightWindSub = todaySplit.night.gust != null ? `Gust ${Math.round(todaySplit.night.gust)} mph` : '—';
+  const todayWindSub = gustMph != null ? `Gust ${displayWind(gustMph, tempUnit)}` : '—';
+  const tonightWindSub = todaySplit.night.gust != null ? `Gust ${displayWind(todaySplit.night.gust, tempUnit)}` : '—';
   const pressureMbValue = pressureHpa != null ? `${Math.round(pressureHpa)} mb` : '—';
   const currentMetrics = [
     { value: humidityPct != null ? `${Math.round(humidityPct)}%` : '—', label: 'RH' },
-    { value: dewpointF != null ? `${Math.round(dewpointF)}°` : '—', label: 'DP' },
+    { value: displayTemperature(dewpointF, tempUnit), label: 'DP' },
     { value: uvIndex != null ? `${Math.round(uvIndex)}` : '—', label: 'UV index' },
     { value: pressureMbValue, label: 'Baro', sub: pressureTrend.label },
-    { value: windMph != null ? `${Math.round(windMph)} mph` : '—', label: 'Wind', sub: todayWindSub.replace('???', '—') },
+    { value: displayWind(windMph, tempUnit), label: 'Wind', sub: todayWindSub.replace('???', '—') },
     { value: currentAqiValue.replace('???', '—'), label: 'AQI', sub: currentAqiSub },
   ];
   const dailyCurrentSummaryText =
@@ -2750,7 +2759,7 @@ function SimpleDailyOverview({
         </View>
         <View style={styles.dailyCurrentTop}>
           <PremiumWeatherIcon code={displayTodayCode} size={48} variant="hero" style={styles.dailyCurrentIconBadge} />
-          <Text style={styles.dailyCurrentTemp}>{tempF != null ? `${Math.round(tempF)}°` : '—'}</Text>
+          <Text style={styles.dailyCurrentTemp}>{displayTemperature(tempF, tempUnit)}</Text>
           <View style={styles.dailyCurrentText}>
             <Text
               style={styles.dailyCurrentCondition}
@@ -2771,22 +2780,22 @@ function SimpleDailyOverview({
           <View style={styles.dailyRangeStat}>
             <Text style={styles.dailyRangeStatLabel}>Low</Text>
             <Text style={styles.dailyRangeStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76}>
-              {todayLo != null ? `${Math.round(todayLo)}°` : '—'}
+              {displayTemperature(todayLo, tempUnit)}
             </Text>
           </View>
           <View style={styles.dailyRangeStat}>
             <Text style={styles.dailyRangeStatLabel}>High</Text>
             <Text style={styles.dailyRangeStatValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.76}>
-              {todayHi != null ? `${Math.round(todayHi)}°` : '—'}
+              {displayTemperature(todayHi, tempUnit)}
             </Text>
           </View>
         </View>
 
         <View style={styles.dailyTempRangeBlock}>
           <View style={styles.dailyTempRangeLabels}>
-            <Text style={styles.dailyTempRangeEndpoint}>{todayLo != null ? `${Math.round(todayLo)}°` : '—'}</Text>
+            <Text style={styles.dailyTempRangeEndpoint}>{displayTemperature(todayLo, tempUnit)}</Text>
             <Text style={[styles.dailyTempRangeEndpoint, styles.dailyTempRangeEndpointHigh]}>
-              {todayHi != null ? `${Math.round(todayHi)}°` : '—'}
+              {displayTemperature(todayHi, tempUnit)}
             </Text>
           </View>
           <View style={styles.dailyTempRangeTrack}>
@@ -3327,6 +3336,7 @@ function NerdyDeepDive({
   feelsDriverValue,
   feelsDriverTopicId,
   onOpenLearnTopic,
+  tempUnit,
 }: {
   condition: string;
   heroSummary: string;
@@ -3354,6 +3364,7 @@ function NerdyDeepDive({
   feelsDriverValue: string;
   feelsDriverTopicId: string;
   onOpenLearnTopic: (topicId?: string) => void;
+  tempUnit: TemperatureUnit;
 }) {
   const dir = dirToCompass(windDirDeg);
   const dirHeading = dir ?? '\u2014';
@@ -3381,7 +3392,7 @@ function NerdyDeepDive({
 
       <View style={nd.heroShell}>
         <View style={nd.heroRow}>
-          <Text style={nd.heroTemp}>{tempF != null ? `${Math.round(tempF)}°` : '—'}</Text>
+          <Text style={nd.heroTemp}>{displayTemperature(tempF, tempUnit)}</Text>
 
           <View style={nd.heroCopy}>
             <Text style={nd.heroCondition}>{condition}</Text>
@@ -3419,7 +3430,7 @@ function NerdyDeepDive({
             <View style={nd.metricGrid2}>
               <Pressable style={[nd.metricCard, nd.metricCellDivider]} onPress={() => onOpenLearnTopic('dewpoint')}>
                 <Text style={nd.metricLabel}>DEW PT</Text>
-                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{dewpointF != null ? `${Math.round(dewpointF)}°F` : '—'}</Text>
+                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{displayTemperature(dewpointF, tempUnit)}</Text>
               </Pressable>
               <Pressable style={nd.metricCard} onPress={() => onOpenLearnTopic('humidity')}>
                 <Text style={nd.metricLabel}>RH</Text>
@@ -3433,7 +3444,7 @@ function NerdyDeepDive({
               </Pressable>
               <Pressable style={nd.metricCard} onPress={() => onOpenLearnTopic('spread_temp_dew')}>
                 <Text style={nd.metricLabel}>SPREAD</Text>
-                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{spreadF != null ? `${Math.round(spreadF)}°F` : '—'}</Text>
+                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>{spreadF != null ? `${Math.round(tempUnit === 'C' ? spreadF * (5 / 9) : spreadF)}°${tempUnit}` : '—'}</Text>
               </Pressable>
             </View>
             <Pressable style={nd.metricHiddenCard} onPress={() => onOpenLearnTopic('dewpoint')}>
@@ -3457,11 +3468,11 @@ function NerdyDeepDive({
             <View style={nd.metricGrid2}>
               <Pressable style={[nd.metricCard, nd.metricCellDivider]} onPress={() => onOpenLearnTopic('wind')}>
                 <Text style={nd.metricLabel}>SPEED</Text>
-                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.56}>{windMph != null ? `${Math.round(windMph)} mph` : '—'}</Text>
+                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.56}>{displayWind(windMph, tempUnit)}</Text>
               </Pressable>
               <Pressable style={nd.metricCard} onPress={() => onOpenLearnTopic('gusts')}>
                 <Text style={nd.metricLabel}>GUSTS</Text>
-                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.56}>{gustMph != null ? `${Math.round(gustMph)} mph` : '—'}</Text>
+                <Text style={nd.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.56}>{displayWind(gustMph, tempUnit)}</Text>
               </Pressable>
             </View>
             <View style={nd.metricGrid2Tall}>
@@ -5778,8 +5789,8 @@ function LandWeatherWithCoords({
   const spreadF = tempF != null && dewpointF != null ? tempF - dewpointF : null;
 
   const feelsDriver = useMemo(() => {
-    if (hi != null) return { label: 'Heat Index', value: `${Math.round(hi)}°F`, topicId: 'heat-index', conf: 'high' as const };
-    if (wc != null) return { label: 'Wind Chill', value: `${Math.round(wc)}°F`, topicId: 'wind-chill', conf: 'high' as const };
+    if (hi != null) return { label: 'Heat Index', value: displayTemperature(hi, tempUnit), topicId: 'heat-index', conf: 'high' as const };
+    if (wc != null) return { label: 'Wind Chill', value: displayTemperature(wc, tempUnit), topicId: 'wind-chill', conf: 'high' as const };
     const useHeatIndex = tempF == null ? true : tempF >= 60;
     return {
       label: useHeatIndex ? 'Heat Index' : 'Wind Chill',
@@ -5787,7 +5798,7 @@ function LandWeatherWithCoords({
       topicId: useHeatIndex ? 'heat-index' : 'wind-chill',
       conf: undefined,
     };
-  }, [hi, wc, tempF]);
+  }, [hi, wc, tempF, tempUnit]);
 
   const updatedTimeLabel = observationTime ? formatUpdatedTime(observationTime, forecastTimeZone) : null;
   const updatedText = updatedTimeLabel ? `Updated ${updatedTimeLabel}` : null;
@@ -5931,6 +5942,7 @@ function LandWeatherWithCoords({
           hourly={hourly}
           moonDays={astroData?.moonDays}
           timeZone={forecastTimeZone}
+          tempUnit={tempUnit}
         />
 
         {updatedText ? <Text style={styles.updatedText}>{updatedText}</Text> : null}
@@ -5994,7 +6006,7 @@ function LandWeatherWithCoords({
 
           <View style={styles.heroTopRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.heroTemp}>{tempF != null ? `${Math.round(tempF)}°` : '—'}</Text>
+              <Text style={styles.heroTemp}>{displayTemperature(tempF, tempUnit)}</Text>
               <Text style={styles.heroCondition}>{condition}</Text>
               <Text style={styles.heroSummary} numberOfLines={1}>
                 {heroSummary}
@@ -6003,7 +6015,7 @@ function LandWeatherWithCoords({
 
             <View style={styles.heroRight}>
               <Text style={styles.heroMiniLabel}>Feels</Text>
-              <Text style={styles.heroMiniValue}>{feelsLikeF != null ? `${Math.round(feelsLikeF)}°` : '—'}</Text>
+              <Text style={styles.heroMiniValue}>{displayTemperature(feelsLikeF, tempUnit)}</Text>
             </View>
           </View>
 
@@ -6021,6 +6033,7 @@ function LandWeatherWithCoords({
             pressureTrend={pressureTrend}
             narrative={moistureHint ?? undefined}
             hideWind
+            tempUnit={tempUnit}
           />
 
           {updatedText ? <Text style={styles.updatedText}>{updatedText}</Text> : null}
@@ -6054,6 +6067,7 @@ function LandWeatherWithCoords({
             feelsDriverValue={feelsDriver.value}
             feelsDriverTopicId={feelsDriver.topicId}
             onOpenLearnTopic={openLearnTopic}
+            tempUnit={tempUnit}
           />
         </>
       )}
@@ -6061,7 +6075,7 @@ function LandWeatherWithCoords({
       {wxLab && daily.length > 0 && !isLandscape ? (
         <Card style={styles.forecastCard}>
           <Text style={styles.cardTitle}>Daily Forecast</Text>
-          <DailyRangeChart daily={daily} />
+          <DailyRangeChart daily={daily} unitsLabel={tempUnit === 'C' ? '°C' : '°F'} />
           <Text style={styles.updatedText}>Model: {forecastModelLabel(forecastModel)}</Text>
           <Text style={styles.updatedText}>Source: Open-Meteo</Text>
         </Card>
@@ -6153,7 +6167,7 @@ function LandWeatherWithCoords({
                 </View>
 
                 <View style={styles.landscapeGraphBody}>
-                  <DailyRangeChart daily={daily} landscape chartHeight={landscapeChartHeight} />
+                  <DailyRangeChart daily={daily} unitsLabel={tempUnit === 'C' ? '°C' : '°F'} landscape chartHeight={landscapeChartHeight} />
                 </View>
 
                 <Text style={styles.landscapeGraphSource}>

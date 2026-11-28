@@ -124,6 +124,14 @@ function retainedPrefixesFromTimeline(timeline) {
     .filter(Boolean));
 }
 
+function timelineUsesPackedDelivery(timeline) {
+  const frames = Array.isArray(timeline?.frames) ? timeline.frames : [];
+  return frames.some((frame) => {
+    const delivery = String(frame?.tileDelivery || timeline?.tileDelivery || "").trim();
+    return delivery === "worker-r2-pack" && Boolean(frame?.tilePackKey);
+  });
+}
+
 function framePrefixForKey(productPrefix, key) {
   const prefix = `${productPrefix.replace(/^\/+|\/+$/g, "")}/`;
   if (!key.startsWith(prefix)) return null;
@@ -184,8 +192,14 @@ async function deleteObjectsS3(args, client, staleObjects) {
 async function cleanupWithS3(args) {
   const timeline = await workerTimeline(args);
   const retainedPrefixes = retainedPrefixesFromTimeline(timeline);
-  if (!retainedPrefixes.size) {
+  const packedDelivery = timelineUsesPackedDelivery(timeline);
+  const expectedLegacyPrefix = `radar/mrms/proof/${args.product}`;
+  const isLegacyProofPrefix = args.prefix === expectedLegacyPrefix;
+  if (!retainedPrefixes.size && !packedDelivery) {
     throw new Error("Refusing cleanup: latest MRMS timeline has no retained frame prefixes.");
+  }
+  if (!retainedPrefixes.size && (!packedDelivery || !isLegacyProofPrefix)) {
+    throw new Error("Refusing packed-delivery cleanup outside the fixed legacy MRMS proof prefix.");
   }
 
   const client = await createS3Client();
@@ -199,6 +213,7 @@ async function cleanupWithS3(args) {
     prefix: args.prefix,
     product: args.product,
     dryRun: args.dryRun,
+    cleanupMode: packedDelivery ? "legacy-proof-after-packed-delivery" : "retained-tile-prefixes",
     retainedPrefixes: Array.from(retainedPrefixes).sort(),
     stalePrefixes,
     staleObjectCount: staleObjects.length,
