@@ -66,7 +66,6 @@ private const val PLACE_STORAGE_KEY = "omniwx.place.v2"
 private const val DEFAULT_CITY_STORAGE_KEY = "omniwx:profile:defaultCity"
 private const val WIDGET_STATE_PREFS = "omniwx_widget_data"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
-private const val RAINVIEWER_TIMELINE_URL = "https://api.rainviewer.com/public/weather-maps.json"
 private val OMNIWX_RADAR_WORKER_BASE = if (BuildConfig.DEBUG) {
   "https://omniwx-api.omniwx.workers.dev"
 } else {
@@ -632,8 +631,9 @@ private class CarRadarSurfaceRenderer(
     thread(name = "omniwx-car-radar") {
       try {
         val report = repository.report ?: return@thread
-        // RainViewer gives the latest available mosaic timestamp; individual
-        // tile URLs are then generated through our worker cache.
+        // Discover frames through the same worker-backed cache used for the
+        // tiles. A direct provider timeline request made the entire Auto radar
+        // surface fail when the provider was temporarily unreachable.
         val ts = latestRainViewerTimestamp()
         val tiles = fetchRadarTileMosaic(report.latitude, report.longitude, ts)
         val oldTiles = synchronized(tileLock) {
@@ -1041,10 +1041,8 @@ private fun fetchCurrentWeather(place: CarPlace): CarWeatherReport {
 }
 
 private fun latestRainViewerTimestamp(): Long {
-  // RainViewer separates timeline discovery from tile fetching. First find the
-  // freshest timestamp, then request tiles for that timestamp through OMNIwx's
-  // worker cache.
-  val conn = (URL(RAINVIEWER_TIMELINE_URL).openConnection() as HttpURLConnection).apply {
+  val url = "$OMNIWX_RADAR_WORKER_BASE/v1/radar/rainviewer/frames?includeNowcast=0&maxFrames=1"
+  val conn = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 7000
     readTimeout = 7000
     requestMethod = "GET"
@@ -1055,19 +1053,10 @@ private fun latestRainViewerTimestamp(): Long {
   return try {
     if (conn.responseCode !in 200..299) throw IllegalStateException("Radar timeline returned ${conn.responseCode}.")
     val body = conn.inputStream.bufferedReader().use { it.readText() }
-    val radar = JSONObject(body).optJSONObject("radar")
-    val past = radar?.optJSONArray("past") ?: JSONArray()
-    val nowcast = radar?.optJSONArray("nowcast") ?: JSONArray()
-    val combined = mutableListOf<Long>()
-    for (idx in 0 until past.length()) {
-      val t = past.optJSONObject(idx)?.optLong("time", 0L) ?: 0L
-      if (t > 0L) combined.add(t)
-    }
-    for (idx in 0 until nowcast.length()) {
-      val t = nowcast.optJSONObject(idx)?.optLong("time", 0L) ?: 0L
-      if (t > 0L) combined.add(t)
-    }
-    combined.maxOrNull() ?: throw IllegalStateException("Radar timeline unavailable.")
+    val frames = JSONObject(body).optJSONArray("frames") ?: JSONArray()
+    (0 until frames.length())
+      .mapNotNull { index -> frames.optJSONObject(index)?.optLong("time", 0L)?.takeIf { it > 0L } }
+      .maxOrNull() ?: throw IllegalStateException("Radar timeline unavailable.")
   } finally {
     conn.disconnect()
   }
