@@ -163,9 +163,18 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
   objects. That cleanup did not touch the current packed MRMS artifact.
 - GitHub repository variables remain `MRMS_SCHEDULE_ENABLED=false` and
   `LEVEL3_SCHEDULE_ENABLED=false`. The MRMS cycle workflow was disabled again
-  after the manual pilot. No Cloud Scheduler or Cloud Run state was rechecked
-  in this November 28 session, so those provider-side states remain a required
-  verification gate before any cadence is considered.
+  after the manual pilot. On November 28, the five direct GCP Cloud Scheduler
+  jobs were rechecked as `PAUSED`. The older Level III regional jobs and the
+  combined legacy job were migrated to runner image
+  `sha256:bc56f118a3ccc3552c20ce7bc13268943abf9d36952a6a6e281afe1d542788ac`
+  with `RADAR_RUNNER_APPLY=false`, disabled confirmation, packed delivery, and
+  a four-operation cap. The existing MRMS job already had the same guardrails.
+- A direct no-write run of `omniwx-radar-level3-runner` then completed
+  successfully in 5m13s. It fetched fresh NOAA Level III inputs, rendered and
+  packed the configured frames, and reported `dryRun: true` with two planned
+  writes per packed frame. It did not upload an artifact. This validates the
+  current Level III runner and containment configuration, not an unattended
+  Level III cadence or authorization to enable any scheduler.
 
 ## Active Gates
 

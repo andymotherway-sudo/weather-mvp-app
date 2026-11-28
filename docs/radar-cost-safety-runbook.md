@@ -50,8 +50,28 @@ to clean an arbitrary prefix.
 
 This is evidence for compact delivery and safe retirement of old proof tiles.
 It is not authorization to enable GitHub, Cloud Run, or Cloud Scheduler
-cadence. Cloud Run and Cloud Scheduler state was not re-inventoried on
-November 28 and must be checked directly before any re-enablement decision.
+cadence.
+
+## November 28 No-Write Runner Migration
+
+Direct GCP inspection confirmed all five radar Cloud Scheduler jobs in
+`us-central1` remained `PAUSED`. The current runner image
+`sha256:bc56f118a3ccc3552c20ce7bc13268943abf9d36952a6a6e281afe1d542788ac`
+was applied to the three Level III job templates and the legacy combined job.
+Their effective environments explicitly set:
+
+- `RADAR_RUNNER_APPLY=false`
+- `RADAR_RUNNER_CONFIRM=disabled`
+- `RADAR_RUNNER_DELIVERY=packed`
+- `RADAR_RUNNER_MAX_CLASS_A_OPS=4`
+
+The MRMS-only job already used the same no-write packed guardrails. One direct
+execution of the primary Level III job completed successfully in 5m13s. Logs
+showed fresh NOAA source downloads, tile rendering, packed artifact creation,
+and `dryRun: true`; the publisher planned two writes per frame but performed
+none. This validates the migrated source/runtime path while preserving
+containment. It does not authorize scheduler resumption, `APPLY=true`, or the
+packed-write confirmation.
 
 The Cloud Run execution was marked failed after that successful publish because
 the runner invoked a legacy cleanup script that expects tile-per-object frame
