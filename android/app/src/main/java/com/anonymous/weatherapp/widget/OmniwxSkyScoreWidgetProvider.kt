@@ -64,6 +64,7 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
         setImageViewBitmap(R.id.widget_score_ring, OmniwxWidgetData.skyScoreRingBitmap(null))
         if (sizeClass == OmniwxWidgetSizeClass.EXPANDED) {
           setViewVisibility(R.id.widget_cloud_profile, View.GONE)
+          setViewVisibility(R.id.widget_cloud_layer_values, View.GONE)
         }
       } else {
         setTextViewText(R.id.widget_title, place.name)
@@ -72,10 +73,14 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
         setTextViewText(R.id.widget_secondary, sky.label)
         setTextViewText(R.id.widget_best_window, sky.bestWindow)
         setTextViewText(R.id.widget_tertiary, sky.bortle)
-        setTextViewText(R.id.widget_cloud_summary, sky.clouds)
+        setTextViewText(R.id.widget_cloud_summary, skyCloudLayerSummary(sky))
         setTextViewText(R.id.widget_footer, sky.aurora)
         setImageViewBitmap(R.id.widget_score_ring, OmniwxWidgetData.skyScoreRingBitmap(sky.score))
         if (sizeClass == OmniwxWidgetSizeClass.EXPANDED) {
+          setViewVisibility(R.id.widget_cloud_layer_values, View.VISIBLE)
+          setTextViewText(R.id.widget_cloud_low, "LOW  ${sky.cloudLow}")
+          setTextViewText(R.id.widget_cloud_mid, "MID  ${sky.cloudMid}")
+          setTextViewText(R.id.widget_cloud_high, "HIGH  ${sky.cloudHigh}")
           val hasCloudProfile = OmniwxWidgetData.hasSkyCloudProfile(sky.cloudLow, sky.cloudMid, sky.cloudHigh)
           setViewVisibility(R.id.widget_cloud_profile, if (hasCloudProfile) View.VISIBLE else View.GONE)
           if (hasCloudProfile) {
@@ -87,5 +92,11 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
         }
       }
     }
+  }
+
+  private fun skyCloudLayerSummary(sky: WidgetSkyScore): String {
+    // Keep the compact cloud line factual and scannable on a 4x2 launcher slot.
+    // Each layer comes directly from the canonical Space payload.
+    return "Clouds  Low ${sky.cloudLow}  Mid ${sky.cloudMid}  High ${sky.cloudHigh}"
   }
 }
