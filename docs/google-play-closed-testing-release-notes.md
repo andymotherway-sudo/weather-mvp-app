@@ -3,7 +3,7 @@
 Release: **OMNIwx 1.1.297**
 Android version code: **10315**
 Track: **Closed testing / internal testing candidate**
-Date: **November 27, 2026**
+Date: **November 28, 2026**
 
 ## Play Console Paste Notes
 
@@ -108,8 +108,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.295`
-- Android version code: `10313`
+- App version: `1.1.297`
+- Android version code: `10315`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -172,6 +172,17 @@ Please focus on these areas:
 
 ## Built Artifact Evidence
 
+### `1.1.297` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 28, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170884085` bytes. Build timestamp: `2026-11-28T15:55:17Z`.
+- SHA-256: `F663356DC899AF977F774820D5F3589DDCFEAB273AC615C162B851C54545010D`
+- Embedded configuration confirms app version `1.1.297`, Android version code
+  `10315`, build label `internal-test-aab-10315`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
 ### `1.1.296` Artifact
 
 - Built successfully with `npm run build:android:prod` on November 27, 2026.
@@ -228,7 +239,7 @@ Please focus on these areas:
 
 ## Remaining Acceptance
 
-- Upload only version code `10314` to the intended Play internal-testing track.
+- Upload only version code `10315` to the intended Play internal-testing track.
 - Install the Play-delivered build on physical Android devices.
 - Complete the tester checks above, with Maps and imagery playback treated as
   the highest-risk acceptance area. Specifically verify a five-hour GeoColor
