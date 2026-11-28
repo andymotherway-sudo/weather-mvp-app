@@ -9,7 +9,7 @@ import com.anonymous.weatherapp.R
 
 // Legacy/general aviation widget. Newer pilot widgets split airport boards and
 // route briefings, but this remains as a compact nearest-field awareness card.
-class OmniwxAviationWidgetProvider : AppWidgetProvider() {
+class OmniwxAviationWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

@@ -9,7 +9,7 @@ import com.anonymous.weatherapp.R
 
 // Small current-conditions widget. AppWidgetProvider callbacks run on the main
 // thread, so we push network/cache reads through the shared widget worker.
-class OmniwxCurrentWidgetProvider : AppWidgetProvider() {
+class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

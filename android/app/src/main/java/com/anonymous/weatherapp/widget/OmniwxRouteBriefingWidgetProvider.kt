@@ -9,7 +9,7 @@ import com.anonymous.weatherapp.R
 
 // Route briefing widget. It intentionally shows the last analyzed/saved route
 // instead of running a fresh flight briefing from the home screen.
-class OmniwxRouteBriefingWidgetProvider : AppWidgetProvider() {
+class OmniwxRouteBriefingWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

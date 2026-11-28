@@ -9,7 +9,7 @@ import com.anonymous.weatherapp.R
 
 // SkyScore is a canonical astronomy product. Unlike a weather icon, it must
 // never invent an observing score or a "best" time from current conditions.
-class OmniwxSkyScoreWidgetProvider : AppWidgetProvider() {
+class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 
@@ -53,10 +53,10 @@ class OmniwxSkyScoreWidgetProvider : AppWidgetProvider() {
       setViewVisibility(R.id.widget_divider, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_footer, if (compact) View.GONE else View.VISIBLE)
       if (place == null || sky == null) {
-        setTextViewText(R.id.widget_title, "SkyScore")
+        setTextViewText(R.id.widget_title, if (compact) "OMNIwx / SKY" else "SkyScore")
         setTextViewText(R.id.widget_chip, "ASTRO")
         setTextViewText(R.id.widget_primary, "--")
-        setTextViewText(R.id.widget_secondary, "Astronomy data unavailable")
+        setTextViewText(R.id.widget_secondary, if (compact) "UNAVAILABLE" else "Astronomy data unavailable")
         setTextViewText(R.id.widget_best_window, "Open Space to calculate tonight")
         setTextViewText(R.id.widget_tertiary, "No observing window asserted")
         setTextViewText(R.id.widget_cloud_summary, "Cloud-layer forecast unavailable")

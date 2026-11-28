@@ -7,7 +7,7 @@ import android.widget.RemoteViews
 import com.anonymous.weatherapp.R
 
 /** Supplemental NOAA SWPC summary; values are never synthesized when the feed is unavailable. */
-class OmniwxSpaceWeatherWidgetProvider : AppWidgetProvider() {
+class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
     OmniwxWidgetExecutor.execute {

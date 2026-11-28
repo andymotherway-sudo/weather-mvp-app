@@ -10,7 +10,7 @@ import com.anonymous.weatherapp.R
 // Current + radar widget. The radar panel is a native bitmap generated from
 // live map/radar tiles when available, with a styled fallback board when the
 // network or widget cache is not ready.
-class OmniwxCurrentRadarWidgetProvider : AppWidgetProvider() {
+class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

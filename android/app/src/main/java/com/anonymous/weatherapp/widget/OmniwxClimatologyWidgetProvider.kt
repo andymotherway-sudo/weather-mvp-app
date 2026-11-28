@@ -14,7 +14,7 @@ import kotlin.math.roundToInt
 // Medium climatology widget. It summarizes today's normal/record context from
 // the same cached Almanac data the app uses, then renders a small native chart
 // bitmap because RemoteViews cannot host the React Native Almanac chart.
-class OmniwxClimatologyWidgetProvider : AppWidgetProvider() {
+class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

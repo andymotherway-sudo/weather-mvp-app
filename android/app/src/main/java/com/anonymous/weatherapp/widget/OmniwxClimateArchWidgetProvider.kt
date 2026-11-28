@@ -13,7 +13,7 @@ import kotlin.math.roundToInt
 
 // Large 4x4 climatology widget. This gives the annual temperature/precip arch
 // enough room to show how variable a place is across the full year.
-class OmniwxClimateArchWidgetProvider : AppWidgetProvider() {
+class OmniwxClimateArchWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

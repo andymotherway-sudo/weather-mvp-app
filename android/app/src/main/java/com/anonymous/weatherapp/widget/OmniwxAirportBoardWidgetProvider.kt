@@ -9,7 +9,7 @@ import com.anonymous.weatherapp.R
 
 // Pilot-facing airport widget. This is separate from the generic aviation
 // widget so a saved/home airport can get a dense METAR-style board.
-class OmniwxAirportBoardWidgetProvider : AppWidgetProvider() {
+class OmniwxAirportBoardWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
 

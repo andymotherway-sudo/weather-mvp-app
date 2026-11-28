@@ -20,7 +20,11 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
     val action = intent.action
     if (action != OmniwxWidgetData.ACTION_REFRESH_WIDGETS) return
     val manual = intent.getStringExtra(OmniwxWidgetData.EXTRA_REFRESH_REASON) == OmniwxWidgetData.REFRESH_REASON_MANUAL
-    refreshAll(context, force = manual)
+    val pendingResult = goAsync()
+    OmniwxWidgetExecutor.execute(
+      task = { refreshAll(context.applicationContext, force = manual) },
+      done = { pendingResult.finish() },
+    )
   }
 
   companion object {
@@ -121,6 +125,10 @@ class OmniwxWidgetBootReceiver : BroadcastReceiver() {
       action != Intent.ACTION_BOOT_COMPLETED &&
       action != Intent.ACTION_LOCKED_BOOT_COMPLETED
     ) return
-    OmniwxWidgetRefreshReceiver.refreshAll(context, force = true)
+    val pendingResult = goAsync()
+    OmniwxWidgetExecutor.execute(
+      task = { OmniwxWidgetRefreshReceiver.refreshAll(context.applicationContext, force = true) },
+      done = { pendingResult.finish() },
+    )
   }
 }
