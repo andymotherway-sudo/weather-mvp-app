@@ -348,59 +348,10 @@ object OmniwxWidgetData {
   }
 
   private fun fetchWeatherFresh(place: WidgetPlace): WidgetWeather {
-    var directError: Throwable? = null
-    runCatching { fetchWeatherFromOpenMeteo(place) }
-      .onSuccess { return it }
-      .onFailure { directError = it }
-
-    runCatching { fetchWeatherFromOmniwxWorker(place) }
-      .onSuccess { return it }
-      .onFailure { workerError ->
-        val directMessage = directError?.shortWidgetMessage() ?: "Open-Meteo failed"
-        throw IllegalStateException("$directMessage; worker ${workerError.shortWidgetMessage()}")
-      }
-
-    throw directError ?: IllegalStateException("Weather unavailable")
-  }
-
-  private fun fetchWeatherFromOpenMeteo(place: WidgetPlace): WidgetWeather {
-    // Compact one-day Open-Meteo request used by current/radar/sky widgets.
-    // The full phone app can fetch richer data; widgets should stay cheap.
-    val url =
-      "https://api.open-meteo.com/v1/forecast" +
-        "?latitude=${place.lat}" +
-        "&longitude=${place.lon}" +
-        "&current=temperature_2m,apparent_temperature,dew_point_2m,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,relative_humidity_2m,cloud_cover" +
-        "&daily=weather_code,temperature_2m_max,temperature_2m_min" +
-        "&hourly=temperature_2m" +
-        "&temperature_unit=fahrenheit" +
-        "&wind_speed_unit=mph" +
-        "&timezone=auto" +
-        "&forecast_days=1"
-
-    val root = fetchJsonObject(url, "OMNIwx Android Widget")
-    val current = root.getJSONObject("current")
-    val daily = root.optJSONObject("daily")
-    val hourly = root.optJSONObject("hourly")
-    val hourlyStart = hourly?.optJSONArray("time").widgetHourlyStart(current.optString("time"))
-
-    return WidgetWeather(
-      place = place,
-      temperatureF = current.optDouble("temperature_2m", Double.NaN),
-      feelsLikeF = current.optDouble("apparent_temperature", Double.NaN),
-      highF = daily?.optJSONArray("temperature_2m_max")?.optDouble(0, Double.NaN) ?: Double.NaN,
-      lowF = daily?.optJSONArray("temperature_2m_min")?.optDouble(0, Double.NaN) ?: Double.NaN,
-      windMph = current.optDouble("wind_speed_10m", Double.NaN),
-      gustMph = current.optDouble("wind_gusts_10m", Double.NaN),
-      windDirectionDeg = current.optDouble("wind_direction_10m", Double.NaN),
-      dewPointF = current.optDouble("dew_point_2m", Double.NaN),
-      visibilityMiles = metersToMiles(current.optDouble("visibility", Double.NaN)),
-      humidityPct = current.optDouble("relative_humidity_2m", Double.NaN),
-      cloudPct = current.optDouble("cloud_cover", Double.NaN),
-      weatherCode = current.optInt("weather_code", -1),
-      updatedLabel = nowLabel(),
-      hourlyTemperaturesF = hourly?.optJSONArray("temperature_2m").widgetDoubles(start = hourlyStart, limit = 6) ?: emptyList(),
-    )
+    // Widgets use the Worker as their only weather boundary. Its shared cache
+    // coalesces nearby locations and can return stale data during an upstream
+    // failure; the persisted device snapshot remains the last resort.
+    return fetchWeatherFromOmniwxWorker(place)
   }
 
   private fun fetchWeatherFromOmniwxWorker(place: WidgetPlace): WidgetWeather {
@@ -419,17 +370,18 @@ object OmniwxWidgetData {
       place = place,
       temperatureF = root.optDouble("temp", Double.NaN),
       feelsLikeF = root.optDouble("feels", Double.NaN),
-      highF = Double.NaN,
-      lowF = Double.NaN,
+      highF = root.optDouble("dailyHigh", Double.NaN),
+      lowF = root.optDouble("dailyLow", Double.NaN),
       windMph = root.optDouble("wind", Double.NaN),
       gustMph = root.optDouble("windGust", Double.NaN),
       windDirectionDeg = root.optDouble("windDir", Double.NaN),
       dewPointF = root.optDouble("dewPoint", Double.NaN),
-      visibilityMiles = Double.NaN,
+      visibilityMiles = metersToMiles(root.optDouble("visibilityMeters", Double.NaN)),
       humidityPct = root.optDouble("humidityPct", Double.NaN),
       cloudPct = root.optDouble("cloudCoverPct", Double.NaN),
       weatherCode = root.optInt("weatherCode", -1),
-      updatedLabel = nowLabel(),
+      updatedLabel = root.optString("time", "").takeIf { it.isNotBlank() } ?: nowLabel(),
+      hourlyTemperaturesF = root.optJSONArray("hourlyTemperatures").widgetDoubles(limit = 6),
     )
   }
 
@@ -2020,12 +1972,6 @@ private fun drawSun(canvas: Canvas, cx: Float, cy: Float, radius: Float, fill: P
     val y2 = cy + ((radius + 23f) * sin(angle)).toFloat()
     canvas.drawLine(x1, y1, x2, y2, ray)
   }
-}
-
-private fun JSONArray?.widgetHourlyStart(currentTime: String): Int {
-  if (this == null || currentTime.length < 13) return 0
-  val currentHour = currentTime.take(13)
-  return (0 until length()).firstOrNull { index -> optString(index).take(13) == currentHour } ?: 0
 }
 
 private fun JSONArray?.widgetDoubles(start: Int = 0, limit: Int): List<Double> {

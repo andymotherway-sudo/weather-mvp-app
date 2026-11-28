@@ -279,10 +279,19 @@ type OpenMeteoCurrentSingle = {
   wind_gusts_10m?: number;
   wind_direction_10m?: number;
   pressure_msl?: number;
+  visibility?: number;
 };
 
 type OpenMeteoCurrentSingleResponse = {
   current?: OpenMeteoCurrentSingle;
+  daily?: {
+    temperature_2m_max?: Array<number | null>;
+    temperature_2m_min?: Array<number | null>;
+  };
+  hourly?: {
+    time?: string[];
+    temperature_2m?: Array<number | null>;
+  };
 };
 
 type GlobalAlert = {
@@ -556,6 +565,10 @@ type CurrentResponse = {
   windDir: number | null;
   pressureMb: number | null;
   weatherCode: number | null;
+  visibilityMeters?: number | null;
+  dailyHigh?: number | null;
+  dailyLow?: number | null;
+  hourlyTemperatures?: Array<number | null>;
 };
 
 type CurrentBatchItem = {
@@ -1412,6 +1425,7 @@ function toOpenMeteoUrlCurrentFallback(lat: number, lon: number, units: Units) {
     "wind_gusts_10m",
     "wind_direction_10m",
     "pressure_msl",
+    "visibility",
   ].join(",");
 
   return (
@@ -4863,6 +4877,7 @@ function toOpenMeteoUrlCurrentSingle(lat: number, lon: number, units: Units) {
     "wind_gusts_10m",
     "wind_direction_10m",
     "pressure_msl",
+    "visibility",
   ].join(",");
 
   return (
@@ -4870,6 +4885,9 @@ function toOpenMeteoUrlCurrentSingle(lat: number, lon: number, units: Units) {
     `?latitude=${encodeURIComponent(String(lat))}` +
     `&longitude=${encodeURIComponent(String(lon))}` +
     `&current=${encodeURIComponent(current)}` +
+    `&daily=temperature_2m_max,temperature_2m_min` +
+    `&hourly=temperature_2m` +
+    `&forecast_days=1` +
     `&temperature_unit=${encodeURIComponent(temperatureUnit)}` +
     `&wind_speed_unit=${encodeURIComponent(windUnit)}` +
     `&timezone=auto`
@@ -9977,6 +9995,10 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
       if (res.ok) {
         const json = (await res.json()) as OpenMeteoCurrentSingleResponse;
         const cur = json?.current ?? null;
+        const hourlyStart = pickClosestHourlyIndex(json?.hourly?.time);
+        const hourlyTemperatures = Array.isArray(json?.hourly?.temperature_2m)
+          ? json.hourly.temperature_2m.slice(Math.max(0, hourlyStart), Math.max(0, hourlyStart) + 6)
+          : [];
 
         const payload: CurrentResponse = {
           ok: true,
@@ -9993,6 +10015,10 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
           windDir: cur?.wind_direction_10m ?? null,
           pressureMb: cur?.pressure_msl ?? null,
           weatherCode: cur?.weather_code ?? null,
+          visibilityMeters: cur?.visibility ?? null,
+          dailyHigh: json?.daily?.temperature_2m_max?.[0] ?? null,
+          dailyLow: json?.daily?.temperature_2m_min?.[0] ?? null,
+          hourlyTemperatures,
         };
 
         return currentJsonResponse(payload, "open-meteo");
