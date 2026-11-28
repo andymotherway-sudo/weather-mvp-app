@@ -279,7 +279,6 @@ type OpenMeteoCurrentSingle = {
   wind_gusts_10m?: number;
   wind_direction_10m?: number;
   pressure_msl?: number;
-  visibility?: number;
 };
 
 type OpenMeteoCurrentSingleResponse = {
@@ -291,6 +290,7 @@ type OpenMeteoCurrentSingleResponse = {
   hourly?: {
     time?: string[];
     temperature_2m?: Array<number | null>;
+    visibility?: Array<number | null>;
   };
 };
 
@@ -1453,6 +1453,7 @@ type OpenMeteoHourlyFallbackResponse = {
     wind_gusts_10m?: Array<number | null>;
     wind_direction_10m?: Array<number | null>;
     pressure_msl?: Array<number | null>;
+    visibility?: Array<number | null>;
   };
 };
 
@@ -4877,7 +4878,6 @@ function toOpenMeteoUrlCurrentSingle(lat: number, lon: number, units: Units) {
     "wind_gusts_10m",
     "wind_direction_10m",
     "pressure_msl",
-    "visibility",
   ].join(",");
 
   return (
@@ -4886,7 +4886,7 @@ function toOpenMeteoUrlCurrentSingle(lat: number, lon: number, units: Units) {
     `&longitude=${encodeURIComponent(String(lon))}` +
     `&current=${encodeURIComponent(current)}` +
     `&daily=temperature_2m_max,temperature_2m_min` +
-    `&hourly=temperature_2m` +
+    `&hourly=temperature_2m,visibility` +
     `&forecast_days=1` +
     `&temperature_unit=${encodeURIComponent(temperatureUnit)}` +
     `&wind_speed_unit=${encodeURIComponent(windUnit)}` +
@@ -10015,7 +10015,7 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
           windDir: cur?.wind_direction_10m ?? null,
           pressureMb: cur?.pressure_msl ?? null,
           weatherCode: cur?.weather_code ?? null,
-          visibilityMeters: cur?.visibility ?? null,
+          visibilityMeters: json?.hourly?.visibility?.[hourlyStart] ?? null,
           dailyHigh: json?.daily?.temperature_2m_max?.[0] ?? null,
           dailyLow: json?.daily?.temperature_2m_min?.[0] ?? null,
           hourlyTemperatures,
@@ -10072,6 +10072,7 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
         windDir: at(h.wind_direction_10m, idx),
         pressureMb: at(h.pressure_msl, idx),
         weatherCode: at(h.weather_code, idx),
+        visibilityMeters: at(h.visibility, idx),
       };
 
       const response = currentJsonResponse(payload, "open-meteo");
