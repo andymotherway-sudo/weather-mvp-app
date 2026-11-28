@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-feature android:name="android.hardware.type.watch" android:required="true" />
+  <application android:theme="@style/WatchTheme" android:label="OMNIwx">
+    <activity android:name=".OmniwxWatchActivity" android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+        <category android:name="com.google.android.wearable.action.WEARABLE_LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
