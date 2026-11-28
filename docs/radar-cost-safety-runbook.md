@@ -1,6 +1,6 @@
 # Radar Cost Safety Runbook
 
-Last updated: November 22, 2026
+Last updated: November 28, 2026
 
 Keep radar operations, compute, retention, and recovery bounded. Small R2 storage usage is not evidence of a safe operation rate. This document describes procedures; it does not assert that they have already been executed.
 
@@ -21,6 +21,37 @@ The production Worker then returned `200 image/png` from a real MRMS tile
 request with `x-omni-radar-source: r2-mrms-pack`. This validates one compact
 artifact and the Worker read path only. It does not validate a production
 cadence, backfill, or Level III delivery.
+
+## November 28 Packed Delivery Evidence
+
+Manual GitHub Actions pilots used the packed path with the repository schedule
+variables still set to `MRMS_SCHEDULE_ENABLED=false` and
+`LEVEL3_SCHEDULE_ENABLED=false`:
+
+- MRMS `MergedReflectivityQCComposite` frame `20261128T205200` rendered 669
+  tiles into an approximately 1.47 MB pack. The production Worker reported
+  `worker-r2-pack`; an in-coverage tile returned `200 image/png` with
+  `x-omni-radar-source: r2-mrms-pack`.
+- Level III `IWA` `N0B` frame `20261128T205209` rendered 67 tiles into an
+  approximately 104 KB pack. An in-coverage Worker tile returned `200
+  image/png` with `x-omni-radar-source: r2-level3-pack`.
+- The MRMS publisher needed five bounded operations in this transition because
+  it wrote the pack, latest manifest, and rollback manifest while deleting two
+  stale whole-pack artifacts. That was an explicitly selected one-time cap,
+  not a new cadence default.
+
+The MRMS maintenance dry run identified two obsolete, unreferenced legacy
+tile-per-object proof prefixes from October 10 (1,488 objects; 4,106,947
+bytes). Run `46189749651` deleted only those verified objects and its required
+post-cleanup report returned zero stale objects. The maintenance script now
+allows that legacy-proof cleanup only when a live `worker-r2-pack` timeline is
+present and only under `radar/mrms/proof/<product>`; it cannot use packed mode
+to clean an arbitrary prefix.
+
+This is evidence for compact delivery and safe retirement of old proof tiles.
+It is not authorization to enable GitHub, Cloud Run, or Cloud Scheduler
+cadence. Cloud Run and Cloud Scheduler state was not re-inventoried on
+November 28 and must be checked directly before any re-enablement decision.
 
 The Cloud Run execution was marked failed after that successful publish because
 the runner invoked a legacy cleanup script that expects tile-per-object frame

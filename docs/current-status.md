@@ -147,6 +147,25 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
   probes for each returned `200 image/png` with `r2-mrms-pack`. The MRMS job
   was restored to no-write mode immediately afterward, and all five scheduler
   jobs were rechecked as `PAUSED`.
+- On November 28, 2026, GitHub Actions manual pilots again proved fresh packed
+  delivery without enabling a schedule. MRMS published frame `20261128T205200`
+  (669 tiles rendered, approximately 1.47 MB pack) and the production Worker
+  served an in-coverage tile with `200 image/png` and
+  `x-omni-radar-source: r2-mrms-pack`. IWA Level III N0B published frame
+  `20261128T205209` (67 tiles, approximately 104 KB pack), and an in-coverage
+  Worker tile returned `200 image/png` with
+  `x-omni-radar-source: r2-level3-pack`.
+- The MRMS pilot required five bounded publisher operations because it retired
+  two whole packed artifacts. The separate, read-only legacy cleanup inventory
+  identified only two unreferenced October 10 proof-frame prefixes (1,488
+  objects, 4,106,947 bytes). The explicitly applied maintenance run
+  `46189749651` deleted those objects and then reported zero stale proof
+  objects. That cleanup did not touch the current packed MRMS artifact.
+- GitHub repository variables remain `MRMS_SCHEDULE_ENABLED=false` and
+  `LEVEL3_SCHEDULE_ENABLED=false`. The MRMS cycle workflow was disabled again
+  after the manual pilot. No Cloud Scheduler or Cloud Run state was rechecked
+  in this November 28 session, so those provider-side states remain a required
+  verification gate before any cadence is considered.
 
 ## Active Gates
 
