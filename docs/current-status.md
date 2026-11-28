@@ -8,15 +8,12 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- Current release candidate: `1.1.297` / Android version code `10315`.
-- This app-only release redesigns the native Sky Score home-screen widget as a
-  compact astronomy instrument across compact, wide, and expanded sizes. It
-  uses only the canonical Space score/cache, never invents a score or a
-  time-specific observing window, and hides the detailed cloud profile when
-  cloud-layer data is unavailable. It also includes the ongoing Android
-  foreground-service work for resilient user-initiated video exports. No Worker
-  deployment, D1 migration, radar publisher change, or production configuration
-  change is part of this release.
+- Current release candidate: `1.1.298` / Android version code `10316`.
+- This app-only release makes Android widget refreshes lifecycle-safe and keeps
+  widget providers in the app process so they read the same cached data as
+  OMNIwx. It also corrects the Sky Score widget picker's compact preview and
+  compact unavailable state. No Worker deployment, D1 migration, radar
+  publisher change, or production configuration change is part of this release.
 - This app-only export correction draws label-free country, continent, and U.S.
   state boundaries from geographic geometry in the same map projection as the
   imagery. It removes city, ocean, country, and state labels from saved video
@@ -52,9 +49,12 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
   imagery, removes duplicate live satellite overlays after the buffered frame
   is ready, and uses deliberate default blends for GeoColor, infrared, clouds,
   and radar. The same per-layer opacity values now feed Android video export.
-- A signed production-targeted AAB is pending for this candidate. Artifact
-  size, hash, embedded production configuration, version code, and signing
-  certificate will be recorded after the release build completes.
+- A signed production-targeted `1.1.298` AAB has been built and verified:
+  `170884780` bytes, SHA-256
+  `29B5A01FE5A595DE27A0FEE4B82802341ABDB58ADD00CDC60B5BF03938B8D757`.
+  Its embedded configuration resolves the production Worker URL and Android
+  version code `10316`; its upload certificate matches prior releases. Play
+  upload and physical-device acceptance remain outstanding.
 - This candidate keeps the overlay catalog stationary when
   layers are toggled and makes map zoom buttons change zoom only, never center
   or location-follow state. The aviation filter now retains PIREP metadata and

@@ -1,14 +1,14 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.297**
-Android version code: **10315**
+Release: **OMNIwx 1.1.298**
+Android version code: **10316**
 Track: **Closed testing / internal testing candidate**
 Date: **November 28, 2026**
 
 ## Play Console Paste Notes
 
-Sky Score widget redesign with clearer astronomy data, honest unavailable
-states, and improved video-export reliability.
+Reliable home-screen widgets: fixes Android widget addition and refresh,
+uses a compact Sky Score preview, and prevents blank widget data.
 
 ## Tester Notes
 
@@ -52,11 +52,11 @@ Please focus on these areas:
 - Change saved locations repeatedly and verify forecasts, timestamps, and
   location context update without retaining stale content from the prior place.
 - Add Current Conditions, Current + Radar, Sky Score, and Aviation widgets at
-  compact, standard, and expanded launcher sizes. Confirm compact layouts keep
-  the primary metric readable, while larger layouts reveal only verified cached
-  detail without clipping at large system font sizes. For Sky Score, confirm
-  the score and observing window come from Space data; no score or time window
-  should be invented when that data is unavailable.
+  compact, standard, and expanded launcher sizes. Confirm each can be added
+  without a launcher error, refreshes after OMNIwx is closed, and renders data
+  from the same cache as the app. For Sky Score, confirm the compact picker
+  preview is not clipped; its score and observing window must come from Space
+  data, with no score or time window invented when that data is unavailable.
 - Resize the Current Conditions widget. Confirm the six-point temperature
   curve starts near the current local hour, and wind, humidity, and dew point
   appear only on the expanded layout. Turn off connectivity and confirm cached
@@ -108,8 +108,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.297`
-- Android version code: `10315`
+- App version: `1.1.298`
+- Android version code: `10316`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -171,6 +171,17 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.298` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 28, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170884780` bytes. Build timestamp: `2026-11-28T16:50:02Z`.
+- SHA-256: `29B5A01FE5A595DE27A0FEE4B82802341ABDB58ADD00CDC60B5BF03938B8D757`
+- Embedded configuration confirms app version `1.1.298`, Android version code
+  `10316`, build label `internal-test-aab-10316`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
 
 ### `1.1.297` Artifact
 
@@ -239,7 +250,7 @@ Please focus on these areas:
 
 ## Remaining Acceptance
 
-- Upload only version code `10315` to the intended Play internal-testing track.
+- Upload only version code `10316` to the intended Play internal-testing track.
 - Install the Play-delivered build on physical Android devices.
 - Complete the tester checks above, with Maps and imagery playback treated as
   the highest-risk acceptance area. Specifically verify a five-hour GeoColor
