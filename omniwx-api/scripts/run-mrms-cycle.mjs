@@ -29,7 +29,7 @@ function parseArgs(argv) {
     uploadConcurrency: 6,
     sampling: "bilinear",
     delivery: "tiles",
-    targetEnv: "dev",
+    targetEnv: null,
     maxClassAOps: 4,
     confirm: "",
     apply: false,
@@ -106,7 +106,7 @@ Options:
   --upload-concurrency <n>   S3 upload concurrency. Default: 6
   --sampling <mode>          Raster sampling mode: bilinear or nearest. Default: bilinear
   --delivery <mode>          Publish mode: tiles or packed. Default: tiles
-  --target-env <env>         Packed publish environment guard. Default: dev
+  --target-env <env>         Packed publish environment guard. Default: follows --env
   --max-class-a-ops <n>      Packed publish Class A cap. Default: 4
   --confirm <phrase>         Packed publish confirmation phrase when --apply is used
   --skip-cleanup             Skip retained cleanup request
@@ -232,6 +232,9 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   const bucket = BUCKETS[args.env];
   const workerEnv = args.env === "production" || args.env === "prod" ? "production" : "dev";
+  // A no-write production proof still needs the production bucket guard. Only
+  // --apply controls writes; defaulting this guard to dev makes the proof fail.
+  if (!args.targetEnv) args.targetEnv = workerEnv;
 
   if (args.backfillFrames > 1) {
     const frames = discoverBackfillFrames(args);
