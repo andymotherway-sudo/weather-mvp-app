@@ -54,6 +54,9 @@ class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
       setTextViewText(R.id.widget_month, monthLabel())
       if (climo == null) {
         setTextViewText(R.id.widget_title, "Climatology")
+        setTextViewText(R.id.widget_high_label, "NORMAL HIGH")
+        setTextViewText(R.id.widget_low_label, "NORMAL LOW")
+        setTextViewText(R.id.widget_precip_label, "PRECIP NORMAL")
         setTextViewText(R.id.widget_high, "--")
         setTextViewText(R.id.widget_low, "--")
         setTextViewText(R.id.widget_precip, "Open Almanac")
@@ -61,6 +64,18 @@ class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
         setImageViewBitmap(R.id.widget_arch, OmniwxWidgetData.climateArchBitmap(null))
       } else {
         setTextViewText(R.id.widget_title, climo.place.name)
+        setTextViewText(
+          R.id.widget_high_label,
+          if (climo.recordHighF?.isFinite() == true) "RECORD HIGH" else "NORMAL HIGH",
+        )
+        setTextViewText(
+          R.id.widget_low_label,
+          if (climo.recordLowF?.isFinite() == true) "RECORD LOW" else "NORMAL LOW",
+        )
+        setTextViewText(
+          R.id.widget_precip_label,
+          if (climo.recordPrecipIn?.isFinite() == true) "RECORD PRECIP" else "PRECIP NORMAL",
+        )
         setTextViewText(R.id.widget_high, recordTempLabel(climo.recordHighF, climo.recordHighYear, climo.normalHighF))
         setTextViewText(R.id.widget_low, recordTempLabel(climo.recordLowF, climo.recordLowYear, climo.normalLowF))
         setTextViewText(

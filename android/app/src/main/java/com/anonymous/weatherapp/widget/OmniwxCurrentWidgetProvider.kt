@@ -83,7 +83,10 @@ class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
         setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode))
         setImageViewBitmap(R.id.widget_trend, OmniwxWidgetData.hourlyTrendBitmap(weather))
         setTextViewText(R.id.widget_wind_metric, "${windDirectionLabel(weather.windDirectionDeg)} ${weather.windMph.roundLabel()} mph")
-        setTextViewText(R.id.widget_humidity_metric, "RH ${weather.humidityPct.roundLabel()}%")
+        setTextViewText(
+          R.id.widget_humidity_metric,
+          "Feels ${weather.feelsLikeF.roundLabel()}°  RH ${weather.humidityPct.roundLabel()}%",
+        )
         setTextViewText(R.id.widget_dew_metric, "Dew ${weather.dewPointF.roundLabel()}°")
       }
     }

@@ -23,7 +23,9 @@ class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
       if (summary == null) {
         setTextViewText(R.id.widget_kp, "--")
         setTextViewText(R.id.widget_status, "Space weather unavailable")
-        setTextViewText(R.id.widget_details, "Open OMNIwx or refresh to retry")
+        setTextViewText(R.id.widget_solar_wind, "WIND\n--")
+        setTextViewText(R.id.widget_bz, "Bz\n--")
+        setTextViewText(R.id.widget_xray, "X-RAY\n--")
         setTextViewText(R.id.widget_updated, "No current observation")
       } else {
         val kp = summary.kp?.let { "Kp ${"%.1f".format(java.util.Locale.US, it)}" } ?: "Kp --"
@@ -34,7 +36,15 @@ class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
         }
         setTextViewText(R.id.widget_kp, kp)
         setTextViewText(R.id.widget_status, status)
-        setTextViewText(R.id.widget_details, "Solar wind ${summary.solarWindSpeed?.let { "${it.toInt()} km/s" } ?: "--"}  |  Bz ${summary.bzNt?.let { "${"%.1f".format(java.util.Locale.US, it)} nT" } ?: "--"}  |  X-ray ${summary.xrayClass ?: "--"}")
+        setTextViewText(
+          R.id.widget_solar_wind,
+          "WIND\n${summary.solarWindSpeed?.let { "${it.toInt()} km/s" } ?: "--"}",
+        )
+        setTextViewText(
+          R.id.widget_bz,
+          "Bz\n${summary.bzNt?.let { "${"%.1f".format(java.util.Locale.US, it)} nT" } ?: "--"}",
+        )
+        setTextViewText(R.id.widget_xray, "X-RAY\n${summary.xrayClass ?: "--"}")
         setTextViewText(R.id.widget_updated, "Observed ${summary.updatedLabel}")
       }
     }

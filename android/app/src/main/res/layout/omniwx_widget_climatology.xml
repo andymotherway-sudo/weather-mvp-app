@@ -59,6 +59,7 @@
       android:orientation="vertical">
 
       <TextView
+        android:id="@+id/widget_high_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="RECORD HIGH"
@@ -86,6 +87,7 @@
       android:orientation="vertical">
 
       <TextView
+        android:id="@+id/widget_low_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="RECORD LOW"
@@ -113,6 +115,7 @@
       android:orientation="vertical">
 
       <TextView
+        android:id="@+id/widget_precip_label"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="RECORD PRECIP"

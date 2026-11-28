@@ -47,11 +47,12 @@ class OmniwxAviationWidgetProvider : OmniwxAsyncWidgetProvider() {
       setViewVisibility(R.id.widget_divider, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_footer, if (compact) View.GONE else View.VISIBLE)
       if (briefing == null) {
-        setTextViewText(R.id.widget_title, "Aviation")
-        setTextViewText(R.id.widget_primary, "--")
-        setTextViewText(R.id.widget_secondary, "Open OMNIwx")
-        setTextViewText(R.id.widget_tertiary, "Ceiling --")
-        setTextViewText(R.id.widget_footer, "Situational awareness only.")
+        // Do not make empty metric cards look like a live airport report.
+        setTextViewText(R.id.widget_title, "No airport observation")
+        setTextViewText(R.id.widget_primary, "N/A")
+        setTextViewText(R.id.widget_secondary, "No METAR cached")
+        setTextViewText(R.id.widget_tertiary, "Choose an airport in OMNIwx")
+        setTextViewText(R.id.widget_footer, "Supplemental information only.")
       } else {
         setTextViewText(R.id.widget_title, briefing.title)
         setTextViewText(R.id.widget_primary, briefing.category)
