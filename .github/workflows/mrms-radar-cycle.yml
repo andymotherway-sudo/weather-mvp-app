@@ -182,6 +182,7 @@ jobs:
             --max-frame-age-minutes "$MRMS_MAX_FRAME_AGE_MINUTES"
             --min-retained-max-z "$MRMS_MAX_ZOOM"
             --sampling bilinear
+            --delivery packed
             --uploader s3
           )
           if [ "$MRMS_APPLY" = "true" ]; then
@@ -209,8 +210,8 @@ jobs:
           if (frames.length < minTimelineFrames) {
             throw new Error(`MRMS timeline has ${frames.length} frame(s), expected at least ${minTimelineFrames}`);
           }
-          if (frame.tileDelivery !== "worker-r2") {
-            throw new Error(`MRMS tileDelivery is ${frame.tileDelivery}, expected worker-r2`);
+          if (frame.tileDelivery !== "worker-r2-pack") {
+            throw new Error(`MRMS tileDelivery is ${frame.tileDelivery}, expected worker-r2-pack`);
           }
           if (requestedMaxZoom && Number(timeline.maxZoom || frame.maxZoom || 0) < requestedMaxZoom) {
             throw new Error(`MRMS maxZoom is ${timeline.maxZoom || frame.maxZoom}, expected at least ${requestedMaxZoom}`);

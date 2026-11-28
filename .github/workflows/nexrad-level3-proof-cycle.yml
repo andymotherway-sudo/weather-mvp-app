@@ -150,6 +150,7 @@ jobs:
             --min-tiles 1
             --retain-frames "$LEVEL3_RETAIN_FRAMES"
             --supersample "$LEVEL3_SUPERSAMPLE"
+            --delivery packed
           )
           if [ "$LEVEL3_APPLY" = "true" ]; then
             args+=(--apply)
@@ -171,8 +172,8 @@ jobs:
           if (!timeline.ok) throw new Error("Level III timeline did not report ok");
           const frame = Array.isArray(timeline.frames) ? timeline.frames[0] : null;
           if (!frame) throw new Error("Level III timeline has no frames");
-          if (frame.tileDelivery !== "worker-r2") {
-            throw new Error(`Level III tileDelivery is ${frame.tileDelivery}, expected worker-r2`);
+          if (frame.tileDelivery !== "worker-r2-pack") {
+            throw new Error(`Level III tileDelivery is ${frame.tileDelivery}, expected worker-r2-pack`);
           }
           if (Number(frame.maxZoom || timeline.maxZoom || 0) < Number(process.env.LEVEL3_MAX_ZOOM || 0)) {
             throw new Error(`Level III maxZoom is ${frame.maxZoom || timeline.maxZoom}, expected ${process.env.LEVEL3_MAX_ZOOM}`);
