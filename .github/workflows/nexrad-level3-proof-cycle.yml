@@ -65,6 +65,14 @@ on:
         options:
           - "1"
           - "2"
+      max_class_a_ops:
+        description: "Hard R2 Class A cap (use 5 only for explicit stale-pack cleanup)"
+        required: true
+        default: "4"
+        type: choice
+        options:
+          - "4"
+          - "5"
 
 permissions:
   contents: read
@@ -95,6 +103,7 @@ jobs:
       LEVEL3_MAX_ZOOM: ${{ inputs.max_zoom || '10' }}
       LEVEL3_RETAIN_FRAMES: ${{ inputs.retain_frames || '3' }}
       LEVEL3_SUPERSAMPLE: ${{ inputs.supersample || '1' }}
+      LEVEL3_MAX_CLASS_A_OPS: ${{ inputs.max_class_a_ops || '4' }}
       LEVEL3_APPLY: ${{ inputs.apply }}
       LEVEL3_SMOKE_BASE_URL: ${{ inputs.target_env == 'dev' && 'https://omniwx-api.omniwx.workers.dev' || 'https://omniwx-api-production.omniwx.workers.dev' }}
 
@@ -151,6 +160,7 @@ jobs:
             --retain-frames "$LEVEL3_RETAIN_FRAMES"
             --supersample "$LEVEL3_SUPERSAMPLE"
             --delivery packed
+            --max-class-a-ops "$LEVEL3_MAX_CLASS_A_OPS"
           )
           if [ "$LEVEL3_APPLY" = "true" ]; then
             args+=(--confirm packed-radar-writes --apply)
