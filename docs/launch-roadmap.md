@@ -38,10 +38,12 @@ provider-rights blocker for the Free catalog, published accurate privacy/support
 ### Widget Request-Control Gate: Before Public Launch
 
 Target: complete before the planned public launch window, approximately February
-2027. The current Android widget cache and serialized refresh worker reduce
-duplicate calls, but widgets still have a direct Open-Meteo path. Move widget
-weather reads to a Worker endpoint that uses the shared forecast cache before
-public promotion or material user growth.
+2027. The Android widget cache and serialized refresh worker reduce duplicate
+calls. The native widget weather helper now reads only from `/api/current`; the
+Worker is the shared provider boundary and returns the compact daily, hourly,
+and visibility fields the widgets need. The native persisted snapshot remains
+the last-resort offline fallback. Deployment and physical-device evidence are
+still required before this gate is considered closed.
 
 - The app must never make a direct Open-Meteo request from an Android widget in
   the production build; the Worker is the single app-facing weather boundary.

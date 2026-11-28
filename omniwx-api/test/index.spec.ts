@@ -8,6 +8,29 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it('serves compact widget weather through the cached current route', async () => {
+    // Clear this deterministic cache key so repeated local or CI runs exercise
+    // the current Worker route and its cache behavior independently.
+    const url = 'https://omniwx.test/api/current?lat=19.996&lon=-99.996&units=imperial';
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/current?lat=20&lon=-100&units=imperial');
+    await caches.default.delete(cacheKey);
+
+    try {
+      const first = await SELF.fetch(new Request(url));
+      const second = await SELF.fetch(new Request(url));
+      const json = await first.json() as any;
+
+      expect(first.status).toBe(200);
+      expect(json).toHaveProperty('dailyHigh');
+      expect(json).toHaveProperty('dailyLow');
+      expect(json).toHaveProperty('visibilityMeters');
+      expect(Array.isArray(json.hourlyTemperatures)).toBe(true);
+      expect(second.headers.get('x-omni-cache-hit')).toBe('1');
+    } finally {
+      await caches.default.delete(cacheKey);
+    }
+  });
+
   it('responds through the Cloudflare Worker runtime', async () => {
     const res = await SELF.fetch(new Request('https://omniwx.test/health'));
 
