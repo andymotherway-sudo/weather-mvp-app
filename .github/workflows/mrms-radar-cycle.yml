@@ -186,7 +186,7 @@ jobs:
             --uploader s3
           )
           if [ "$MRMS_APPLY" = "true" ]; then
-            args+=(--apply)
+            args+=(--confirm packed-radar-writes --apply)
           else
             args+=(--skip-cleanup)
           fi
