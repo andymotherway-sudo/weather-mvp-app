@@ -408,7 +408,7 @@ object OmniwxWidgetData {
     widgetPrefs(context)
       .edit()
       .putString(LAST_WEATHER_JSON, payload.toString())
-      .commit()
+      .apply()
   }
 
   @Synchronized
@@ -427,7 +427,7 @@ object OmniwxWidgetData {
     } else {
       editor.putString(LAST_WEATHER_ERROR, message.take(96))
     }
-    editor.commit()
+    editor.apply()
   }
 
   private fun readCachedWidgetWeather(

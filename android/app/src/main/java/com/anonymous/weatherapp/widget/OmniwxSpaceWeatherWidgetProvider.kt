@@ -9,6 +9,7 @@ import com.anonymous.weatherapp.R
 /** Supplemental NOAA SWPC summary; values are never synthesized when the feed is unavailable. */
 class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
     OmniwxWidgetExecutor.execute {
       val summary = OmniwxWidgetData.fetchSpaceWeather()

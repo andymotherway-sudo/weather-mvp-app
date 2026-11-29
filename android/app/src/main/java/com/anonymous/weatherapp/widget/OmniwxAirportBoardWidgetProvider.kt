@@ -11,6 +11,7 @@ import com.anonymous.weatherapp.R
 // widget so a saved/home airport can get a dense METAR-style board.
 class OmniwxAirportBoardWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

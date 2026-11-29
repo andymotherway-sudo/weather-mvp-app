@@ -11,6 +11,7 @@ import com.anonymous.weatherapp.R
 // never invent an observing score or a "best" time from current conditions.
 class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

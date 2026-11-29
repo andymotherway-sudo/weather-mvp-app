@@ -11,6 +11,7 @@ import com.anonymous.weatherapp.R
 // thread, so we push network/cache reads through the shared widget worker.
 class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

@@ -50,7 +50,8 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
         return false
       }
 
-      if (!force && OmniwxWidgetRuntime.isAppVisible(context)) {
+      if (OmniwxWidgetRuntime.isAppVisible(context)) {
+        OmniwxWidgetExecutor.cancelPendingWork()
         OmniwxWidgetScheduler.schedule(context)
         return true
       }
@@ -68,7 +69,11 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       var hasWidgets = false
       try {
         if (!force) markBackgroundRefresh(context)
-        providers.forEach { providerClass ->
+        for (providerClass in providers) {
+          if (OmniwxWidgetRuntime.isAppVisible(context)) {
+            OmniwxWidgetExecutor.cancelPendingWork()
+            break
+          }
           hasWidgets = refreshProvider(context, manager, providerClass) || hasWidgets
         }
       } finally {

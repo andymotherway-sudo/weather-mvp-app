@@ -12,6 +12,7 @@ import com.anonymous.weatherapp.R
 // network or widget cache is not ready.
 class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

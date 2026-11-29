@@ -11,6 +11,7 @@ import com.anonymous.weatherapp.R
 // route briefings, but this remains as a compact nearest-field awareness card.
 class OmniwxAviationWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

@@ -11,6 +11,7 @@ import com.anonymous.weatherapp.R
 // instead of running a fresh flight briefing from the home screen.
 class OmniwxRouteBriefingWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

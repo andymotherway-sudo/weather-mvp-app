@@ -16,6 +16,7 @@ import kotlin.math.roundToInt
 // bitmap because RemoteViews cannot host the React Native Almanac chart.
 class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

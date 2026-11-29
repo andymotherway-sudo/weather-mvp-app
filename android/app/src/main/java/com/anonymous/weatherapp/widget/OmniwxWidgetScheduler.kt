@@ -7,7 +7,9 @@ import android.content.ComponentName
 import android.content.Context
 import android.os.Build
 import android.os.Process
-import java.util.concurrent.Executors
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 private const val WIDGET_REFRESH_INTERVAL_MS = 30L * 60L * 1000L
 private const val WIDGET_REFRESH_JOB_ID = 0x0A17
@@ -17,11 +19,19 @@ private const val WIDGET_REFRESH_JOB_ID = 0x0A17
 object OmniwxWidgetExecutor {
   private const val WORKER_THREAD_NAME = "omniwx-widget-worker"
 
-  private val executor = Executors.newSingleThreadExecutor { task ->
+  private val executor = ThreadPoolExecutor(1, 1, 0L, TimeUnit.MILLISECONDS, LinkedBlockingQueue()) { task ->
     Thread(task, WORKER_THREAD_NAME).apply {
       isDaemon = true
       priority = Thread.MIN_PRIORITY
     }
+  }
+
+  // A launcher refresh may have been queued while OMNIwx was backgrounded.
+  // Drop queued work as soon as the user returns rather than making the active
+  // app compete with stale widget bitmap or network work.
+  fun cancelPendingWork() {
+    executor.queue.clear()
+    executor.purge()
   }
 
   fun execute(task: () -> Unit) {

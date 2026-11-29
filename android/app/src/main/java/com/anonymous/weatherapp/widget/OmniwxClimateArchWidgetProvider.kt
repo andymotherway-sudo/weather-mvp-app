@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
 // enough room to show how variable a place is across the full year.
 class OmniwxClimateArchWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
 
     OmniwxWidgetExecutor.execute {

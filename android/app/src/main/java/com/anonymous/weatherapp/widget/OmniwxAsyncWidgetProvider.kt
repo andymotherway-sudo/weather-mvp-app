@@ -10,7 +10,15 @@ import android.content.Intent
  * read the shared cache or publish the RemoteViews update.
  */
 abstract class OmniwxAsyncWidgetProvider : AppWidgetProvider() {
+  protected fun deferWhileAppVisible(context: Context): Boolean {
+    if (!OmniwxWidgetRuntime.isAppVisible(context)) return false
+    OmniwxWidgetExecutor.cancelPendingWork()
+    OmniwxWidgetScheduler.schedule(context)
+    return true
+  }
+
   override fun onReceive(context: Context, intent: Intent) {
+    if (deferWhileAppVisible(context)) return
     val pendingResult = goAsync()
     OmniwxWidgetExecutor.execute(
       task = { super.onReceive(context, intent) },
