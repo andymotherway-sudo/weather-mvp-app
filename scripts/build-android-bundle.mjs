@@ -26,6 +26,11 @@ const selected = targetConfig[target];
 const androidDir = path.join(process.cwd(), 'android');
 const bundlePath = path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');
 const gradleCmd = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+const gradleInvocation = process.platform === 'win32'
+  // `cmd /c` does not wait for a batch file unless it is invoked via `call`.
+  // Without this, Node can exit while Gradle is still packaging the AAB.
+  ? { command: 'cmd.exe', args: ['/d', '/s', '/c', `call ${gradleCmd} bundleRelease --console=plain`] }
+  : { command: gradleCmd, args: ['bundleRelease', '--console=plain'] };
 const javaToolOptions = process.env.JAVA_TOOL_OPTIONS || '';
 // Windows desktop app hosts can break Java's Unix-domain selector pipe.
 // NUL cannot hold socket files, so Java falls back to local TCP for this build.
@@ -35,10 +40,9 @@ const windowsJavaEnv = process.platform === 'win32'
   : {};
 
 const buildStartedAt = Date.now();
-const result = spawnSync(gradleCmd, ['bundleRelease', '--console=plain'], {
+const result = spawnSync(gradleInvocation.command, gradleInvocation.args, {
   cwd: androidDir,
   stdio: 'inherit',
-  shell: process.platform === 'win32',
   env: {
     ...process.env,
     ...windowsJavaEnv,
