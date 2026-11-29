@@ -8,12 +8,14 @@ type Props = {
   weatherCode?: number;
   conditionText?: string | null;
   isEvening?: boolean;
+  isActive?: boolean;
 };
 
 export default function WeatherVideoBackground({
   weatherCode,
   conditionText,
   isEvening = false,
+  isActive = true,
 }: Props) {
   const theme = isEvening ? 'evening' : 'day';
   const source = useMemo(() => {
@@ -31,7 +33,9 @@ export default function WeatherVideoBackground({
         source={source}
         style={StyleSheet.absoluteFill}
         resizeMode={ResizeMode.COVER}
-        shouldPlay
+        // Tab screens remain mounted after navigation. Pause hidden backgrounds
+        // so only the visible weather scene uses the hardware video decoder.
+        shouldPlay={isActive}
         isLooping
         isMuted
       />

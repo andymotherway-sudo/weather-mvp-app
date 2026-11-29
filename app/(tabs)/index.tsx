@@ -6401,6 +6401,7 @@ export default function LandWeatherScreen() {
           weatherCode={bgWeatherCode ?? undefined}
           conditionText={bgConditionText}
           isEvening={isNight || isSunset}
+          isActive={isFocused}
         />
       </View>
 

@@ -1051,6 +1051,7 @@ export default function HourlyTab() {
         <WeatherVideoBackground
           weatherCode={visualState.weatherCode ?? undefined}
           isEvening={visualState.isNight || visualState.isSunset}
+          isActive={isFocused}
         />
       </View>
 
