@@ -1,14 +1,16 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.298**
-Android version code: **10316**
+Release: **OMNIwx 1.1.299**
+Android version code: **10317**
 Track: **Closed testing / internal testing candidate**
 Date: **November 28, 2026**
 
 ## Play Console Paste Notes
 
-Reliable home-screen widgets: fixes Android widget addition and refresh,
-uses a compact Sky Score preview, and prevents blank widget data.
+Reliable widgets now use OMNIwx's shared weather cache instead of making direct
+provider calls. This reduces duplicate requests and preserves cached weather
+when connectivity is limited. Widget daily highs/lows, visibility, and hourly
+temperature data now arrive through the same controlled backend path.
 
 ## Tester Notes
 
@@ -19,6 +21,10 @@ Please focus on these areas:
   instrument panel, rather than the legacy stacked layout. If the radar image
   cannot load, confirm it says so plainly and does not show synthetic rings as
   though they are live radar.
+- Add Current Conditions, Current + Radar, and Sky Score widgets for different
+  saved locations. Confirm each refreshes with daily high/low, visibility, and
+  hourly temperature context without a direct provider error; disable
+  connectivity and confirm cached data is clearly not presented as live.
 
 - Move among Land, Hourly, Almanac, Maps, Space, Nautical, Aviation, and
   Extremes. Verify shared loading, unavailable, and retry states are readable
