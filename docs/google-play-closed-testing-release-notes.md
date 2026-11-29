@@ -1,16 +1,16 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.301**
-Android version code: **10319**
+Release: **OMNIwx 1.1.302**
+Android version code: **10320**
 Track: **Closed testing / internal testing candidate**
 Date: **November 29, 2026**
 
 ## Play Console Paste Notes
 
-Improved app responsiveness: home-screen widget refreshes now stop queued
-bitmap and network work whenever OMNIwx is open, preventing launcher updates
-from competing with Maps and animated weather backgrounds. Widgets resume
-refreshing after the app is inactive.
+Improved app responsiveness: returning to OMNIwx now interrupts in-progress
+home-screen widget network, radar, and bitmap work, preventing launcher
+updates from competing with Maps and animated weather backgrounds. Widgets
+resume refreshing after the app is inactive.
 
 ## Tester Notes
 
@@ -63,6 +63,10 @@ Please focus on these areas:
   from the same cache as the app. For Sky Score, confirm the compact picker
   preview is not clipped; its score and observing window must come from Space
   data, with no score or time window invented when that data is unavailable.
+- Open several widgets or use their refresh controls, then immediately return
+  to OMNIwx and use Maps plus animated weather backgrounds. Confirm map
+  gestures, scrolling, and background animation remain responsive while active
+  widget refresh work stops and later resumes after OMNIwx is inactive.
 - Resize the Current Conditions widget. Confirm the six-point temperature
   curve starts near the current local hour, and wind, humidity, and dew point
   appear only on the expanded layout. Turn off connectivity and confirm cached
@@ -114,8 +118,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.301`
-- Android version code: `10319`
+- App version: `1.1.302`
+- Android version code: `10320`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -184,6 +188,10 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.302` Artifact
+
+- Pending production-targeted AAB build and verification.
 
 ### `1.1.301` Artifact
 

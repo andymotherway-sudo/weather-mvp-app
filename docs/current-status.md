@@ -8,13 +8,13 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- Current release candidate: `1.1.301` / Android version code `10319`.
-- This app-only release cancels queued widget rendering whenever OMNIwx is
-  visible and stops a widget refresh fan-out if the app enters the foreground.
-  It prevents cached widget bitmap, radar, and network work from contending
-  with interactive Maps and animated weather backgrounds. No Worker deployment,
-  D1 migration, radar publisher change, or production configuration change is
-  part of this release.
+- Current release candidate: `1.1.302` / Android version code `10320`.
+- This app-only release interrupts active and queued widget rendering whenever
+  OMNIwx becomes visible, invalidates remaining widget work, and uses
+  cancellable short widget-only network reads. It prevents cached widget
+  bitmap, radar, and network work from contending with interactive Maps and
+  animated weather backgrounds. No Worker deployment, D1 migration, radar
+  publisher change, or production configuration change is part of this release.
 - This app-only release makes Android widget refreshes lifecycle-safe and keeps
   widget providers in the app process so they read the same cached data as
   OMNIwx. It also corrects the Sky Score widget picker's compact preview and
