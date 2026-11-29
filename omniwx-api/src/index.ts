@@ -1433,7 +1433,7 @@ function toOpenMeteoUrlCurrentFallback(lat: number, lon: number, units: Units) {
     `?latitude=${encodeURIComponent(String(lat))}` +
     `&longitude=${encodeURIComponent(String(lon))}` +
     `&hourly=${encodeURIComponent(hourly)}` +
-    `&forecast_days=1` +
+    `&forecast_days=2` +
     `&temperature_unit=${encodeURIComponent(temperatureUnit)}` +
     `&wind_speed_unit=${encodeURIComponent(windUnit)}` +
     `&timezone=auto`
@@ -4887,7 +4887,7 @@ function toOpenMeteoUrlCurrentSingle(lat: number, lon: number, units: Units) {
     `&current=${encodeURIComponent(current)}` +
     `&daily=temperature_2m_max,temperature_2m_min` +
     `&hourly=temperature_2m,visibility` +
-    `&forecast_days=1` +
+    `&forecast_days=2` +
     `&temperature_unit=${encodeURIComponent(temperatureUnit)}` +
     `&wind_speed_unit=${encodeURIComponent(windUnit)}` +
     `&timezone=auto`
