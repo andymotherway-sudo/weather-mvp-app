@@ -1,16 +1,15 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.302**
-Android version code: **10320**
+Release: **OMNIwx 1.1.303**
+Android version code: **10321**
 Track: **Closed testing / internal testing candidate**
 Date: **November 29, 2026**
 
 ## Play Console Paste Notes
 
-Improved app responsiveness: returning to OMNIwx now interrupts in-progress
-home-screen widget network, radar, and bitmap work, preventing launcher
-updates from competing with Maps and animated weather backgrounds. Widgets
-resume refreshing after the app is inactive.
+Improved app responsiveness: home-screen widgets now run in an isolated Android
+process. Their network, radar, and bitmap work no longer shares OMNIwx's app
+memory or rendering threads, and stops immediately when you return to the app.
 
 ## Tester Notes
 
@@ -118,8 +117,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.302`
-- Android version code: `10320`
+- App version: `1.1.303`
+- Android version code: `10321`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -188,6 +187,10 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.303` Artifact
+
+- Pending production-targeted AAB build and verification.
 
 ### `1.1.302` Artifact
 
