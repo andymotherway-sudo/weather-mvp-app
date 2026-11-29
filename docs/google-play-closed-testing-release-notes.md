@@ -1,15 +1,16 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.300**
-Android version code: **10318**
+Release: **OMNIwx 1.1.301**
+Android version code: **10319**
 Track: **Closed testing / internal testing candidate**
 Date: **November 29, 2026**
 
 ## Play Console Paste Notes
 
-Smoother in-app weather animations: widget rendering now waits until OMNIwx is
-inactive, so widget bitmap and radar work no longer competes with Maps and
-animated weather backgrounds. Manual widget refresh remains immediate.
+Improved app responsiveness: home-screen widget refreshes now stop queued
+bitmap and network work whenever OMNIwx is open, preventing launcher updates
+from competing with Maps and animated weather backgrounds. Widgets resume
+refreshing after the app is inactive.
 
 ## Tester Notes
 
@@ -113,8 +114,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.300`
-- Android version code: `10318`
+- App version: `1.1.301`
+- Android version code: `10319`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -152,8 +153,11 @@ Please focus on these areas:
   is required. The existing widget refresh path remains serialized and cached.
 - This release is app-only. Automatic widget refreshes now cache foreground
   weather updates and defer expensive widget rendering until the app is
-  inactive, preventing widget radar/bitmap work from contending with the live
-  interface. Launcher-requested refreshes remain immediate.
+  inactive. All widget providers now also cancel queued work and stop refresh
+  fan-out when OMNIwx becomes visible, preventing radar/bitmap work from
+  contending with the live interface. No Worker deployment, production
+  configuration change, D1 migration, or radar-publisher activation is part of
+  this release.
 - Before Play upload, verify the production Worker and renew `NOAA_NCEI_TOKEN`
   if records are expected to work.
 
@@ -180,6 +184,10 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.301` Artifact
+
+- Pending production-targeted AAB build and verification.
 
 ### `1.1.300` Artifact
 
