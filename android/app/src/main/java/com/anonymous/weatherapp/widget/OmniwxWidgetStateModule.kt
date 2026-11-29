@@ -84,7 +84,12 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
       )
 
       OmniwxWidgetData.saveWeatherSnapshot(reactContext, snapshot)
-      OmniwxWidgetRefreshReceiver.refreshAll(reactContext, force = true)
+      // The app updates this cache while its forecast UI is active. Rendering
+      // every installed widget here can trigger radar tile downloads and large
+      // bitmap work in the same process, which competes with live UI/video.
+      // The scheduler refreshes after the app is no longer visible; a launcher
+      // refresh remains intentionally immediate.
+      OmniwxWidgetRefreshReceiver.refreshAll(reactContext)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("E_WIDGET_WEATHER", e)
