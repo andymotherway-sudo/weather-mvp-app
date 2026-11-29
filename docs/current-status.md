@@ -8,7 +8,14 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- Current release candidate: `1.1.303` / Android version code `10321`.
+- Current release candidate: `1.1.304` / Android version code `10322`.
+- This app-only widget update adds a real dark geographic basemap beneath the
+  Current + Radar widget's transparent RainViewer tiles. CARTO raster tiles use
+  the same Web Mercator coordinates and 512px footprint as the radar tiles, so
+  roads, water, place labels, and political boundaries align with precipitation.
+  Basemap tiles are cached for 30 minutes inside the isolated widget process;
+  they do not call Open-Meteo or the OMNIwx Worker and a failed basemap fetch
+  leaves the existing dark radar background intact.
 - This app-only release moves launcher-widget rendering into an isolated Android
   process. Widget bitmap decoding, radar work, network fetches, and scheduled
   refreshes no longer share OMNIwx's React Native heap or worker threads.

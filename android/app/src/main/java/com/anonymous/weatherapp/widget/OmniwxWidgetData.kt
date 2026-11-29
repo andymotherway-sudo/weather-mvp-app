@@ -54,6 +54,8 @@ private const val LAST_WEATHER_ERROR = "lastWeatherError"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
 private const val RAINVIEWER_TIMELINE_URL = "https://api.rainviewer.com/public/weather-maps.json"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
+private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
+private const val CARTO_DARK_RASTER_TEMPLATE = "https://a.basemaps.cartocdn.com/dark_all"
 
 @Suppress("DEPRECATION")
 private fun widgetPrefs(context: Context) =
@@ -131,6 +133,11 @@ private data class TilePoint(
 
 private data class CachedRadarSnapshot(
   val key: String,
+  val savedAtMs: Long,
+  val bitmap: Bitmap,
+)
+
+private data class CachedRadarBasemapTile(
   val savedAtMs: Long,
   val bitmap: Bitmap,
 )
@@ -224,6 +231,7 @@ object OmniwxWidgetData {
 
   private var weatherCache: CachedWidgetWeather? = null
   private var radarSnapshotCache: CachedRadarSnapshot? = null
+  private val radarBasemapTileCache = mutableMapOf<String, CachedRadarBasemapTile>()
 
   fun openIntent(context: Context, route: String): PendingIntent {
     // Widgets open the real Expo Router screen through the app's weatherapp://
@@ -1202,9 +1210,29 @@ object OmniwxWidgetData {
       val centerTileY = floor(center.y).toInt()
       val tileMax = 1 shl zoom
 
+      // CARTO supplies the same dark geographic context used by the app's
+      // MapLibre maps. Keep it below the transparent RainViewer tiles so the
+      // widget remains an honest radar image, not a synthetic weather board.
+      val basemapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        alpha = 232
+      }
+      val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0, 0 to -1, 0 to 1)
+      for ((dx, dy) in offsets) {
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
+        val tileX = centerTileX + dx
+        val tileY = centerTileY + dy
+        if (tileY < 0 || tileY >= tileMax) continue
+        val wrappedX = ((tileX % tileMax) + tileMax) % tileMax
+        val left = ((tileX * tileSize) - topLeftPxX).toFloat()
+        val top = ((tileY * tileSize) - topLeftPxY).toFloat()
+        radarBasemapTile(zoom, wrappedX, tileY)?.let { tile ->
+          canvas.drawBitmap(tile, null, RectF(left, top, (left + tileSize).toFloat(), (top + tileSize).toFloat()), basemapPaint)
+        }
+      }
+
       val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(56, 189, 248)
-        alpha = 30
+        alpha = 18
         strokeWidth = 2f
       }
       for (x in 0..720 step 72) canvas.drawLine(x.toFloat(), 0f, x.toFloat(), 360f, grid)
@@ -1214,7 +1242,6 @@ object OmniwxWidgetData {
         alpha = 225
       }
       var drawnTiles = 0
-      val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0, 0 to -1, 0 to 1)
       for ((dx, dy) in offsets) {
         if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
         val tileX = centerTileX + dx
@@ -1432,6 +1459,30 @@ object OmniwxWidgetData {
       95, 96, 99 -> "Storms possible"
       else -> "No precip nearby"
     }
+  }
+
+  private fun radarBasemapTile(zoom: Int, tileX: Int, tileY: Int): Bitmap? {
+    val cacheKey = "$zoom/$tileX/$tileY"
+    val now = System.currentTimeMillis()
+    synchronized(radarBasemapTileCache) {
+      radarBasemapTileCache[cacheKey]
+        ?.takeIf { now - it.savedAtMs in 0..WIDGET_RADAR_BASEMAP_CACHE_TTL_MS && !it.bitmap.isRecycled }
+        ?.let { return it.bitmap }
+    }
+
+    // @2x matches the 512px RainViewer tile footprint, so Web Mercator tile
+    // coordinates line up exactly without scaling a separate map projection.
+    val tile = fetchBitmap("$CARTO_DARK_RASTER_TEMPLATE/$zoom/$tileX/$tileY@2x.png") ?: return null
+    synchronized(radarBasemapTileCache) {
+      radarBasemapTileCache[cacheKey] = CachedRadarBasemapTile(now, tile)
+      radarBasemapTileCache.entries
+        .filter { (_, cached) -> now - cached.savedAtMs > WIDGET_RADAR_BASEMAP_CACHE_TTL_MS }
+        .forEach { (key, cached) ->
+          radarBasemapTileCache.remove(key)
+          if (!cached.bitmap.isRecycled) cached.bitmap.recycle()
+        }
+    }
+    return tile
   }
 
   private fun fetchBitmap(url: String): Bitmap? {

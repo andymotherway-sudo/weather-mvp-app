@@ -1,25 +1,26 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.303**
-Android version code: **10321**
+Release: **OMNIwx 1.1.304**
+Android version code: **10322**
 Track: **Closed testing / internal testing candidate**
 Date: **November 29, 2026**
 
 ## Play Console Paste Notes
 
-Improved app responsiveness: home-screen widgets now run in an isolated Android
-process. Their network, radar, and bitmap work no longer shares OMNIwx's app
-memory or rendering threads, and stops immediately when you return to the app.
+Current + Radar now paints a real dark geographic basemap below the live
+RainViewer overlay. Roads, water, place labels, and political boundaries use
+the same Web Mercator tile coordinates as radar, and basemap tiles are cached
+in the isolated widget process so they do not add Open-Meteo or Worker traffic.
 
 ## Tester Notes
 
 Please focus on these areas:
 
-- Add or resize the Current + Radar widget to its largest size. Confirm it uses
-  the new full-radar composition with a compact top header and bottom weather
-  instrument panel, rather than the legacy stacked layout. If the radar image
-  cannot load, confirm it says so plainly and does not show synthetic rings as
-  though they are live radar.
+- Add or resize the Current + Radar widget to its largest size. Confirm roads,
+  water, place labels, and political boundaries appear beneath the live radar
+  and stay geographically aligned as the saved location changes. A temporary
+  basemap failure must leave a dark background while live radar still renders;
+  it must not block the widget or affect foreground app responsiveness.
 - Add Current Conditions, Current + Radar, and Sky Score widgets for different
   saved locations. Confirm each refreshes with daily high/low, visibility, and
   hourly temperature context without a direct provider error; disable
@@ -117,8 +118,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.303`
-- Android version code: `10321`
+- App version: `1.1.304`
+- Android version code: `10322`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
