@@ -43,67 +43,67 @@
       </intent-filter>
     </service>
     <service android:name=".video.OmniwxVideoExportForegroundService" android:exported="false" android:foregroundServiceType="mediaProcessing"/>
-    <service android:name=".widget.OmniwxWidgetRefreshJobService" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
-    <receiver android:name=".widget.OmniwxCurrentWidgetProvider" android:exported="false" android:label="OMNIwx Current">
+    <service android:name=".widget.OmniwxWidgetRefreshJobService" android:process=":widget" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE"/>
+    <receiver android:name=".widget.OmniwxCurrentWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Current">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_current_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxCurrentRadarWidgetProvider" android:exported="false" android:label="OMNIwx Current + Radar">
+    <receiver android:name=".widget.OmniwxCurrentRadarWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Current + Radar">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_current_radar_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxSkyScoreWidgetProvider" android:exported="false" android:label="OMNIwx SkyScore">
+    <receiver android:name=".widget.OmniwxSkyScoreWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx SkyScore">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_sky_score_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxAviationWidgetProvider" android:exported="false" android:label="OMNIwx Aviation">
+    <receiver android:name=".widget.OmniwxAviationWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Aviation">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_aviation_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxAirportBoardWidgetProvider" android:exported="false" android:label="OMNIwx Airport Board">
+    <receiver android:name=".widget.OmniwxAirportBoardWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Airport Board">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_airport_board_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxRouteBriefingWidgetProvider" android:exported="false" android:label="OMNIwx Route Briefing">
+    <receiver android:name=".widget.OmniwxRouteBriefingWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Route Briefing">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_route_briefing_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxClimatologyWidgetProvider" android:exported="false" android:label="OMNIwx Climatology">
+    <receiver android:name=".widget.OmniwxClimatologyWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Climatology">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_climatology_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxClimateArchWidgetProvider" android:exported="false" android:label="OMNIwx Climate Arch">
+    <receiver android:name=".widget.OmniwxClimateArchWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Climate Arch">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_climate_arch_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxSpaceWeatherWidgetProvider" android:exported="false" android:label="OMNIwx Space Weather">
+    <receiver android:name=".widget.OmniwxSpaceWeatherWidgetProvider" android:process=":widget" android:exported="false" android:label="OMNIwx Space Weather">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/omniwx_widget_space_weather_info"/>
     </receiver>
-    <receiver android:name=".widget.OmniwxWidgetRefreshReceiver" android:exported="false">
+    <receiver android:name=".widget.OmniwxWidgetRefreshReceiver" android:process=":widget" android:exported="false">
       <intent-filter>
         <action android:name="com.anonymous.weatherapp.widget.REFRESH_WIDGETS"/>
       </intent-filter>
     </receiver>
-    <receiver android:name=".widget.OmniwxWidgetBootReceiver" android:exported="true">
+    <receiver android:name=".widget.OmniwxWidgetBootReceiver" android:process=":widget" android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
         <action android:name="android.intent.action.BOOT_COMPLETED"/>

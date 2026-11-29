@@ -18,6 +18,10 @@ private const val BACKGROUND_REFRESH_COOLDOWN_MS = 12L * 60L * 1000L
 class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val action = intent.action
+    if (action == OmniwxWidgetData.ACTION_CANCEL_WIDGET_WORK) {
+      OmniwxWidgetExecutor.cancelPendingWork()
+      return
+    }
     if (action != OmniwxWidgetData.ACTION_REFRESH_WIDGETS) return
     val manual = intent.getStringExtra(OmniwxWidgetData.EXTRA_REFRESH_REASON) == OmniwxWidgetData.REFRESH_REASON_MANUAL
     val pendingResult = goAsync()

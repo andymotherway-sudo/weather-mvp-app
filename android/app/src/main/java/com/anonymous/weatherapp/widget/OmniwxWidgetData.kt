@@ -218,6 +218,7 @@ private data class WidgetDailyRecords(
 
 object OmniwxWidgetData {
   const val ACTION_REFRESH_WIDGETS = "com.anonymous.weatherapp.widget.REFRESH_WIDGETS"
+  const val ACTION_CANCEL_WIDGET_WORK = "com.anonymous.weatherapp.widget.CANCEL_WIDGET_WORK"
   const val EXTRA_REFRESH_REASON = "com.anonymous.weatherapp.widget.REFRESH_REASON"
   const val REFRESH_REASON_MANUAL = "manual"
 
@@ -296,7 +297,8 @@ object OmniwxWidgetData {
   }
 
   private fun readMirroredWidgetPlace(context: Context): WidgetPlace? {
-    val raw = widgetPrefs(context).getString(ACTIVE_PLACE_JSON, null)
+    val raw = OmniwxWidgetStateStore.readString(context, ACTIVE_PLACE_JSON)
+      ?: widgetPrefs(context).getString(ACTIVE_PLACE_JSON, null)
       ?: return null
     return runCatching {
       val root = JSONObject(raw)
@@ -343,7 +345,8 @@ object OmniwxWidgetData {
   }
 
   fun lastWeatherError(context: Context): String? {
-    return widgetPrefs(context).getString(LAST_WEATHER_ERROR, null)
+    return (OmniwxWidgetStateStore.readString(context, LAST_WEATHER_ERROR)
+      ?: widgetPrefs(context).getString(LAST_WEATHER_ERROR, null))
       ?.takeIf { it.isNotBlank() }
   }
 
@@ -409,6 +412,7 @@ object OmniwxWidgetData {
       .edit()
       .putString(LAST_WEATHER_JSON, payload.toString())
       .apply()
+    OmniwxWidgetStateStore.writeString(context, LAST_WEATHER_JSON, payload.toString())
   }
 
   @Synchronized
@@ -428,6 +432,7 @@ object OmniwxWidgetData {
       editor.putString(LAST_WEATHER_ERROR, message.take(96))
     }
     editor.apply()
+    OmniwxWidgetStateStore.writeString(context, LAST_WEATHER_ERROR, message?.take(96))
   }
 
   private fun readCachedWidgetWeather(
@@ -435,7 +440,8 @@ object OmniwxWidgetData {
     place: WidgetPlace,
     maxAgeMs: Long = 6L * 60L * 60L * 1000L,
   ): WidgetWeather? {
-    val raw = widgetPrefs(context).getString(LAST_WEATHER_JSON, null)
+    val raw = OmniwxWidgetStateStore.readString(context, LAST_WEATHER_JSON)
+      ?: widgetPrefs(context).getString(LAST_WEATHER_JSON, null)
       ?: return null
     return runCatching {
       val root = JSONObject(raw)

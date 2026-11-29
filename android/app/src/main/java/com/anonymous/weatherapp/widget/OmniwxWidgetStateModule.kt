@@ -43,6 +43,7 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         .edit()
         .putString(ACTIVE_PLACE_JSON, payload.toString())
         .commit()
+      OmniwxWidgetStateStore.writeString(reactContext, ACTIVE_PLACE_JSON, payload.toString())
 
       promise.resolve(saved)
     } catch (e: Exception) {
