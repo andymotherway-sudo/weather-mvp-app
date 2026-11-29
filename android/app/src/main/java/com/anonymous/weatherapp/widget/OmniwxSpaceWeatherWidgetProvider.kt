@@ -13,7 +13,11 @@ class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
     OmniwxWidgetScheduler.schedule(context)
     OmniwxWidgetExecutor.execute {
       val summary = OmniwxWidgetData.fetchSpaceWeather()
-      ids.forEach { id -> manager.updateAppWidget(id, views(context, summary)) }
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
+      ids.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
+        manager.updateAppWidget(id, views(context, summary))
+      }
     }
   }
 

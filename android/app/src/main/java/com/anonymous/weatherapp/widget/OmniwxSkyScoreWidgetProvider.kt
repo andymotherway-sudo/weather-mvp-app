@@ -19,7 +19,9 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
       // Cache-first keeps the widget synchronized with the Space screen's
       // official score. A missing canonical payload is shown as unavailable.
       val sky = runCatching { OmniwxWidgetData.fetchSkyScore(context) }.getOrNull()
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(id, buildViews(context, place, sky, appWidgetManager.omniwxWidgetSizeClass(id)))
       }
     }

@@ -16,7 +16,9 @@ class OmniwxAviationWidgetProvider : OmniwxAsyncWidgetProvider() {
 
     OmniwxWidgetExecutor.execute {
       val briefing = runCatching { OmniwxWidgetData.fetchAviationBriefing(context) }.getOrNull()
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(id, buildViews(context, briefing, appWidgetManager.omniwxWidgetSizeClass(id)))
       }
     }

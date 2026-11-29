@@ -1125,6 +1125,7 @@ object OmniwxWidgetData {
   }
 
   fun radarSnapshotBitmap(place: WidgetPlace?, weather: WidgetWeather?): Bitmap {
+    if (OmniwxWidgetExecutor.isCancellationRequested()) return radarUnavailableBitmap(place?.name)
     if (place != null) {
       val key = "${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
       val now = System.currentTimeMillis()
@@ -1209,6 +1210,7 @@ object OmniwxWidgetData {
       var drawnTiles = 0
       val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0, 0 to -1, 0 to 1)
       for ((dx, dy) in offsets) {
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
         val tileX = centerTileX + dx
         val tileY = centerTileY + dy
         if (tileY < 0 || tileY >= tileMax) continue
@@ -1285,6 +1287,7 @@ object OmniwxWidgetData {
   }
 
   private fun latestRainViewerTimestamp(): Long {
+    if (OmniwxWidgetExecutor.isCancellationRequested()) return 0L
     var connection: HttpURLConnection? = null
     return try {
       connection = (URL(RAINVIEWER_TIMELINE_URL).openConnection() as HttpURLConnection).apply {
@@ -1296,6 +1299,7 @@ object OmniwxWidgetData {
       }
       if (connection.responseCode !in 200..299) return 0L
       val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return 0L
       val radar = root.optJSONObject("radar") ?: return 0L
       val times = mutableListOf<Long>()
       val past = radar.optJSONArray("past") ?: JSONArray()
@@ -1425,6 +1429,7 @@ object OmniwxWidgetData {
   }
 
   private fun fetchBitmap(url: String): Bitmap? {
+    if (OmniwxWidgetExecutor.isCancellationRequested()) return null
     var connection: HttpURLConnection? = null
     return try {
       connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -1434,7 +1439,9 @@ object OmniwxWidgetData {
         setRequestProperty("User-Agent", "OMNIwx Android Widget")
       }
       if (connection.responseCode !in 200..299) return null
-      connection.inputStream.use { stream -> BitmapFactory.decodeStream(stream) }
+      connection.inputStream.use { stream ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) null else BitmapFactory.decodeStream(stream)
+      }
     } catch (_: Exception) {
       null
     } finally {
@@ -1947,16 +1954,29 @@ private fun JSONArray.optNullableDouble(index: Int): Double? {
 }
 
 private fun fetchText(url: String, userAgent: String): String {
+  if (OmniwxWidgetExecutor.isCancellationRequested()) throw java.util.concurrent.CancellationException("Widget refresh cancelled")
   val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-    connectTimeout = 8000
-    readTimeout = 8000
+    connectTimeout = 4000
+    readTimeout = 4000
     requestMethod = "GET"
     setRequestProperty("User-Agent", userAgent)
     setRequestProperty("Accept", "application/json")
   }
   return try {
     if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}")
-    conn.inputStream.bufferedReader().use { it.readText() }
+    conn.inputStream.bufferedReader().use { reader ->
+      val output = StringBuilder()
+      val buffer = CharArray(4096)
+      while (true) {
+        if (OmniwxWidgetExecutor.isCancellationRequested()) {
+          throw java.util.concurrent.CancellationException("Widget refresh cancelled")
+        }
+        val read = reader.read(buffer)
+        if (read < 0) break
+        output.append(buffer, 0, read)
+      }
+      output.toString()
+    }
   } finally {
     conn.disconnect()
   }

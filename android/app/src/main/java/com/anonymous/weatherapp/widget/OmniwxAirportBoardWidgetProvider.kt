@@ -18,7 +18,9 @@ class OmniwxAirportBoardWidgetProvider : OmniwxAsyncWidgetProvider() {
       // The data helper decides whether to use a saved field, selected airport,
       // or nearest sensible station; the provider only maps that board to XML.
       val board = runCatching { OmniwxWidgetData.fetchAirportBoard(context) }.getOrNull()
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(
           id,
           buildViews(context, board, appWidgetManager.omniwxWidgetSizeClass(id), loading = false),

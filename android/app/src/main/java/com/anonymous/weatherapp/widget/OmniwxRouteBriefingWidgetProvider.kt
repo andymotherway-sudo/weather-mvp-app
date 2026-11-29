@@ -16,7 +16,9 @@ class OmniwxRouteBriefingWidgetProvider : OmniwxAsyncWidgetProvider() {
 
     OmniwxWidgetExecutor.execute {
       val route = runCatching { OmniwxWidgetData.fetchRouteBriefing(context) }.getOrNull()
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(
           id,
           buildViews(context, route, appWidgetManager.omniwxWidgetSizeClass(id), loading = false),

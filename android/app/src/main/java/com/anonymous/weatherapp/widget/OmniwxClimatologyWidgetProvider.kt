@@ -21,7 +21,9 @@ class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
 
     OmniwxWidgetExecutor.execute {
       val climo = runCatching { OmniwxWidgetData.fetchClimatology(context) }.getOrNull()
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(
           id,
           buildViews(context, climo, appWidgetManager.omniwxWidgetSizeClass(id)),

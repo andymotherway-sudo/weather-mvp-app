@@ -20,7 +20,9 @@ class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
       val weather = weatherResult?.getOrNull()
       val weatherError = weatherResult?.exceptionOrNull()?.shortWidgetMessage()
         ?: OmniwxWidgetData.lastWeatherError(context)
+      if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
       appWidgetIds.forEach { id ->
+        if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
         appWidgetManager.updateAppWidget(id, buildViews(context, place, weather, weatherError, appWidgetManager.omniwxWidgetSizeClass(id)))
       }
     }
