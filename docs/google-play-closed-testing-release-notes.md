@@ -187,7 +187,14 @@ Please focus on these areas:
 
 ### `1.1.301` Artifact
 
-- Pending production-targeted AAB build and verification.
+- Built successfully with `npm run build:android:prod` on November 29, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170886368` bytes. Build timestamp: `2026-11-29T15:33:12Z`.
+- SHA-256: `DD0CC15EA877FA93B7581A126294D3E2876534834F7189448ABDEAE01CB9020E`
+- Embedded configuration confirms app version `1.1.301`, Android version code
+  `10319`, build label `internal-test-aab-10319`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
 
 ### `1.1.300` Artifact
 
