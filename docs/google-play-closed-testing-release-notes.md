@@ -1,16 +1,15 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.299**
-Android version code: **10317**
+Release: **OMNIwx 1.1.300**
+Android version code: **10318**
 Track: **Closed testing / internal testing candidate**
-Date: **November 28, 2026**
+Date: **November 29, 2026**
 
 ## Play Console Paste Notes
 
-Reliable widgets now use OMNIwx's shared weather cache instead of making direct
-provider calls. This reduces duplicate requests and preserves cached weather
-when connectivity is limited. Widget daily highs/lows, visibility, and hourly
-temperature data now arrive through the same controlled backend path.
+Smoother in-app weather animations: widget rendering now waits until OMNIwx is
+inactive, so widget bitmap and radar work no longer competes with Maps and
+animated weather backgrounds. Manual widget refresh remains immediate.
 
 ## Tester Notes
 
@@ -114,8 +113,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.298`
-- Android version code: `10316`
+- App version: `1.1.300`
+- Android version code: `10318`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -151,6 +150,10 @@ Please focus on these areas:
   six-hour forecast values from its existing cache. No Worker deploy,
   production configuration change, D1 migration, or radar-publisher activation
   is required. The existing widget refresh path remains serialized and cached.
+- This release is app-only. Automatic widget refreshes now cache foreground
+  weather updates and defer expensive widget rendering until the app is
+  inactive, preventing widget radar/bitmap work from contending with the live
+  interface. Launcher-requested refreshes remain immediate.
 - Before Play upload, verify the production Worker and renew `NOAA_NCEI_TOKEN`
   if records are expected to work.
 
