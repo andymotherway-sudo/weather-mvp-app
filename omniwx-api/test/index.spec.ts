@@ -14,6 +14,33 @@ describe('worker module', () => {
     const url = 'https://omniwx.test/api/current?lat=19.996&lon=-99.996&units=imperial';
     const cacheKey = new Request('https://omniwx.test/__cache__/api/current?lat=20&lon=-100&units=imperial');
     await caches.default.delete(cacheKey);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({
+      current: {
+        time: '2026-11-29T08:00',
+        temperature_2m: 74,
+        apparent_temperature: 73,
+        dew_point_2m: 52,
+        relative_humidity_2m: 32,
+        weather_code: 1,
+        cloud_cover: 20,
+        wind_speed_10m: 8,
+        wind_gusts_10m: 12,
+        wind_direction_10m: 45,
+        pressure_msl: 1011,
+      },
+      hourly: {
+        time: ['2026-11-29T08:00', '2026-11-29T09:00'],
+        temperature_2m: [74, 76],
+        visibility: [16093, 16093],
+      },
+      daily: {
+        temperature_2m_max: [82],
+        temperature_2m_min: [52],
+      },
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    }));
 
     try {
       const first = await SELF.fetch(new Request(url));
@@ -26,7 +53,9 @@ describe('worker module', () => {
       expect(json).toHaveProperty('visibilityMeters');
       expect(Array.isArray(json.hourlyTemperatures)).toBe(true);
       expect(second.headers.get('x-omni-cache-hit')).toBe('1');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
     } finally {
+      fetchSpy.mockRestore();
       await caches.default.delete(cacheKey);
     }
   });
@@ -301,22 +330,54 @@ describe('worker module', () => {
   });
 
   it('returns a focused Met Office shipping forecast for UK sea areas', async () => {
+    const cacheKey = new Request(
+      'https://omniwx.test/__cache__/api/marine/official-forecast?id=metoffice-shipping-irish-sea&v=official-bulletins-v3',
+    );
+    await caches.default.delete(cacheKey);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(`
+      <section>
+        <h2 class="card-name">Irish Sea</h2>
+        <p>Gale warning</p>
+        <p>Southwesterly gale force 8 expected later.</p>
+        <p>Wind</p>
+        <p>Southwesterly 5 to 7.</p>
+        <p>Sea state</p>
+        <p>Moderate or rough.</p>
+        <p>Weather</p>
+        <p>Showers, then rain.</p>
+        <p>Visibility</p>
+        <p>Moderate or good.</p>
+        <h2 class="card-name">Wight</h2>
+        <p>Wind</p>
+        <p>Northwesterly 4 or 5.</p>
+      </section>
+    `, {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    }));
+
     const res = await SELF.fetch(
       new Request('https://omniwx.test/api/marine/official-forecast?id=metoffice-shipping-irish-sea'),
     );
-    const json = await res.json() as any;
+    try {
+      const json = await res.json() as any;
 
-    expect(res.status).toBe(200);
-    expect(json.ok).toBe(true);
-    expect(json.id).toBe('metoffice-shipping-irish-sea');
-    expect(json.name).toBe('Irish Sea');
-    expect(json.sourceLabel).toBe('Met Office Shipping Forecast');
-    expect(json.status).toBe('ok');
-    expect(json.headline).toBe('Irish Sea Shipping Forecast');
-    expect(json.text).toContain('Irish Sea');
-    expect(json.text).not.toContain('Wight\nWind');
-    expect(json.sections.map((section: any) => section.title)).toEqual(
-      expect.arrayContaining(['Wind', 'Sea state', 'Weather', 'Visibility']),
-    );
+      expect(res.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(json.id).toBe('metoffice-shipping-irish-sea');
+      expect(json.name).toBe('Irish Sea');
+      expect(json.sourceLabel).toBe('Met Office Shipping Forecast');
+      expect(json.status).toBe('ok');
+      expect(json.headline).toBe('Irish Sea Shipping Forecast');
+      expect(json.text).toContain('Southwesterly gale force 8');
+      expect(json.text).not.toContain('Northwesterly 4 or 5');
+      expect(json.sections.map((section: any) => section.title)).toEqual(
+        expect.arrayContaining(['Wind', 'Sea state', 'Weather', 'Visibility']),
+      );
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+      await caches.default.delete(cacheKey);
+    }
   }, 15000);
 });
