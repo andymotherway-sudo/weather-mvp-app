@@ -181,6 +181,17 @@ Please focus on these areas:
 
 ## Built Artifact Evidence
 
+### `1.1.300` Artifact
+
+- Built successfully with `npm run build:android:prod` on November 29, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170886093` bytes. Build timestamp: `2026-11-29T15:03:50Z`.
+- SHA-256: `70D827D2D8E3F977C959D4C3CFDB519B127084DA40A3D4B1EDCFBD923DC557EE`
+- Embedded configuration confirms app version `1.1.300`, Android version code
+  `10318`, build label `internal-test-aab-10318`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+
 ### `1.1.298` Artifact
 
 - Built successfully with `npm run build:android:prod` on November 28, 2026.
