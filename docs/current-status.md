@@ -1,6 +1,6 @@
 # OMNIwx Current Status
 
-Release preparation updated: November 27, 2026 (Arizona time).
+Release preparation updated: November 29, 2026 (Arizona time).
 Infrastructure observations below retain their original verification scope unless noted.
 
 This is the factual operating snapshot. It is not a backlog. For priority and
@@ -8,7 +8,9 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- Current release candidate: `1.1.304` / Android version code `10322`.
+- `1.1.304` / Android version code `10322` is published to Google Play's
+  internal-testing track. Physical-device installation and acceptance remain
+  required before broader release consideration.
 - This app-only widget update adds a real dark geographic basemap beneath the
   Current + Radar widget's transparent RainViewer tiles. CARTO raster tiles use
   the same Web Mercator coordinates and 512px footprint as the radar tiles, so
