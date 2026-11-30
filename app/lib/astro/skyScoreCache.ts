@@ -4,6 +4,7 @@ import { apiUrl } from '../net/apiBase';
 import { fetchWithTimeout } from '../net/fetchWithTimeout';
 import type { LocationAstroForecast } from './locationAstro';
 import { toLocalLabel } from './locationAstro';
+import { selectSkyScoreCloudHour } from './skyScore';
 
 const KEY_PREFIX = 'omniwx:skyScore:v1';
 
@@ -37,21 +38,11 @@ function pct(value: number | null | undefined) {
 }
 
 function bestCloudHour(forecast: LocationAstroForecast) {
-  // The cloud profile must describe the advertised observing window, not an
-  // arbitrary hour that happens to share its rounded peak score.
-  const bestStart = forecast.bestStartTime;
-  if (bestStart) {
-    const canonicalHour = forecast.tonightHours.find((hour) => hour.time === bestStart);
-    if (canonicalHour) return canonicalHour;
-  }
-
-  const targetScore = forecast.peakScore;
-  return (
-    forecast.tonightHours.find((hour) => hour.score === targetScore) ??
-    forecast.tonightHours[0] ??
-    forecast.hours[0] ??
-    null
-  );
+  return selectSkyScoreCloudHour({
+    hours: forecast.tonightHours.length ? forecast.tonightHours : forecast.hours,
+    bestStartTime: forecast.bestStartTime,
+    peakScore: forecast.peakScore,
+  });
 }
 
 export async function primeSkyScoreCache(lat: number, lon: number) {

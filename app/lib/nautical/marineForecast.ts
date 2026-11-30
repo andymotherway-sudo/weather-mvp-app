@@ -110,7 +110,9 @@ async function fetchZoneForecastJson(path: string, zoneId: string) {
   if (!periods.length) throw new Error('NWS returned no forecast periods');
 
   const headline: string = props?.name ?? props?.headline ?? `Marine forecast for ${zoneId}`;
-  const issuedAt: string = props?.updated ?? props?.issuanceTime ?? props?.issued ?? new Date().toISOString();
+  // Unknown issuance time must stay unknown. Stamping it with device time
+  // would make an unverified forecast appear freshly issued.
+  const issuedAt: string = props?.updated ?? props?.issuanceTime ?? props?.issued ?? '';
 
   return { headline, issuedAt, periods };
 }

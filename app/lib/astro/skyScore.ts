@@ -36,6 +36,24 @@ export type SkyScorePoint = {
   parts: SkyScoreParts;
 };
 
+/**
+ * Select the cloud profile that accompanies a displayed observing window.
+ * Scores can tie after integer rounding, so score alone is not a valid time
+ * selector when a canonical best-window start is available.
+ */
+export function selectSkyScoreCloudHour<T extends { time: string; score: number }>(args: {
+  hours: T[];
+  bestStartTime?: string | null;
+  peakScore: number;
+}): T | null {
+  const { hours, bestStartTime, peakScore } = args;
+  if (bestStartTime) {
+    const canonicalHour = hours.find((hour) => hour.time === bestStartTime);
+    if (canonicalHour) return canonicalHour;
+  }
+  return hours.find((hour) => hour.score === peakScore) ?? hours[0] ?? null;
+}
+
 export type SkyScoreSingleResult = {
   score: number;
   parts: SkyScoreParts;

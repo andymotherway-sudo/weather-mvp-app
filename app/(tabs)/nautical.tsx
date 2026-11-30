@@ -1563,7 +1563,7 @@ export default function NauticalScreen() {
             ))}
 
             <Text style={styles.updatedText}>
-              Issued {new Date(forecast.issuedAt).toLocaleString()}
+              {forecast.issuedAt ? `Issued ${new Date(forecast.issuedAt).toLocaleString()}` : 'Issued time unavailable'}
             </Text>
             <Text style={styles.simpleMeta}>{forecastSourceLabel}</Text>
           </Card>

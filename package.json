@@ -8,6 +8,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
+    "test:derived-data": "node --test scripts/sky-score-contract.test.mjs",
     "build:nexrad-sites": "node scripts/build-nexrad-sites.mjs",
     "build:android:dev": "node ./scripts/build-android-bundle.mjs development",
     "build:android:prod": "node ./scripts/build-android-bundle.mjs production"

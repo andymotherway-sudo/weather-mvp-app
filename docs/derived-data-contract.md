@@ -41,6 +41,7 @@ authorization: aviation and marine products remain supplemental information.
 | Wave, swell, wind, sea temperature and pressure | The worker route `/api/marine/conditions` supplies a typed `MarineConditions` payload with the declared `modelSource` and `observedAt` fields. The source label must remain visible wherever values are combined. |
 | Wind fallback | When marine conditions have no wind, the app may use `/api/current` through the worker, converting km/h to knots by dividing by `1.852`. The source is marked `Worker current proxy`; it must not be represented as a buoy observation. |
 | Missing source behavior | No coordinates means no marine lookup. A NOAA tide failure returns an empty prediction set, never a synthetic tide curve. Missing marine fields remain null. |
+| Issuance time | An official forecast without an upstream issue time is shown as `Issued time unavailable`; device time is never substituted. |
 | Safety | Marine metrics are supplemental; official marine forecasts and warnings supersede any OMNIwx summary or heuristic. |
 
 ## Aviation
@@ -64,8 +65,10 @@ authorization: aviation and marine products remain supplemental information.
 
 ## Verification And Follow-up
 
-- Add fixture coverage for missing and stale Sky Score cache entries, empty NOAA
-  tide results, METAR/TAF absence, and incomplete climatology payloads.
+- `npm run test:derived-data` covers missing cloud input, tied peak-window
+  selection, safe fallback selection, missing marine wind/wave values, and
+  missing aviation observation fields. Native cache freshness and provider
+  outage states remain covered by source-specific device acceptance below.
 - Add device evidence for populated, loading, stale, and unavailable states to
   the relevant product acceptance records before any release claim.
 - Review worker endpoint contracts whenever a provider or response shape changes.
