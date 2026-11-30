@@ -64,20 +64,6 @@ function isoToDoy(iso: string) {
   return Number.isFinite(doy) && doy >= 1 ? doy : 1;
 }
 
-function forecastModelLabel(model: 'best_match' | 'gfs' | 'ecmwf' | 'dwd_icon') {
-  switch (model) {
-    case 'gfs':
-      return 'NOAA GFS';
-    case 'ecmwf':
-      return 'ECMWF';
-    case 'dwd_icon':
-      return 'DWD ICON';
-    case 'best_match':
-    default:
-      return 'Best match';
-  }
-}
-
 function fmtDow(iso: string) {
   const d = new Date(`${iso}T12:00:00`);
   if (!Number.isFinite(d.getTime())) return '—';
@@ -300,7 +286,6 @@ export default function ClimoTab() {
     enabled: hasPlace && !!coords && !preloadMatches,
   });
   const forecast = preloadMatches && preload?.forecast ? preload.forecast : localForecast;
-  const forecastModelName = forecastModelLabel(forecastModel);
 
   const safeForecastDaily = useMemo(() => {
     const raw = forecast.data?.daily;
@@ -591,6 +576,25 @@ const hasNormals = chartNormals.length > 0;
     [selectedIso, todayIso]
   );
 
+  const dayModeLabel = useMemo(() => {
+    switch (mode) {
+      case 'observed':
+        return 'Observed day';
+      case 'forecast':
+        return 'Forecast day';
+      case 'normals':
+      default:
+        return 'Seasonal normal';
+    }
+  }, [mode]);
+
+  const sourceSummary = useMemo(() => {
+    const station = stationName ? `Climate station: ${stationName}` : 'Climate station pending';
+    const coverage = normalsCount ? `${normalsCount}/12 normal months` : 'Normal months pending';
+    const freshness = updatedLabel === '—' ? 'Update pending' : `Updated ${updatedLabel}`;
+    return `${station} • ${coverage} • ${freshness}`;
+  }, [normalsCount, stationName, updatedLabel]);
+
   const selectedDoy = useMemo(() => isoToDoy(selectedIso), [selectedIso]);
   const safeSelectedDoy = Number.isFinite(selectedDoy) ? clamp(selectedDoy, 1, 366) : 1;
 
@@ -649,28 +653,9 @@ const hasNormals = chartNormals.length > 0;
             </View>
           </View>
 
-          <View style={styles.metaRow}>
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Station</Text>
-              <Text style={styles.metaPillValue} numberOfLines={1}>
-                {stationName ?? '—'}
-              </Text>
-            </View>
-
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Months</Text>
-              <Text style={styles.metaPillValue}>{normalsCount ? `${normalsCount} / 12` : '—'}</Text>
-            </View>
-
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Updated</Text>
-              <Text style={styles.metaPillValue}>{updatedLabel}</Text>
-            </View>
-
-            <View style={styles.metaPill}>
-              <Text style={styles.metaPillLabel}>Forecast</Text>
-              <Text style={styles.metaPillValue}>{forecastModelName}</Text>
-            </View>
+          <View style={styles.sourceStrip}>
+            <Text style={styles.sourceStripLabel}>NORMALS AND RECORDS</Text>
+            <Text style={styles.sourceStripValue}>{sourceSummary}</Text>
           </View>
 
           {showNormalsFailureHint ? (
@@ -722,9 +707,11 @@ const hasNormals = chartNormals.length > 0;
             <Animated.View {...dayPanResponder.panHandlers} style={{ transform: [{ translateX: swipeX }] }}>
               <View style={styles.dayTopRow}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.daySmall}>Day brief</Text>
+                  <Text style={styles.daySmall}>{dayModeLabel}</Text>
                   <Text style={styles.dayTitle}>{tile.title}</Text>
-                  <Text style={styles.daySub}>Station • {tile.station}</Text>
+                  <Text style={styles.daySub} numberOfLines={1}>
+                    Climate station: {tile.station}
+                  </Text>
                 </View>
 
                 <View style={styles.normalPill}>
@@ -741,18 +728,31 @@ const hasNormals = chartNormals.length > 0;
                 <Pressable
                   onPress={() => bumpDay(-1)}
                   disabled={!canBack}
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous almanac day"
+                  accessibilityState={{ disabled: !canBack }}
                   style={[styles.navBtn, !canBack && styles.navBtnDisabled]}
                 >
                   <Text style={styles.navBtnText}>◀</Text>
                 </Pressable>
 
-                <Pressable onPress={jumpToday} style={styles.todayBtn}>
+                <Pressable
+                  onPress={jumpToday}
+                  disabled={selectedIso === todayIso}
+                  accessibilityRole="button"
+                  accessibilityLabel={selectedIso === todayIso ? 'Today, selected' : 'Return to today'}
+                  accessibilityState={{ disabled: selectedIso === todayIso, selected: selectedIso === todayIso }}
+                  style={[styles.todayBtn, selectedIso === todayIso && styles.todayBtnSelected]}
+                >
                   <Text style={styles.todayBtnText}>Today</Text>
                 </Pressable>
 
                 <Pressable
                   onPress={() => bumpDay(1)}
                   disabled={!canFwd}
+                  accessibilityRole="button"
+                  accessibilityLabel="Next almanac day"
+                  accessibilityState={{ disabled: !canFwd }}
                   style={[styles.navBtn, !canFwd && styles.navBtnDisabled]}
                 >
                   <Text style={styles.navBtnText}>▶</Text>
@@ -980,19 +980,17 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: 'rgba(255,255,255,0.85)', fontWeight: '900', fontSize: 12 },
 
-  metaRow: { marginTop: 10, flexDirection: 'row', gap: 10, flexWrap: 'wrap' },
-  metaPill: {
-    flexGrow: 1,
-    minWidth: 120,
-    paddingVertical: 10,
+  sourceStrip: {
+    marginTop: 10,
+    paddingVertical: 9,
     paddingHorizontal: 12,
-    borderRadius: 16,
+    borderRadius: 14,
     backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.10)',
   },
-  metaPillLabel: { fontSize: 11, opacity: 0.7, color: theme.colors.textSecondary, fontWeight: '800' },
-  metaPillValue: { marginTop: 4, fontSize: 13, color: 'white', fontWeight: '900' },
+  sourceStripLabel: { fontSize: 10, letterSpacing: 0.7, color: theme.colors.textSecondary, fontWeight: '900' },
+  sourceStripValue: { marginTop: 3, fontSize: 12, lineHeight: 17, color: 'rgba(255,255,255,0.78)', fontWeight: '700' },
 
   helper: { marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.60)', fontWeight: '700' },
 
@@ -1069,6 +1067,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.14)',
     backgroundColor: 'rgba(255,255,255,0.06)',
+  },
+  todayBtnSelected: {
+    borderColor: 'rgba(125,211,252,0.52)',
+    backgroundColor: 'rgba(14,165,233,0.22)',
   },
   todayBtnText: { color: 'white', fontWeight: '900', fontSize: 13 },
 

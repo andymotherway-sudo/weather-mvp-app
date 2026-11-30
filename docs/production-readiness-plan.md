@@ -12,6 +12,9 @@ real devices.
 The current operating facts live in [current-status.md](current-status.md).
 Release steps live in [full-release-path.md](full-release-path.md). Radar
 incident actions live in [radar-cost-safety-runbook.md](radar-cost-safety-runbook.md).
+Cross-product product-quality priorities and acceptance evidence live in
+[premium-product-uplift.md](premium-product-uplift.md); that tracker does not
+authorize infrastructure, billing, entitlement, or publisher changes.
 
 ## Operating Principles
 
