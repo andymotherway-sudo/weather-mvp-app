@@ -8,17 +8,18 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- `1.1.305` / Android version code `10323` is the current app-only release
-  candidate for Almanac selected-date clarity and compact source/freshness
-  metadata. No Worker deployment, D1 migration, radar publisher change,
-  entitlement change, or production configuration change is part of it.
+- `1.1.305` / Android version code `10323` is published to Google Play's
+  internal-testing track for Almanac selected-date clarity and compact
+  source/freshness metadata. No Worker deployment, D1 migration, radar
+  publisher change, entitlement change, or production configuration change is
+  part of it. Physical-device acceptance remains required before broader
+  release consideration.
 - Its signed production-targeted AAB was built on November 30, 2026 and embeds
   the production Worker URL. Read-only production health, radar-frame, and
   radar-backend probes returned `200`; owned publishing remains disabled and
   Level III freshness remains intentionally stale while its publisher is paused.
-- `1.1.304` / Android version code `10322` remains published to Google Play's
-  internal-testing track while `1.1.305` completes its build and acceptance
-  path.
+- `1.1.304` / Android version code `10322` is superseded on the internal track
+  by `1.1.305` / `10323`.
 - This app-only widget update adds a real dark geographic basemap beneath the
   Current + Radar widget's transparent RainViewer tiles. CARTO raster tiles use
   the same Web Mercator coordinates and 512px footprint as the radar tiles, so

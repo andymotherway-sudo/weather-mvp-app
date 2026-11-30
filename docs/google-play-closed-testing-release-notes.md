@@ -2,11 +2,13 @@
 
 Release: **OMNIwx 1.1.305**
 Android version code: **10323**
-Track: **Google Play internal testing candidate**
+Track: **Google Play internal testing (published)**
 Date: **November 29, 2026**
 
-Internal-track upload and physical-device acceptance are pending. The previous
-`1.1.304` / `10322` build remains the currently published internal release.
+Publication verified through the Google Play Android Developer API: internal
+track release `OMNIwx 1.1.305`, version code `10323`, status `completed`.
+Physical-device installation and tester acceptance remain the final release
+gate.
 
 ## Play Console Paste Notes
 
