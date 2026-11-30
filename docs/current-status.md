@@ -12,6 +12,10 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
   candidate for Almanac selected-date clarity and compact source/freshness
   metadata. No Worker deployment, D1 migration, radar publisher change,
   entitlement change, or production configuration change is part of it.
+- Its signed production-targeted AAB was built on November 30, 2026 and embeds
+  the production Worker URL. Read-only production health, radar-frame, and
+  radar-backend probes returned `200`; owned publishing remains disabled and
+  Level III freshness remains intentionally stale while its publisher is paused.
 - `1.1.304` / Android version code `10322` remains published to Google Play's
   internal-testing track while `1.1.305` completes its build and acceptance
   path.
