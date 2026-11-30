@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 import { theme } from '../../styles/theme';
 
 type Props = {
@@ -25,6 +26,7 @@ function fmtDeg(x?: number | null) {
 }
 
 export function ConditionsStrip(props: Props) {
+  const { chrome } = useAppChrome();
   const wind = fmtInt(props.windMph);
   const gust = fmtInt(props.gustMph);
   const dir = fmtDeg(props.windDirDeg);
@@ -34,27 +36,48 @@ export function ConditionsStrip(props: Props) {
   const clouds = props.cloudsPct == null ? '—' : `${Math.round(props.cloudsPct)}%`;
 
   return (
-    <View style={styles.wrap}>
-      <Pressable style={styles.item} onPress={props.onPressWind} android_ripple={{ color: '#ffffff10' }}>
-        <Text style={styles.k}>🌬</Text>
-        <Text style={styles.v}>{wind} mph</Text>
-        <Text style={styles.s}>→ G {gust} · {dir}</Text>
+    <View style={[styles.wrap, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
+      <Pressable
+        accessibilityLabel="Wind details"
+        accessibilityRole="button"
+        disabled={!props.onPressWind}
+        style={({ pressed }) => [styles.item, { opacity: pressed && props.onPressWind ? 0.78 : 1 }]}
+        onPress={props.onPressWind}
+        android_ripple={{ color: '#ffffff10' }}
+      >
+        <Text style={[styles.k, { color: chrome.textMuted }]}>🌬</Text>
+        <Text style={[styles.v, { color: chrome.textPrimary }]}>{wind} mph</Text>
+        <Text style={[styles.s, { color: chrome.textSecondary }]}>→ G {gust} · {dir}</Text>
       </Pressable>
 
-      <View style={styles.div} />
+      <View style={[styles.div, { backgroundColor: chrome.border }]} />
 
-      <Pressable style={styles.item} onPress={props.onPressDew} android_ripple={{ color: '#ffffff10' }}>
-        <Text style={styles.k}>💧</Text>
-        <Text style={styles.v}>{dp}</Text>
-        <Text style={styles.s}>RH {rh}</Text>
+      <Pressable
+        accessibilityLabel="Dew point details"
+        accessibilityRole="button"
+        disabled={!props.onPressDew}
+        style={({ pressed }) => [styles.item, { opacity: pressed && props.onPressDew ? 0.78 : 1 }]}
+        onPress={props.onPressDew}
+        android_ripple={{ color: '#ffffff10' }}
+      >
+        <Text style={[styles.k, { color: chrome.textMuted }]}>💧</Text>
+        <Text style={[styles.v, { color: chrome.textPrimary }]}>{dp}</Text>
+        <Text style={[styles.s, { color: chrome.textSecondary }]}>RH {rh}</Text>
       </Pressable>
 
-      <View style={styles.div} />
+      <View style={[styles.div, { backgroundColor: chrome.border }]} />
 
-      <Pressable style={styles.item} onPress={props.onPressClouds} android_ripple={{ color: '#ffffff10' }}>
-        <Text style={styles.k}>☁️</Text>
-        <Text style={styles.v}>{clouds}</Text>
-        <Text style={styles.s}>Clouds</Text>
+      <Pressable
+        accessibilityLabel="Cloud cover details"
+        accessibilityRole="button"
+        disabled={!props.onPressClouds}
+        style={({ pressed }) => [styles.item, { opacity: pressed && props.onPressClouds ? 0.78 : 1 }]}
+        onPress={props.onPressClouds}
+        android_ripple={{ color: '#ffffff10' }}
+      >
+        <Text style={[styles.k, { color: chrome.textMuted }]}>☁️</Text>
+        <Text style={[styles.v, { color: chrome.textPrimary }]}>{clouds}</Text>
+        <Text style={[styles.s, { color: chrome.textSecondary }]}>Clouds</Text>
       </Pressable>
     </View>
   );
@@ -64,34 +87,28 @@ const styles = StyleSheet.create({
   wrap: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    borderRadius: 20,
-    backgroundColor: 'rgba(255,255,255,0.04)',
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
     overflow: 'hidden',
   },
   item: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 10,
-    gap: 4,
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.sm,
+    gap: theme.spacing.xs,
   },
   div: {
     width: 1,
-    backgroundColor: 'rgba(255,255,255,0.10)',
   },
   k: {
-    color: theme.colors.textMuted ?? '#AAB4C3',
     fontSize: 12,
     opacity: 0.9,
   },
   v: {
-    color: theme.colors.textPrimary ?? '#EAF0FF',
     fontSize: 14,
     fontWeight: '800',
   },
   s: {
-    color: theme.colors.textSecondary ?? '#AAB4C3',
     fontSize: 11,
     opacity: 0.9,
     fontWeight: '700',

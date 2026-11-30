@@ -47,7 +47,7 @@ export function OmniStatusCard({
   style,
 }: OmniStatusCardProps) {
   const { chrome } = useAppChrome();
-  const accent = TONE_COLORS[tone];
+  const accent = tone === 'empty' ? chrome.textMuted : TONE_COLORS[tone];
   const isLoading = tone === 'loading';
   const isError = tone === 'error';
 

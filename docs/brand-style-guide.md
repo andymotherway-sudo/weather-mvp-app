@@ -160,3 +160,9 @@ Adjust before implementation:
 
 The shared appearance contract is `useAppChrome`, backed by `app/lib/theme/appAppearance.ts`.
 New or substantially revised UI must use its semantic colors plus `styles/theme.ts` spacing and radius tokens instead of route-local `rgba(...)` values. The Land location header and segmented controls are the first Phase 2 migration; adjacent screens will move incrementally to avoid appearance regressions.
+
+Phase 2 implementation also standardizes the common glass, card, status, location, condition, atmospheric-metric, and insight surfaces. Surface elevation is named in `theme.shadow` so floating map controls and content cards retain their intentionally different depth without route-local values.
+
+## Verification Required Before Release
+
+Source validation cannot prove contrast over a customer wallpaper or behavior at launcher font scales. Before a release that includes these changes, capture Land and Hourly on a small Android device and a large Android device in Classic, Gray Scale, and High Contrast at 1.0x, 1.3x, and 1.5x font scale. Record any clipped control, unreadable contrast, or unexpected elevation difference in the visual QA matrix.

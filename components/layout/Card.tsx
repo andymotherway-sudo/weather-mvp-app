@@ -20,24 +20,15 @@ export function Card({ children, style }: CardProps) {
  */
 const styles = StyleSheet.create({
   card: {
-    // Let the background animation breathe through
-    backgroundColor: 'rgba(18, 28, 45, 0.56)',
-
     borderRadius: theme.radius.lg,
     paddingVertical: theme.spacing.lg,
     paddingHorizontal: theme.spacing.lg,
-
-    // Softer "glass rim"
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.08)',
-
-    // Depth without heaviness (RN iOS shadow)
     shadowColor: '#000',
     shadowOpacity: 0.22,
     shadowRadius: 12,
     shadowOffset: { width: 0, height: 6 },
 
-    // Android shadow
-    elevation: 6,
+    elevation: theme.shadow.cardElevation,
   },
 });

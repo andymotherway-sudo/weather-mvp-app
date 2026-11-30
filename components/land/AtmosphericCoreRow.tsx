@@ -1,6 +1,8 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAppChrome } from '../../app/lib/theme/useAppChrome';
+import { theme } from '../../styles/theme';
 import { PremiumMetricIcon } from '../weather/PremiumWeatherIcon';
 
 type UnitSystem = 'us' | 'metric';
@@ -99,11 +101,12 @@ function MetricTile({
   label: string;
   compact: boolean;
 }) {
+  const { chrome } = useAppChrome();
   return (
-    <View style={[styles.tile, compact && styles.tileCompact]}>
+    <View style={[styles.tile, compact && styles.tileCompact, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
       <PremiumMetricIcon kind={kind} size={compact ? 20 : 22} style={styles.iconBadge} />
-      <Text style={[styles.value, compact && styles.valueCompact]}>{displayOrDash(value)}</Text>
-      <Text style={[styles.label, compact && styles.labelCompact]}>{label}</Text>
+      <Text style={[styles.value, compact && styles.valueCompact, { color: chrome.textPrimary }]}>{displayOrDash(value)}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact, { color: chrome.textSecondary }]}>{label}</Text>
     </View>
   );
 }
@@ -123,12 +126,13 @@ function StackTile({
   labelSecondary?: string;
   compact: boolean;
 }) {
+  const { chrome } = useAppChrome();
   return (
-    <View style={[styles.tile, compact && styles.tileCompact]}>
+    <View style={[styles.tile, compact && styles.tileCompact, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
       <PremiumMetricIcon kind={kind} size={compact ? 20 : 22} style={styles.iconBadge} />
-      <Text style={[styles.value, compact && styles.valueCompact]}>{displayOrDash(primary)}</Text>
-      <Text style={[styles.subValue, compact && styles.subValueCompact]}>{displayOrDash(secondary)}</Text>
-      <Text style={[styles.label, compact && styles.labelCompact]}>
+      <Text style={[styles.value, compact && styles.valueCompact, { color: chrome.textPrimary }]}>{displayOrDash(primary)}</Text>
+      <Text style={[styles.subValue, compact && styles.subValueCompact, { color: chrome.textSecondary }]}>{displayOrDash(secondary)}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact, { color: chrome.textSecondary }]}>
         {labelPrimary}
         {labelSecondary ? ` · ${labelSecondary}` : ''}
       </Text>
@@ -147,14 +151,15 @@ function WindGustTile({
   unit: string;
   compact: boolean;
 }) {
+  const { chrome } = useAppChrome();
   const hasAny = wind != null || gust != null;
   const pair = hasAny ? `${displayOrDash(wind)} → ${displayOrDash(gust)}` : '—';
 
   return (
-    <View style={[styles.tile, compact && styles.tileCompact]}>
+    <View style={[styles.tile, compact && styles.tileCompact, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
       <PremiumMetricIcon kind="wind" size={compact ? 20 : 22} style={styles.iconBadge} />
-      <Text style={[styles.value, compact && styles.valueCompact]}>{pair}</Text>
-      <Text style={[styles.label, compact && styles.labelCompact]}>{`Wind → Gust · ${unit}`}</Text>
+      <Text style={[styles.value, compact && styles.valueCompact, { color: chrome.textPrimary }]}>{pair}</Text>
+      <Text style={[styles.label, compact && styles.labelCompact, { color: chrome.textSecondary }]}>{`Wind → Gust · ${unit}`}</Text>
     </View>
   );
 }
@@ -162,39 +167,37 @@ function WindGustTile({
 const styles = StyleSheet.create({
   grid: {
     flexDirection: 'row',
-    gap: 10,
+    gap: theme.spacing.sm,
     flexWrap: 'wrap',
   },
   gridCompact: {
-    gap: 8,
+    gap: theme.spacing.sm,
   },
   tile: {
     flexGrow: 1,
     flexBasis: '22%',
     minWidth: 82,
     minHeight: 106,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radius.lg,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
     justifyContent: 'flex-start',
   },
   tileCompact: {
     minHeight: 94,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
-    borderRadius: 16,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.sm,
+    borderRadius: theme.radius.lg,
   },
   iconBadge: {
-    marginBottom: 8,
+    marginBottom: theme.spacing.sm,
   },
   value: {
     fontSize: 20,
     fontWeight: '800',
     lineHeight: 24,
-    color: 'rgba(255,255,255,0.98)',
+    fontVariant: ['tabular-nums'],
   },
   valueCompact: {
     fontSize: 18,
@@ -205,7 +208,6 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
     lineHeight: 18,
-    color: 'rgba(255,255,255,0.92)',
     opacity: 0.8,
   },
   subValueCompact: {
@@ -216,7 +218,6 @@ const styles = StyleSheet.create({
   label: {
     marginTop: 8,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.86)',
     opacity: 0.78,
   },
   labelCompact: {

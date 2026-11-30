@@ -67,8 +67,9 @@ export const theme = {
     pill: 999,
   },
   shadow: {
-    // you can tune this as you go
     elevation: 3,
+    cardElevation: 6,
+    floatingElevation: 10,
   },
 } as const;
 
