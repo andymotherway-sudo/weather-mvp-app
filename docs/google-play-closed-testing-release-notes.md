@@ -1,25 +1,31 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.304**
-Android version code: **10322**
-Track: **Google Play internal testing (published)**
+Release: **OMNIwx 1.1.305**
+Android version code: **10323**
+Track: **Google Play internal testing candidate**
 Date: **November 29, 2026**
 
-Publication verified through the Google Play Android Developer API: internal
-track release `OMNIwx 1.1.304`, version code `10322`, status `completed`.
-Physical-device installation and tester acceptance remain the final release
-gate.
+Internal-track upload and physical-device acceptance are pending. The previous
+`1.1.304` / `10322` build remains the currently published internal release.
 
 ## Play Console Paste Notes
 
-Current + Radar now paints a real dark geographic basemap below the live
-RainViewer overlay. Roads, water, place labels, and political boundaries use
-the same Web Mercator tile coordinates as radar, and basemap tiles are cached
-in the isolated widget process so they do not add Open-Meteo or Worker traffic.
+Almanac now identifies whether a selected day is observed, forecast, or a
+seasonal normal. Its Today control clearly shows when the current date is
+already selected, and the header consolidates climate-station source, normal
+coverage, and freshness metadata to reduce narrow-screen crowding.
 
 ## Tester Notes
 
 Please focus on these areas:
+
+- In Almanac, use the previous/next buttons and a horizontal swipe to move
+  across observed, forecast, and seasonal-normal dates. Confirm the visible
+  date mode always matches the selected date, Today returns to the current
+  date, and its selected state is clear.
+- Test Almanac at default, 1.3x, and 1.5x Android font scale on both a narrow
+  phone and a larger device. Confirm station/source metadata is readable,
+  wraps without overlap, and all date controls remain reachable.
 
 - Add or resize the Current + Radar widget to its largest size. Confirm roads,
   water, place labels, and political boundaries appear beneath the live radar
@@ -123,8 +129,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.304`
-- Android version code: `10322`
+- App version: `1.1.305`
+- Android version code: `10323`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
