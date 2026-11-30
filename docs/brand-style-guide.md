@@ -156,3 +156,7 @@ Adjust before implementation:
 - wxLearn buttons should have one consistent shape, size, and label treatment.
 - Empty, stale, loading, and error states should look consistent across tabs.
 - Brand polish should never hide operational status. Freshness, source, and fallback state must remain visible where trust matters.
+## Adoption Status
+
+The shared appearance contract is `useAppChrome`, backed by `app/lib/theme/appAppearance.ts`.
+New or substantially revised UI must use its semantic colors plus `styles/theme.ts` spacing and radius tokens instead of route-local `rgba(...)` values. The Land location header and segmented controls are the first Phase 2 migration; adjacent screens will move incrementally to avoid appearance regressions.

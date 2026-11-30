@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 import TabBarIcon from '../../components/ui/TabBarIcon';
+import { theme } from '../../styles/theme';
 
 type Props = {
   locationTitle: string;      // e.g. "Phoenix, AZ"
@@ -23,56 +25,94 @@ export function TopLocationCard({
   wxLabEnabled,
 }: Props) {
   const OMNI_MARK = useMemo(() => require('../../assets/brand/omniwx-logo-transparent.png'), []);
+  const { chrome } = useAppChrome();
 
   return (
     <View style={styles.shell}>
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: chrome.card, borderColor: chrome.border }]}>
         {/* Row 1 */}
         <View style={styles.rowTop}>
           <View style={styles.brandRow}>
             <Image source={OMNI_MARK} style={styles.mark} resizeMode="contain" />
             <View>
-              <Text style={styles.kicker}>Current location</Text>
+              <Text style={[styles.kicker, { color: chrome.textSecondary }]}>Current location</Text>
             </View>
           </View>
 
           {/* Tertiary: Settings */}
           <Pressable
+            accessibilityLabel="Open settings"
+            accessibilityRole="button"
             onPress={() => router.push('/profile')}
             hitSlop={12}
-            style={styles.iconButton}
+            style={({ pressed }) => [
+              styles.iconButton,
+              { backgroundColor: chrome.pill, borderColor: chrome.border, opacity: pressed ? 0.78 : 1 },
+            ]}
           >
-            <TabBarIcon name="settings-outline" color="rgba(255,255,255,0.85)" />
+            <TabBarIcon name="settings-outline" color={chrome.textPrimary} />
           </Pressable>
         </View>
 
         {/* Row 2 (Primary CTA) */}
-        <Pressable onPress={onChangeLocation} style={styles.locationCta} hitSlop={6}>
-          <Text numberOfLines={1} style={styles.locationTitle}>
+        <Pressable
+          accessibilityLabel={`Change location, current ${locationTitle}`}
+          accessibilityRole="button"
+          onPress={onChangeLocation}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.locationCta,
+            { backgroundColor: chrome.cardStrong, borderColor: chrome.border, opacity: pressed ? 0.9 : 1 },
+          ]}
+        >
+          <Text numberOfLines={1} style={[styles.locationTitle, { color: chrome.textPrimary }]}>
             {locationTitle}
           </Text>
           <View style={styles.changeRow}>
-            <TabBarIcon name="location-outline" color="rgba(255,255,255,0.70)" />
-            <Text style={styles.changeText}>{locationSubtitle}</Text>
+            <TabBarIcon name="location-outline" color={chrome.textSecondary} />
+            <Text style={[styles.changeText, { color: chrome.textSecondary }]}>{locationSubtitle}</Text>
           </View>
         </Pressable>
 
         {/* Row 3 (Secondary actions) */}
         <View style={styles.actionsRow}>
-          <Pressable onPress={onSave} style={[styles.pill, saved && styles.pillOn]}>
+          <Pressable
+            accessibilityLabel={saved ? 'Remove saved location' : 'Save location'}
+            accessibilityRole="button"
+            accessibilityState={{ selected: Boolean(saved) }}
+            onPress={onSave}
+            style={({ pressed }) => [
+              styles.pill,
+              {
+                backgroundColor: saved ? chrome.pillActive : chrome.pill,
+                borderColor: saved ? chrome.borderStrong : chrome.border,
+                opacity: pressed ? 0.82 : 1,
+              },
+            ]}
+          >
             <TabBarIcon
               name={saved ? 'star' : 'star-outline'}
-              color={saved ? 'white' : 'rgba(255,255,255,0.85)'}
+              color={chrome.textPrimary}
             />
-            <Text style={styles.pillText}>{saved ? 'Saved' : 'Save'}</Text>
+            <Text style={[styles.pillText, { color: chrome.textPrimary }]}>{saved ? 'Saved' : 'Save'}</Text>
           </Pressable>
 
           <Pressable
+            accessibilityLabel={wxLabEnabled ? 'Disable wxLab' : 'Enable wxLab'}
+            accessibilityRole="button"
+            accessibilityState={{ selected: Boolean(wxLabEnabled) }}
             onPress={onWxLab}
-            style={[styles.pill, styles.pillPrimary, wxLabEnabled && styles.pillPrimaryOn]}
+            style={({ pressed }) => [
+              styles.pill,
+              {
+                backgroundColor: wxLabEnabled ? chrome.pillActive : chrome.primary,
+                borderColor: wxLabEnabled ? chrome.borderStrong : chrome.primaryBorder,
+                opacity: pressed ? 0.82 : 1,
+              },
+            ]}
           >
-            <TabBarIcon name="flask-outline" color="white" />
-            <Text style={[styles.pillText, { color: 'white' }]}>wxLab</Text>
+            <TabBarIcon name="flask-outline" color={chrome.textPrimary} />
+            <Text style={[styles.pillText, { color: chrome.textPrimary }]}>wxLab</Text>
           </Pressable>
         </View>
       </View>
@@ -82,16 +122,13 @@ export function TopLocationCard({
 
 const styles = StyleSheet.create({
   shell: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 10,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.sm,
   },
   card: {
-    borderRadius: 22,
-    padding: 14,
-    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderRadius: theme.radius.xl,
+    padding: theme.spacing.md,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
     overflow: 'hidden',
   },
 
@@ -103,12 +140,11 @@ const styles = StyleSheet.create({
   brandRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: theme.spacing.sm,
   },
   mark: { width: 38, height: 44 },
 
   kicker: {
-    color: 'rgba(255,255,255,0.72)',
     fontWeight: '900',
     letterSpacing: 0.4,
     fontSize: 12,
@@ -121,61 +157,41 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255,255,255,0.06)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
   },
 
   locationCta: {
-    marginTop: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 10,
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.sm,
     borderRadius: 18,
-    backgroundColor: 'rgba(0,0,0,0.12)',
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.10)',
   },
   locationTitle: {
-    color: 'white',
     fontWeight: '900',
     fontSize: 18,
     marginBottom: 6,
   },
-  changeRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  changeText: { color: 'rgba(255,255,255,0.70)', fontWeight: '800' },
+  changeRow: { flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs },
+  changeText: { fontWeight: '800' },
 
   actionsRow: {
-    marginTop: 12,
+    marginTop: theme.spacing.md,
     flexDirection: 'row',
-    gap: 10,
+    gap: theme.spacing.sm,
   },
   pill: {
     flex: 1,
     height: 44,
     borderRadius: 16,
-    paddingHorizontal: 12,
+    paddingHorizontal: theme.spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.06)',
+    gap: theme.spacing.sm,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
-  },
-  pillOn: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
-    borderColor: 'rgba(255,255,255,0.18)',
-  },
-  pillPrimary: {
-    backgroundColor: 'rgba(37, 99, 235, 0.72)',
-    borderColor: 'rgba(255,255,255,0.16)',
-  },
-  pillPrimaryOn: {
-    backgroundColor: 'rgba(72, 201, 176, 0.22)',
-    borderColor: 'rgba(109, 236, 198, 0.34)',
   },
   pillText: {
-    color: 'rgba(255,255,255,0.90)',
     fontWeight: '900',
   },
 });

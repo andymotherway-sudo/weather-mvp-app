@@ -67,6 +67,7 @@ const styles = StyleSheet.create({
     fontSize: 24,
     lineHeight: 29,
     fontWeight: '900',
+    fontVariant: ['tabular-nums'],
   },
   compactValue: {
     fontSize: 18,
