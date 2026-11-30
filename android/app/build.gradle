@@ -78,8 +78,22 @@ def releaseSigningRequested = gradle.startParameter.taskNames.any { taskName ->
     def normalizedTaskName = taskName.toLowerCase()
     normalizedTaskName.contains("bundlerelease") ||
         normalizedTaskName.contains("assemblerelease") ||
-        normalizedTaskName.contains("packagerelease")
+    normalizedTaskName.contains("packagerelease")
 }
+// MapTiler keys are public client tokens, but they still belong in the local
+// environment rather than source control. Native widgets need the same token
+// as the React map so their bitmap basemap cannot fall back to an unauthenticated
+// third-party tile endpoint.
+def mapTilerApiKey = System.getenv('EXPO_PUBLIC_MAPTILER_API_KEY') ?: ''
+if (!mapTilerApiKey) {
+    def envFile = rootProject.file('../.env')
+    if (envFile.exists()) {
+        def envProperties = new Properties()
+        envFile.withInputStream { envProperties.load(it) }
+        mapTilerApiKey = envProperties.getProperty('EXPO_PUBLIC_MAPTILER_API_KEY', '').trim()
+    }
+}
+def escapedMapTilerApiKey = mapTilerApiKey.replace('\\', '\\\\').replace('"', '\\"')
 if (releaseSigningRequested && !hasUploadKeystore) {
     throw new GradleException("Release signing is missing. Create android/signing/upload.properties with storeFile, storePassword, keyAlias, and keyPassword before building a release AAB/APK.")
 }
@@ -111,10 +125,11 @@ android {
         applicationId 'com.anonymous.weatherapp'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10323
-        versionName "1.1.305"
+        versionCode 10324
+        versionName "1.1.306"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
+        buildConfigField "String", "MAPTILER_API_KEY", "\"${escapedMapTilerApiKey}\""
     }
     signingConfigs {
         debug {

@@ -1,21 +1,21 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.305**
-Android version code: **10323**
-Track: **Google Play internal testing (published)**
+Release: **OMNIwx 1.1.306**
+Android version code: **10324**
+Track: **Google Play internal testing (candidate)**
 Date: **November 29, 2026**
 
-Publication verified through the Google Play Android Developer API: internal
-track release `OMNIwx 1.1.305`, version code `10323`, status `completed`.
-Physical-device installation and tester acceptance remain the final release
-gate.
+The currently published internal-track release is `OMNIwx 1.1.305`, version
+code `10323`, status `completed`. This `1.1.306` candidate has not yet been
+uploaded. Physical-device installation and tester acceptance remain the final
+release gate.
 
 ## Play Console Paste Notes
 
-Almanac now identifies whether a selected day is observed, forecast, or a
-seasonal normal. Its Today control clearly shows when the current date is
-already selected, and the header consolidates climate-station source, normal
-coverage, and freshness metadata to reduce narrow-screen crowding.
+Fixes the Current + Radar Android widget: its geographic base now uses the
+configured MapTiler source instead of a provider response that can display an
+API-key watermark. The Android widget picker now uses the real compact 2x2
+layout rather than cropping the expanded dashboard into a square.
 
 ## Tester Notes
 
@@ -29,11 +29,12 @@ Please focus on these areas:
   phone and a larger device. Confirm station/source metadata is readable,
   wraps without overlap, and all date controls remain reachable.
 
-- Add or resize the Current + Radar widget to its largest size. Confirm roads,
-  water, place labels, and political boundaries appear beneath the live radar
-  and stay geographically aligned as the saved location changes. A temporary
-  basemap failure must leave a dark background while live radar still renders;
-  it must not block the widget or affect foreground app responsiveness.
+- Add Current + Radar as a new 2x2 widget and resize it to larger dimensions.
+  Confirm the picker and the installed widget never crop the expanded
+  dashboard, no API-key watermark appears, and the geographic basemap stays
+  aligned with live radar as the saved location changes. A temporary basemap
+  failure must leave a dark background while live radar still renders; it must
+  not block the widget or affect foreground app responsiveness.
 - Add Current Conditions, Current + Radar, and Sky Score widgets for different
   saved locations. Confirm each refreshes with daily high/low, visibility, and
   hourly temperature context without a direct provider error; disable

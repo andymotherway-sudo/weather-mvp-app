@@ -55,7 +55,7 @@ private const val ACTIVE_PLACE_JSON = "activePlaceJson"
 private const val RAINVIEWER_TIMELINE_URL = "https://api.rainviewer.com/public/weather-maps.json"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
 private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
-private const val CARTO_DARK_RASTER_TEMPLATE = "https://a.basemaps.cartocdn.com/dark_all"
+private const val MAPTILER_DARK_RASTER_TEMPLATE = "https://api.maptiler.com/maps/dataviz-v4-dark"
 
 @Suppress("DEPRECATION")
 private fun widgetPrefs(context: Context) =
@@ -1210,9 +1210,9 @@ object OmniwxWidgetData {
       val centerTileY = floor(center.y).toInt()
       val tileMax = 1 shl zoom
 
-      // CARTO supplies the same dark geographic context used by the app's
-      // MapLibre maps. Keep it below the transparent RainViewer tiles so the
-      // widget remains an honest radar image, not a synthetic weather board.
+      // Keep configured MapTiler geography below the transparent RainViewer
+      // tiles. If the app was built without its public MapTiler token, skip
+      // the basemap rather than rendering an error or API-key watermark.
       val basemapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         alpha = 232
       }
@@ -1470,9 +1470,15 @@ object OmniwxWidgetData {
         ?.let { return it.bitmap }
     }
 
-    // @2x matches the 512px RainViewer tile footprint, so Web Mercator tile
-    // coordinates line up exactly without scaling a separate map projection.
-    val tile = fetchBitmap("$CARTO_DARK_RASTER_TEMPLATE/$zoom/$tileX/$tileY@2x.png") ?: return null
+    val apiKey = BuildConfig.MAPTILER_API_KEY.trim()
+    if (apiKey.isBlank()) return null
+
+    // MapTiler's standard 256px raster tile uses the same Web Mercator
+    // coordinates as RainViewer. Drawing it into the 512px footprint keeps
+    // both layers registered without ever accepting an HTML/provider error as
+    // a bitmap.
+    val encodedKey = Uri.encode(apiKey)
+    val tile = fetchBitmap("$MAPTILER_DARK_RASTER_TEMPLATE/$zoom/$tileX/$tileY.png?key=$encodedKey") ?: return null
     synchronized(radarBasemapTileCache) {
       radarBasemapTileCache[cacheKey] = CachedRadarBasemapTile(now, tile)
       radarBasemapTileCache.entries

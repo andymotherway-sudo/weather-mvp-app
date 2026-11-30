@@ -8,25 +8,30 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- `1.1.305` / Android version code `10323` is published to Google Play's
-  internal-testing track for Almanac selected-date clarity and compact
-  source/freshness metadata. No Worker deployment, D1 migration, radar
-  publisher change, entitlement change, or production configuration change is
-  part of it. Physical-device acceptance remains required before broader
-  release consideration.
+- `1.1.306` / Android version code `10324` is the pending app-only internal
+  candidate for the Current + Radar widget correction. It replaces the
+  unauthenticated raster source with the configured MapTiler source and gives
+  Android's widget picker the actual compact 2x2 layout. No Worker deployment,
+  D1 migration, radar publisher change, entitlement change, or production
+  configuration change is part of it. Physical-device acceptance remains
+  required before broader release consideration.
 - Its signed production-targeted AAB was built on November 30, 2026 and embeds
   the production Worker URL. Read-only production health, radar-frame, and
   radar-backend probes returned `200`; owned publishing remains disabled and
   Level III freshness remains intentionally stale while its publisher is paused.
-- `1.1.304` / Android version code `10322` is superseded on the internal track
-  by `1.1.305` / `10323`.
-- This app-only widget update adds a real dark geographic basemap beneath the
-  Current + Radar widget's transparent RainViewer tiles. CARTO raster tiles use
-  the same Web Mercator coordinates and 512px footprint as the radar tiles, so
-  roads, water, place labels, and political boundaries align with precipitation.
-  Basemap tiles are cached for 30 minutes inside the isolated widget process;
-  they do not call Open-Meteo or the OMNIwx Worker and a failed basemap fetch
-  leaves the existing dark radar background intact.
+- `1.1.305` / Android version code `10323` remains the currently published
+  internal build and is superseded by the pending `1.1.306` / `10324` candidate.
+- The `1.1.305` Current + Radar widget is not accepted for device validation:
+  its direct CARTO raster endpoint can return an API-key error image, and its
+  launcher metadata previews the expanded layout in a compact 2x2 slot. The
+  next app-only candidate replaces that source and corrects the compact
+  metadata before another device test.
+- The Current + Radar widget basemap uses the app's configured MapTiler public
+  token beneath transparent RainViewer tiles. It shares their Web Mercator
+  coordinates, is cached for 30 minutes in the isolated widget process, and
+  never calls Open-Meteo or the OMNIwx Worker. A build without the token leaves
+  a clean dark radar surface rather than rendering a provider error or API-key
+  watermark.
 - This app-only release moves launcher-widget rendering into an isolated Android
   process. Widget bitmap decoding, radar work, network fetches, and scheduled
   refreshes no longer share OMNIwx's React Native heap or worker threads.
