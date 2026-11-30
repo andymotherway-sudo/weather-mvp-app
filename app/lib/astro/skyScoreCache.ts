@@ -37,6 +37,14 @@ function pct(value: number | null | undefined) {
 }
 
 function bestCloudHour(forecast: LocationAstroForecast) {
+  // The cloud profile must describe the advertised observing window, not an
+  // arbitrary hour that happens to share its rounded peak score.
+  const bestStart = forecast.bestStartTime;
+  if (bestStart) {
+    const canonicalHour = forecast.tonightHours.find((hour) => hour.time === bestStart);
+    if (canonicalHour) return canonicalHour;
+  }
+
   const targetScore = forecast.peakScore;
   return (
     forecast.tonightHours.find((hour) => hour.score === targetScore) ??

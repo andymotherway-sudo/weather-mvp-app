@@ -68,21 +68,13 @@ async function fetchTidePredictions(
       predictions,
     };
   } catch {
-    // Keep the tide card usable for stations without NOAA predictions or during provider outages.
-    const baseDate = new Date(yyyy, now.getMonth(), now.getDate());
-    const makeTime = (hours: number) =>
-      new Date(baseDate.getTime() + hours * 60 * 60 * 1000).toISOString();
-
+    // A plausible-looking tide curve is worse than an unavailable state. The
+    // caller already renders an empty prediction set without claiming a tide.
     return {
-      stationName: station.name + ' (mock tides)',
+      stationName: station.name,
       latitude: station.latitude,
       longitude: station.longitude,
-      predictions: [
-        { time: makeTime(2), type: 'H', height: 4.3 },
-        { time: makeTime(8), type: 'L', height: 0.7 },
-        { time: makeTime(14), type: 'H', height: 4.1 },
-        { time: makeTime(20), type: 'L', height: 0.5 },
-      ],
+      predictions: [],
     };
   }
 }

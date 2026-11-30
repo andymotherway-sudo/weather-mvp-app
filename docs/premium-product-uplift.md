@@ -44,8 +44,8 @@ The following work already exists and should be extended rather than rebuilt:
 
 | ID | Product area | Problem and evidence | Priority | Proposed improvement | Dependencies | Acceptance criteria | Test requirements | Status | Completion evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| P0-01 | Almanac | **Confirmed:** `app/(tabs)/almanac.tsx` permits dates beyond forecast coverage but presents them through the same brief; the Today control has no selected state and data mode is implicit. **Validate:** reported duplicated/overlapping metadata on narrow devices. | P0 | Make selected-day mode, date range, and Today state explicit; consolidate repeated metadata and constrain narrow layouts. | Existing records, normals, and forecast hooks. | Every selected date identifies Observed, Forecast, or Seasonal normal; Today restores the current date; no overlap at 320dp or 1.5x text. | Type check, lint, small/large Android screenshots, 1.0x/1.3x/1.5x font scale. | In progress | Pending code/test/device evidence. |
-| P0-02 | Data integrity | **Confirmed:** Sky Score, marine, aviation, and almanac have multiple independent derived-data paths; domain limitations are scattered across feature copy. | P0 | Inventory formulas, sources, rounding, freshness, missing-data behavior, and safety claims in one defensible data-contract audit. | Provider contracts and existing feature guides. | Every derived metric has source, formula/heuristic status, units, rounding, and unavailable behavior documented. | Unit tests for pure calculations; fixture tests for missing/stale values. | Planned | None. |
+| P0-01 | Almanac | **Confirmed:** `app/(tabs)/almanac.tsx` permits dates beyond forecast coverage but presents them through the same brief; the Today control has no selected state and data mode is implicit. **Validate:** reported duplicated/overlapping metadata on narrow devices. | P0 | Make selected-day mode, date range, and Today state explicit; consolidate repeated metadata and constrain narrow layouts. | Existing records, normals, and forecast hooks. | Every selected date identifies Observed, Forecast, or Seasonal normal; Today restores the current date; no overlap at 320dp or 1.5x text. | Type check, lint, small/large Android screenshots, 1.0x/1.3x/1.5x font scale. | Owner accepted; device QA pending | Owner accepted November 29, 2026. Automated checks passed; representative device/font-scale evidence remains an acceptance record. |
+| P0-02 | Data integrity | **Confirmed:** Sky Score, marine, aviation, and almanac have multiple independent derived-data paths; domain limitations are scattered across feature copy. | P0 | Inventory formulas, sources, rounding, freshness, missing-data behavior, and safety claims in one defensible data-contract audit. | Provider contracts and existing feature guides. | Every derived metric has source, formula/heuristic status, units, rounding, and unavailable behavior documented. | Unit tests for pure calculations; fixture tests for missing/stale values. | In progress | Initial source-backed contract in `docs/derived-data-contract.md`; synthetic NOAA tide fallback removed and Sky Score widget cloud hour aligned to the best window. |
 | P0-03 | Maps and radar | **Confirmed:** Maps/GeoColor physical-device acceptance is still open; owned radar writers and schedules are intentionally paused. | P0 | Close release-device acceptance and perform only contained, no-write radar reliability checks. | [full-release-path.md](full-release-path.md), [radar-cost-safety-runbook.md](radar-cost-safety-runbook.md). | Real-device evidence covers cold start, resume, imagery freshness, fallback, sharpness, and source labels; no writer/schedule changes. | Play-installed Android test on normal and constrained networks. | Blocked on device evidence | 1.1.304 is on internal testing; installation acceptance remains open. |
 | P0-04 | Cross-screen readability | **Validate:** screenshots and prior feedback report edge crowding, clipping, and low contrast over animated backgrounds. | P0 | Establish a visual QA matrix and fix reproduced edge, contrast, timestamp, and unit defects through shared primitives first. | Device/emulator screenshot harness. | No clipped text or unreachable controls at target font scales and safe areas. | Android small/large screen and font-scale sweep. | Planned | None. |
 | P1-01 | Design system | **Confirmed:** `docs/brand-style-guide.md` records repeated route-local colors, spacing, radii, and component variants. | P1 | Migrate touched screens incrementally to semantic tokens and shared headers, metric tiles, chips, charts, and status states. | Theme and component APIs. | New/refined work uses shared tokens; no visual regression in appearance modes. | Type check, lint, before/after screenshots. | Planned | Existing shared components documented. |
@@ -60,15 +60,13 @@ The following work already exists and should be extended rather than rebuilt:
 
 ## Highest-Value Next Work
 
-1. **P0-01:** make Almanac date mode and Today behavior unambiguous, then test
-   narrow/large layouts.
-2. **P0-02:** audit derived metric contracts and remove any reassuring missing
+1. **P0-02:** complete the derived metric contract and remove any reassuring missing
    defaults or unsupported certainty claims.
-3. **P0-03:** finish Play-installed Maps/GeoColor acceptance without changing
+2. **P0-03:** finish Play-installed Maps/GeoColor acceptance without changing
    radar publishing state.
-4. **P0-04:** create a repeatable visual/device acceptance matrix and resolve
+3. **P0-04:** create a repeatable visual/device acceptance matrix and resolve
    reproduced shared readability defects.
-5. **P1-03:** prepare Maps Explore/Animate/Inspect specifications for owner
+4. **P1-03:** prepare Maps Explore/Animate/Inspect specifications for owner
    approval; do not change navigation or information architecture yet.
 
 ## Progress Log
@@ -84,6 +82,16 @@ The following work already exists and should be extended rather than rebuilt:
 - `npx tsc --noEmit`, `npm run lint -- --quiet`, and `git diff --check` pass.
 - Status remains **in progress** until 320dp, large-screen, and 1.0x/1.3x/1.5x
   Android font-scale screenshots verify the reported overlap is resolved.
+
+### November 29, 2026 - P0-02 Derived-data contract
+
+- Added `docs/derived-data-contract.md` as the code-backed contract for Sky
+  Score, marine, aviation, and Almanac source, derivation, rounding, freshness,
+  unavailable-state, and safety behavior.
+- Removed fabricated NOAA tide fallback values. A failed tide request now has an
+  explicit unavailable state instead of a realistic-looking synthetic curve.
+- Aligned Sky Score widget cloud layers to the advertised best observing-window
+  hour where that canonical timestamp is available.
 
 ## Decisions Requiring Owner Approval
 

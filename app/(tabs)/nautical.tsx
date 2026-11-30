@@ -1504,7 +1504,7 @@ export default function NauticalScreen() {
           <Card style={styles.mainCard}>
             <Text style={styles.sectionLabel}>{"Today's Tides"}</Text>
 
-            {predictions.map((p) => (
+            {predictions.length ? predictions.map((p) => (
               <View key={p.time} style={styles.simpleRow}>
                 <Text style={styles.tideType}>
                   {p.type === 'H' ? 'High Tide' : 'Low Tide'}
@@ -1513,7 +1513,9 @@ export default function NauticalScreen() {
                 <Text style={styles.tideValue}>{p.height.toFixed(1)} ft</Text>
                 <Text style={styles.tideTime}>{formatTime(p.time)}</Text>
               </View>
-            ))}
+            )) : (
+              <Text style={styles.tideUnavailable}>NOAA tide predictions are unavailable for this station right now.</Text>
+            )}
 
             <Text style={styles.updatedText}>
               Updated {formatTime(data.generatedAt)}
@@ -1525,7 +1527,7 @@ export default function NauticalScreen() {
           <Card style={styles.mainCard}>
             <Text style={styles.sectionLabel}>Tide Predictions (wxLab)</Text>
 
-            {predictions.map((p) => (
+            {predictions.length ? predictions.map((p) => (
               <View key={p.time} style={styles.nerdyRow}>
                 <Text style={styles.nerdyLine}>
                   <Text style={styles.nerdyValue}>
@@ -1535,7 +1537,9 @@ export default function NauticalScreen() {
                   <Text style={styles.nerdyValue}>{p.height.toFixed(2)} ft</Text>
                 </Text>
               </View>
-            ))}
+            )) : (
+              <Text style={styles.nerdyLine}>No NOAA tide predictions are available for this station right now.</Text>
+            )}
 
             <Text style={styles.updatedText}>
               Generated at {new Date(data.generatedAt).toLocaleString()}
@@ -1734,6 +1738,11 @@ const styles = StyleSheet.create({
   },
   tideTime: {
     color: theme.colors.textSecondary,
+  },
+  tideUnavailable: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
   },
   nerdyRow: {
     marginBottom: theme.spacing.sm,
