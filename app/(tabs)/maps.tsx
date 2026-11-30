@@ -4188,12 +4188,11 @@ export default function MapsScreen() {
 
   const accentBg = getViewAccent(String(state.viewId));
   const activeOverlayCount = activeLayerSummary.count ?? 0;
-  const boundaryReliefTone =
-    goesEastIrEnabled
-      ? 'orange'
-      : cloudsEnabled || goesTrueColorEnabled
-        ? 'teal'
-        : null;
+  // GOES images are projected separately from MapLibre's Web Mercator map.
+  // A vector border painted above them therefore looks crisp but can be
+  // geographically displaced. Keep the live map honest until its satellite
+  // compositor owns the same reprojection used by the export renderer.
+  const boundaryReliefTone = null;
 
   const overlaySummaryText = activeLayerSummary.hasActiveLayers
     ? activeLayerSummary.subtitle ?? simpleStatus

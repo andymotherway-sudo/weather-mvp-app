@@ -15,7 +15,10 @@ release gate.
 Fixes the Current + Radar Android widget: its geographic base now uses the
 configured MapTiler source instead of a provider response that can display an
 API-key watermark. The Android widget picker now uses the real compact 2x2
-layout rather than cropping the expanded dashboard into a square.
+layout rather than cropping the expanded dashboard into a square. Corrects
+live satellite maps by removing a separate vector-border overlay that could
+misregister against geostationary imagery; exported videos retain their
+projection-correct label-free boundaries.
 
 ## Tester Notes
 

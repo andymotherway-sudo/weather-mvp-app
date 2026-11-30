@@ -11,10 +11,13 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 - `1.1.306` / Android version code `10324` is the pending app-only internal
   candidate for the Current + Radar widget correction. It replaces the
   unauthenticated raster source with the configured MapTiler source and gives
-  Android's widget picker the actual compact 2x2 layout. No Worker deployment,
-  D1 migration, radar publisher change, entitlement change, or production
-  configuration change is part of it. Physical-device acceptance remains
-  required before broader release consideration.
+  Android's widget picker the actual compact 2x2 layout. It also removes the
+  misregistered live-screen vector border overlay from geostationary satellite
+  imagery; the export compositor retains its separately projection-correct
+  label-free boundaries. No Worker deployment, D1 migration, radar publisher
+  change, entitlement change, or production configuration change is part of
+  it. Physical-device acceptance remains required before broader release
+  consideration.
 - Its signed production-targeted AAB was built on November 30, 2026 and embeds
   the production Worker URL. Read-only production health, radar-frame, and
   radar-backend probes returned `200`; owned publishing remains disabled and
