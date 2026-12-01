@@ -212,6 +212,20 @@ Please focus on these areas:
 
 ## Built Artifact Evidence
 
+### `1.1.307` Artifact
+
+- Built successfully with `npm run build:android:prod` on December 1, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170886951` bytes. Build timestamp: `2026-12-01T23:40:37Z`.
+- SHA-256: `50C6035C930E7DE3060C71BD68886D4FBDBD7E4A12F4494BDA62E51514F8CB98`
+- Embedded configuration confirms app version `1.1.307`, Android version code
+  `10325`, build label `internal-test-aab-10325`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+- Read-only production `/v1/health` and `/v1/radar/backend/status` probes
+  returned `200` before the build. This remains an app-only release: D1 writes,
+  MRMS maintenance, and radar publishers were not enabled or changed.
+
 ### `1.1.305` Artifact
 
 - Built successfully with the forced Gradle release task on November 30, 2026.

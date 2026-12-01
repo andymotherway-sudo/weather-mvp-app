@@ -8,13 +8,18 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- `1.1.307` / Android version code `10325` is the pending app-only internal
+- `1.1.307` / Android version code `10325` is the built app-only internal
   candidate for the Phase 2 design-system migration. It standardizes shared
   content surfaces and Land controls across Classic, Gray Scale, and High
-  Contrast while preserving data sources and Maps behavior. No Worker
-  deployment, D1 migration, radar publisher change, entitlement change, or
-  production configuration change is part of it. Physical-device visual
-  acceptance remains required before broader release consideration.
+  Contrast while preserving data sources and Maps behavior. The signed
+  production-targeted AAB was built on December 1, 2026: `170886951` bytes,
+  SHA-256 `50C6035C930E7DE3060C71BD68886D4FBDBD7E4A12F4494BDA62E51514F8CB98`.
+  Its embedded configuration resolves the production Worker URL, build label
+  `internal-test-aab-10325`, and version code `10325`; its upload certificate
+  matches prior releases. No Worker deployment, D1 migration, radar publisher
+  change, entitlement change, or production configuration change is part of
+  it. Physical-device visual acceptance remains required before broader
+  release consideration.
 
 - `1.1.306` / Android version code `10324` is the pending app-only internal
   candidate for the Current + Radar widget correction. It replaces the
