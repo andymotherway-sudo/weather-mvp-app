@@ -1,28 +1,34 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.306**
-Android version code: **10324**
+Release: **OMNIwx 1.1.307**
+Android version code: **10325**
 Track: **Google Play internal testing (candidate)**
-Date: **November 29, 2026**
+Date: **December 1, 2026**
 
 The currently published internal-track release is `OMNIwx 1.1.305`, version
-code `10323`, status `completed`. This `1.1.306` candidate has not yet been
-uploaded. Physical-device installation and tester acceptance remain the final
-release gate.
+code `10323`, status `completed`. Earlier `1.1.306` / `10324` candidate work
+has not been uploaded. This `1.1.307` candidate supersedes it. Physical-device
+installation and tester acceptance remain the final release gate.
 
 ## Play Console Paste Notes
 
-Fixes the Current + Radar Android widget: its geographic base now uses the
-configured MapTiler source instead of a provider response that can display an
-API-key watermark. The Android widget picker now uses the real compact 2x2
-layout rather than cropping the expanded dashboard into a square. Corrects
-live satellite maps by removing a separate vector-border overlay that could
-misregister against geostationary imagery; exported videos retain their
-projection-correct label-free boundaries.
+Completes the Phase 2 app design-system migration. Shared cards, glass
+overlays, status cards, Land controls, conditions, atmospheric metrics, and
+insight surfaces now use the same appearance contract in Classic, Gray Scale,
+and High Contrast. Numeric metrics use tabular figures, and visual elevation is
+tokenized without changing map/export behavior or data sources.
 
 ## Tester Notes
 
 Please focus on these areas:
+
+- In Land, compare Classic, Gray Scale, and High Contrast. Confirm the location
+  header, saved-location controls, mode selectors, condition strip, atmospheric
+  metrics, insight card, loading state, and unavailable state remain legible
+  over both quiet and bright animated backgrounds.
+- At 1.0x, 1.3x, and 1.5x Android font scale, confirm those same Land controls
+  do not clip, overlap, or lose touch targets on a narrow phone and a larger
+  Android device.
 
 - In Almanac, use the previous/next buttons and a horizontal swipe to move
   across observed, forecast, and seasonal-normal dates. Confirm the visible
@@ -135,8 +141,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.305`
-- Android version code: `10323`
+- App version: `1.1.307`
+- Android version code: `10325`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`

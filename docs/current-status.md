@@ -1,12 +1,20 @@
 # OMNIwx Current Status
 
-Release preparation updated: November 29, 2026 (Arizona time).
+Release preparation updated: December 1, 2026 (Arizona time).
 Infrastructure observations below retain their original verification scope unless noted.
 
 This is the factual operating snapshot. It is not a backlog. For priority and
 sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
+
+- `1.1.307` / Android version code `10325` is the pending app-only internal
+  candidate for the Phase 2 design-system migration. It standardizes shared
+  content surfaces and Land controls across Classic, Gray Scale, and High
+  Contrast while preserving data sources and Maps behavior. No Worker
+  deployment, D1 migration, radar publisher change, entitlement change, or
+  production configuration change is part of it. Physical-device visual
+  acceptance remains required before broader release consideration.
 
 - `1.1.306` / Android version code `10324` is the pending app-only internal
   candidate for the Current + Radar widget correction. It replaces the
