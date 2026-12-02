@@ -1,6 +1,6 @@
 # UI Consistency Audit
 
-Last reviewed: November 14, 2026
+Last reviewed: December 1, 2026
 
 ## Scope
 
@@ -8,13 +8,14 @@ This audit covers every user-facing Expo route in `app/` and the shared controls
 
 ## Shared Standards
 
-- Use `OmniStatusCard` for loading, error, empty, unavailable, and informational states. Unsupported or not-configured data is `unavailable`, not a failure.
+- Use `OmniStatusCard` for loading, error, empty, unavailable, stale, and informational states. Unsupported or not-configured data is `unavailable`, not a failure; data whose provider reports an aged result is `stale`.
+- Use `OmniSourceMeta` for source, update-time, and provider-supplied freshness metadata. Do not infer freshness from a label or fabricate an update time.
 - Use `ModeToggle` for Simple and wxLab mode selection instead of screen-specific segmented controls.
 - Give interactive controls an accessible role, descriptive label, selected or disabled state where applicable, and a practical touch target.
 - Keep free weather available without an account and represent premium access through the centralized entitlement layer.
 - Preserve map state across normal tab changes. Product changes must not silently reset the user's camera.
 - Label stale, missing, fallback, or provider-unavailable data honestly. Never present it as current.
-- Keep source, update-time, and freshness language consistent within each feature family.
+- Keep source, update-time, and freshness language consistent within each feature family, and keep bottom sheets bounded above navigation with one vertical scroll owner.
 
 ## Route Acceptance Matrix
 
@@ -41,7 +42,9 @@ This audit covers every user-facing Expo route in `app/` and the shared controls
 
 ### Completed in code
 
-- A reusable status-state component now replaces divergent error boxes and indefinite blank/loading screens in the highest-traffic routes.
+- Reusable status, source/freshness, and chip primitives now replace divergent error boxes, provenance rows, and repeated pill controls in the highest-traffic routes.
+- Shared typography now distinguishes screen, section, card, metadata, and tabular-number roles; shared state colors distinguish good, fair, danger, stale, and informational conditions.
+- Sky Details and Storm Scope are map-first, bounded above the tab bar, and disclose secondary controls instead of opening as a full, unwieldy scrolling console.
 - Simple/wxLab selection is presented consistently on Land and Hourly and can be reused by other feature families.
 - Maps no longer opt into automatic unmounting when another tab is selected, reducing unnecessary camera and loading resets.
 - Map, aviation, onboarding, and profile controls received targeted accessibility semantics without changing their core workflows.
@@ -69,6 +72,6 @@ This audit covers every user-facing Expo route in `app/` and the shared controls
 
 1. Run the device acceptance checklist and record screenshots plus failures by route.
 2. Profile Maps imagery loading and animation on a release build before making further visual changes.
-3. Migrate specialty-route state panels to `OmniStatusCard` as those routes receive feature work.
-4. Add visual regression coverage for the shared status card and mode control when a stable screenshot-test harness is available.
+3. Capture Samsung One UI evidence for the shared status/source components, Hourly, Marine, Aviation, Space Weather, and map drawers at 1.0x, 1.3x, and 1.5x font scales.
+4. Add visual regression coverage for the shared status, source, and mode controls when a stable screenshot-test harness is available.
 5. Address only verified spacing or hierarchy defects; avoid broad redesigns that could destabilize working domain features.

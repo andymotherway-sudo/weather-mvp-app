@@ -1,5 +1,5 @@
 import React, { ReactNode } from 'react';
-import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, Text, TextStyle, ViewStyle } from 'react-native';
 import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 import { theme } from '../../styles/theme';
 
@@ -11,9 +11,10 @@ type OmniChipProps = {
   size?: 'compact' | 'default';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
+  labelStyle?: StyleProp<TextStyle>;
 };
 
-export function OmniChip({ label, active = false, disabled = false, icon, size = 'default', onPress, style }: OmniChipProps) {
+export function OmniChip({ label, active = false, disabled = false, icon, size = 'default', onPress, style, labelStyle }: OmniChipProps) {
   const { chrome } = useAppChrome();
 
   return (
@@ -34,7 +35,7 @@ export function OmniChip({ label, active = false, disabled = false, icon, size =
       ]}
     >
       {icon}
-      <Text style={[styles.label, size === 'compact' ? styles.compactLabel : null, { color: active ? chrome.textPrimary : chrome.textSecondary }]}>
+      <Text style={[styles.label, size === 'compact' ? styles.compactLabel : null, { color: active ? chrome.textPrimary : chrome.textSecondary }, labelStyle]}>
         {label}
       </Text>
     </Pressable>

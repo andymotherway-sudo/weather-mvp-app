@@ -23,9 +23,9 @@ import {
   type ExplainPayload,
 } from '../../components/common/NerdyExplainModal';
 import { OmniChip } from '../../components/common/OmniChip';
-import { OmniFreshnessBadge } from '../../components/common/OmniFreshnessBadge';
 import { OmniMetricTile } from '../../components/common/OmniMetricTile';
 import { OmniSectionHeader } from '../../components/common/OmniSectionHeader';
+import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
 
 import { usePlace } from '../context/PlaceContext';
@@ -948,13 +948,14 @@ export default function SolarScreen() {
       <View style={themedCard}>
         <Text style={styles.cardTitle}>Source Freshness</Text>
         {sources.map((source) => (
-          <View key={source.id} style={styles.sourceRow}>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.sourceLabel}>{source.label}</Text>
-              <Text style={styles.smallText}>{source.provider}</Text>
-            </View>
-            <OmniFreshnessBadge freshness={source.freshness} ageMinutes={source.ageMinutes} />
-          </View>
+          <OmniSourceMeta
+            key={source.id}
+            source={source.label}
+            updated={source.provider}
+            freshness={source.freshness}
+            ageMinutes={source.ageMinutes}
+            style={styles.sourceRow}
+          />
         ))}
       </View>
     );
@@ -2523,11 +2524,6 @@ const styles = StyleSheet.create({
     marginTop: 10,
     borderTopWidth: 1,
     borderTopColor: 'rgba(255,255,255,0.08)',
-  },
-  sourceLabel: {
-    color: '#E5E7EB',
-    fontSize: 13,
-    fontWeight: '900',
   },
   marsMetricRow: {
     flexDirection: 'row',

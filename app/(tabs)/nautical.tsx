@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Mode, ModeToggle } from '../../components/common/ModeToggle';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
+import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { AnimatedPageBackground } from '../../components/backgrounds/AnimatedPageBackground';
 import { Card } from '../../components/layout/Card';
 import { theme } from '../../styles/theme';
@@ -1257,14 +1258,11 @@ export default function NauticalScreen() {
               </Text>
             )}
 
-            <Text style={styles.updatedText}>
-              {observedTs
-                ? `Observed ${new Date(observedTs).toLocaleTimeString()}`
-                : 'Observation time unknown'}
-            </Text>
-
             <Text style={styles.simpleMeta}>{seaRisk.text}</Text>
-            <Text style={styles.updatedText}>Source: {sourceLabel}</Text>
+            <OmniSourceMeta
+              source={sourceLabel}
+              updated={observedTs ? `Observed ${new Date(observedTs).toLocaleTimeString()}` : 'Observation time unknown'}
+            />
           </Card>
         )}
 

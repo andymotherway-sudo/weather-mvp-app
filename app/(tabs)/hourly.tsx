@@ -26,6 +26,7 @@ import WeatherVideoBackground from '../../components/background/WeatherVideoBack
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
 import { ModeToggle } from '../../components/common/ModeToggle';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
+import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { HourlyCharts72h } from '../../components/land/HourlyCharts72h';
 import { NerdyHourlyTimeline } from '../../components/land/NerdyHourlyTimeline';
 import { PremiumWeatherIcon } from '../../components/weather/PremiumWeatherIcon';
@@ -933,11 +934,10 @@ function HourlyWithCoords({
           </View>
         </View>
 
-        {forecastTimeZone ? (
-          <Text style={styles.updatedText}>
-            Times shown for {tzLabel ?? forecastTimeZone} ({forecastTimeZone})
-          </Text>
-        ) : null}
+        <OmniSourceMeta
+          source={`Forecast model: ${modelLabel}`}
+          updated={forecastTimeZone ? `Times shown for ${tzLabel ?? forecastTimeZone} (${forecastTimeZone})` : null}
+        />
       </View>
 
       {!wxLab ? <Text style={styles.sectionLead}>Next 72 hours</Text> : null}
@@ -1373,8 +1373,6 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: 'rgba(255,255,255,0.92)',
   },
-
-  updatedText: { ...typography.small, marginTop: theme.spacing.md, opacity: 0.6, fontWeight: '700' },
 
   chartBlock: {
     marginBottom: theme.spacing.sm,

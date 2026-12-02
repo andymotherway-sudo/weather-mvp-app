@@ -11,9 +11,10 @@ import {
 
 import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 import { theme } from '../../styles/theme';
+import { typography } from '../../styles/typography';
 import { Card } from '../layout/Card';
 
-export type OmniStatusTone = 'loading' | 'error' | 'empty' | 'unavailable' | 'info';
+export type OmniStatusTone = 'loading' | 'error' | 'empty' | 'unavailable' | 'stale' | 'info';
 
 type OmniStatusCardProps = {
   tone: OmniStatusTone;
@@ -32,6 +33,7 @@ const TONE_COLORS: Record<OmniStatusTone, string> = {
   error: theme.semantic.state.danger,
   empty: '#94A3B8',
   unavailable: theme.semantic.state.stale,
+  stale: theme.semantic.state.stale,
   info: theme.semantic.state.info,
 };
 
@@ -143,14 +145,12 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   title: {
-    fontSize: 15,
-    lineHeight: 20,
+    ...typography.cardTitle,
     fontWeight: '900',
   },
   message: {
     marginTop: 3,
-    fontSize: 12,
-    lineHeight: 17,
+    ...typography.meta,
     fontWeight: '600',
   },
   actions: {
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.sm,
   },
   actionText: {
-    fontSize: 13,
+    ...typography.meta,
     fontWeight: '900',
   },
 });

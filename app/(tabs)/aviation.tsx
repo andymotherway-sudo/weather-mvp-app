@@ -8,6 +8,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { Glass } from '../../components/common/Glass';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
+import { OmniChip } from '../../components/common/OmniChip';
 import { AnimatedPageBackground } from '../../components/backgrounds/AnimatedPageBackground';
 import { Card } from '../../components/layout/Card';
 import type { Region } from '../../components/maps/MapRenderer';
@@ -1168,8 +1169,8 @@ export default function AviationScreen() {
   );
 }
 function Label({ text }: { text: string }) { return <Text style={s.label}>{text}</Text>; }
-function Seg({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: active }} onPress={onPress} style={[s.seg, active ? s.segOn : null]}><Text style={[s.segText, active ? s.segTextOn : null]}>{label}</Text></Pressable>; }
-function Learn({ label, onPress }: { label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityLabel={`Learn about ${label}`} onPress={onPress} style={s.learn}><Text style={s.learnText}>{label}</Text></Pressable>; }
+function Seg({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) { return <OmniChip label={label} active={active} onPress={onPress} style={[s.seg, active ? s.segOn : null]} labelStyle={[s.segText, active ? s.segTextOn : null]} />; }
+function Learn({ label, onPress }: { label: string; onPress: () => void }) { return <OmniChip label={label} size="compact" onPress={onPress} style={s.learn} labelStyle={s.learnText} />; }
 function Primary({ label, onPress, loading }: { label: string; onPress: () => void; loading: boolean }) { return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: loading, busy: loading }} onPress={onPress} disabled={loading} style={[s.primary, loading ? s.dim : null]}>{loading ? <ActivityIndicator color="white" /> : <Text style={s.primaryText}>{label}</Text>}</Pressable>; }
 function Secondary({ label, onPress }: { label: string; onPress: () => void }) { return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={s.secondary}><Text style={s.secondaryText}>{label}</Text></Pressable>; }
 function Stat({ label, value }: { label: string; value: string }) { return <Glass style={s.stat}><Text style={s.statLabel}>{label}</Text><Text style={s.statValue}>{value}</Text></Glass>; }
