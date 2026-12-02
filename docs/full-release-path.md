@@ -18,6 +18,13 @@ The October 9 build failed in Java's selector socket setup before app compilatio
 
 After a successful bundle build, verify the actual AAB's embedded `base/assets/app.config`, native version metadata, and upload signing certificate against the previous release. Record the artifact timestamp/hash. An older AAB at the expected filename does not prove the current build succeeded.
 
+If the bundle timestamp changes but its embedded config still contains the prior
+version, version code, build label, or API environment, reject the artifact.
+This indicates Expo config generation was incorrectly reused by Gradle. Only in
+that verified case, rerun the production bundle once with `--rerun-tasks`, then
+repeat the embedded-config verification. Do not use `--rerun-tasks` as routine
+release hygiene.
+
 Freeze application/native source files while a release build is running. Capture
 the build process exit status and final log; a resident Gradle daemon alone is not
 evidence that a build is active or stalled. Do not routinely use `--rerun-tasks`

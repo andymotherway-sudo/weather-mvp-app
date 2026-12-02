@@ -8,18 +8,28 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
-- `1.1.307` / Android version code `10325` is the built app-only internal
-  candidate for the Phase 2 design-system foundation. It standardizes shared
-  content surfaces and Land controls across Classic, Gray Scale, and High
-  Contrast while preserving data sources and Maps behavior. The signed
+- `1.1.308` / Android version code `10326` is the pending app-only internal
+  candidate for the completed Phase 2 code pass. It standardizes typography,
+  source/freshness metadata, stale states, and compact chip behavior across
+  Hourly, Marine, Aviation, and Space Weather, while bounding Sky Details and
+  Storm Scope above navigation. No Worker deployment, D1 migration, radar
+  publisher change, entitlement change, or production configuration change is
+  part of it. Its signed production-targeted AAB was built on December 1, 2026:
+  `170887373` bytes, SHA-256
+  `5612256DE082A6394DC6F8D4817F90D5C4B09591C663BD0025383496F8C8642C`.
+  Its embedded configuration resolves the production Worker URL, build label
+  `internal-test-aab-10326`, and version code `10326`; its signing certificate
+  matches prior release evidence. Physical-device visual acceptance remains
+  required before broader release consideration.
+  Read-only production `/v1/health` and `/v1/radar/backend/status` probes
+  returned `200` before the build; owned publishers remain inactive and Level
+  III stored frames remain stale, unchanged by this app-only candidate.
+
+- `1.1.307` / Android version code `10325` is the previous built app-only
+  internal candidate for the Phase 2 design-system foundation. Its signed
   production-targeted AAB was built on December 1, 2026: `170886951` bytes,
   SHA-256 `50C6035C930E7DE3060C71BD68886D4FBDBD7E4A12F4494BDA62E51514F8CB98`.
-  Its embedded configuration resolves the production Worker URL, build label
-  `internal-test-aab-10325`, and version code `10325`; its upload certificate
-  matches prior releases. No Worker deployment, D1 migration, radar publisher
-  change, entitlement change, or production configuration change is part of
-  it. Physical-device visual acceptance remains required before broader
-  release consideration.
+  It is superseded by the pending `1.1.308` candidate.
 
 - `1.1.306` / Android version code `10324` is the pending app-only internal
   candidate for the Current + Radar widget correction. It replaces the

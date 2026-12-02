@@ -1,34 +1,35 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.307**
-Android version code: **10325**
+Release: **OMNIwx 1.1.308**
+Android version code: **10326**
 Track: **Google Play internal testing (candidate)**
 Date: **December 1, 2026**
 
 The currently published internal-track release is `OMNIwx 1.1.305`, version
-code `10323`, status `completed`. Earlier `1.1.306` / `10324` candidate work
-has not been uploaded. This `1.1.307` candidate supersedes it. Physical-device
-installation and tester acceptance remain the final release gate.
+code `10323`, status `completed`. Earlier `1.1.306` / `10324` and `1.1.307` /
+`10325` candidate work has not been uploaded. This `1.1.308` candidate
+supersedes them. Physical-device installation and tester acceptance remain the
+final release gate.
 
 ## Play Console Paste Notes
 
-Establishes the Phase 2 app design-system foundation. Shared cards, glass
-overlays, status cards, Land controls, conditions, atmospheric metrics, and
-insight surfaces now use the same appearance contract in Classic, Gray Scale,
-and High Contrast. Numeric metrics use tabular figures, and visual elevation is
-tokenized without changing map/export behavior or data sources.
+Completes the Phase 2 code pass for the shared UI system. Hourly, Marine,
+Aviation, and Space Weather now use consistent typography, compact chips,
+source/freshness metadata, and honest stale/unavailable treatments. Sky Details
+and Storm Scope open map-first, remain above the bottom navigation, and disclose
+secondary controls instead of presenting an unwieldy full-height drawer. This
+is an app-only change: map/export behavior and data sources are unchanged.
 
 ## Tester Notes
 
 Please focus on these areas:
 
-- In Land, compare Classic, Gray Scale, and High Contrast. Confirm the location
-  header, saved-location controls, mode selectors, condition strip, atmospheric
-  metrics, insight card, loading state, and unavailable state remain legible
-  over both quiet and bright animated backgrounds.
-- At 1.0x, 1.3x, and 1.5x Android font scale, confirm those same Land controls
-  do not clip, overlap, or lose touch targets on a narrow phone and a larger
-  Android device.
+- In Hourly, Marine, Aviation, and Space Weather, confirm typography, compact
+  chips, source/update labels, loading, unavailable, stale, and retry states
+  are legible over both quiet and bright animated backgrounds.
+- At 1.0x, 1.3x, and 1.5x Android font scale, confirm these controls do not
+  clip, overlap, or lose touch targets on a narrow phone and a larger Android
+  device.
 
 - In Almanac, use the previous/next buttons and a horizontal swipe to move
   across observed, forecast, and seasonal-normal dates. Confirm the visible
@@ -52,9 +53,11 @@ Please focus on these areas:
 - Move among Land, Hourly, Almanac, Maps, Space, Nautical, Aviation, and
   Extremes. Verify shared loading, unavailable, and retry states are readable
   and do not overlap navigation or map controls.
-- Open Maps, the layer selector, the Maps drawer, wxLearn, and weather
+- Open Maps, Sky Details, Storm Scope, the layer selector, wxLearn, and weather
   explanations on a small phone and a tablet if available. Confirm every sheet
-  clears system bars, has even side gutters, and leaves all buttons reachable.
+  clears system bars, stays above bottom navigation, has one predictable scroll
+  owner, even side gutters, and reachable controls. Sky Details should begin
+  compact; Storm Scope should reveal secondary sections only on request.
 - Open Storm Scope. Confirm `Exit` is visible beside `Done` at the top of the
   controller rather than being buried at the bottom of the sheet.
 - Open Settings. Confirm the header and cards remain centered and readable on
@@ -141,8 +144,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.307`
-- Android version code: `10325`
+- App version: `1.1.308`
+- Android version code: `10326`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -153,6 +156,11 @@ Please focus on these areas:
 ## Release Verification Notes
 
 - App lint and TypeScript checks must pass locally before artifact creation.
+- Read-only production probes for `/v1/health` and `/v1/radar/backend/status`
+  returned `200` before this build. The Worker remains healthy, while owned
+  publishers remain inactive and stored Level III frames are stale; this
+  app-only release does not alter that posture and continues to use the
+  existing fallback behavior.
 - Worker tests and the GeoColor renderer syntax check must pass before production promotion.
 - The full Worker integration harness cannot run on the local Windows ARM64
   host because `workerd` does not support that platform. A Linux GitHub CI gate
@@ -211,6 +219,24 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.308` Artifact
+
+- Built successfully for the production target on December 1, 2026, with the
+  one-time Gradle task rerun required after embedded-config verification caught
+  a stale Expo-generated config from the prior artifact.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170887373` bytes. Build timestamp: `2026-12-02T00:25:38Z`.
+- SHA-256: `5612256DE082A6394DC6F8D4817F90D5C4B09591C663BD0025383496F8C8642C`
+- Embedded configuration confirms app version `1.1.308`, Android version code
+  `10326`, build label `internal-test-aab-10326`, and the production Worker URL.
+- Signing certificate SHA-256:
+  `46:F8:21:65:2A:F8:43:54:F1:34:25:F4:27:E0:74:3F:A2:CE:1C:C9:B4:2A:AA:F6:71:BE:6D:74:EE:1F:76:6B`
+- `jarsigner` verified the bundle. The known local self-signed-certificate and
+  bundle-container warnings remain unchanged from prior artifacts.
+- Read-only production `/v1/health` and `/v1/radar/backend/status` probes
+  returned `200` before the build. No Worker deployment, D1 migration, MRMS
+  maintenance, or radar-publisher activation occurred.
 
 ### `1.1.307` Artifact
 
