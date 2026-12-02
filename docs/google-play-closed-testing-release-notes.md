@@ -12,7 +12,7 @@ installation and tester acceptance remain the final release gate.
 
 ## Play Console Paste Notes
 
-Completes the Phase 2 app design-system migration. Shared cards, glass
+Establishes the Phase 2 app design-system foundation. Shared cards, glass
 overlays, status cards, Land controls, conditions, atmospheric metrics, and
 insight surfaces now use the same appearance contract in Classic, Gray Scale,
 and High Contrast. Numeric metrics use tabular figures, and visual elevation is

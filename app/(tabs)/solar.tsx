@@ -23,6 +23,7 @@ import {
   type ExplainPayload,
 } from '../../components/common/NerdyExplainModal';
 import { OmniChip } from '../../components/common/OmniChip';
+import { OmniFreshnessBadge } from '../../components/common/OmniFreshnessBadge';
 import { OmniMetricTile } from '../../components/common/OmniMetricTile';
 import { OmniSectionHeader } from '../../components/common/OmniSectionHeader';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
@@ -940,13 +941,6 @@ export default function SolarScreen() {
     );
   };
 
-  const freshnessToneStyle = (freshness: string) => {
-    if (freshness === 'fresh') return styles.freshnessFresh;
-    if (freshness === 'lagging') return styles.freshnessLagging;
-    if (freshness === 'stale') return styles.freshnessStale;
-    return styles.freshnessUnknown;
-  };
-
   const renderSourceFreshness = () => {
     const sources = data?.sources ?? [];
     if (!sources.length) return null;
@@ -959,12 +953,7 @@ export default function SolarScreen() {
               <Text style={styles.sourceLabel}>{source.label}</Text>
               <Text style={styles.smallText}>{source.provider}</Text>
             </View>
-            <View style={[styles.freshnessPill, freshnessToneStyle(source.freshness)]}>
-              <Text style={styles.freshnessPillText}>
-                {source.freshness}
-                {typeof source.ageMinutes === 'number' ? ` · ${source.ageMinutes}m` : ''}
-              </Text>
-            </View>
+            <OmniFreshnessBadge freshness={source.freshness} ageMinutes={source.ageMinutes} />
           </View>
         ))}
       </View>
@@ -2540,35 +2529,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '900',
   },
-  freshnessPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  freshnessPillText: {
-    color: '#F9FAFB',
-    fontSize: 11,
-    fontWeight: '900',
-    textTransform: 'capitalize',
-  },
-  freshnessFresh: {
-    backgroundColor: 'rgba(34,197,94,0.14)',
-    borderColor: 'rgba(34,197,94,0.34)',
-  },
-  freshnessLagging: {
-    backgroundColor: 'rgba(250,204,21,0.14)',
-    borderColor: 'rgba(250,204,21,0.34)',
-  },
-  freshnessStale: {
-    backgroundColor: 'rgba(239,68,68,0.14)',
-    borderColor: 'rgba(239,68,68,0.34)',
-  },
-  freshnessUnknown: {
-    backgroundColor: 'rgba(148,163,184,0.14)',
-    borderColor: 'rgba(148,163,184,0.28)',
-  },
-
   marsMetricRow: {
     flexDirection: 'row',
     gap: 10,

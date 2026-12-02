@@ -72,6 +72,7 @@ export function StormScopeController(props: {
   const [notice, setNotice] = useState<string | null>(null);
   const [legendExpanded, setLegendExpanded] = useState(false);
   const [radarSitesExpanded, setRadarSitesExpanded] = useState(false);
+  const [advancedSectionsExpanded, setAdvancedSectionsExpanded] = useState(false);
   const density = props.density ?? 'comfortable';
 
   useEffect(() => {
@@ -137,7 +138,15 @@ export function StormScopeController(props: {
       />
 
       <Modal visible={props.consoleOpen} animationType="slide" transparent onRequestClose={() => props.onSetConsoleOpen(false)}>
-        <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(2,6,23,0.42)' }}>
+        <View
+          style={{
+            flex: 1,
+            justifyContent: 'flex-end',
+            paddingHorizontal: 10,
+            paddingBottom: Math.max(76, insets.bottom + 64),
+            backgroundColor: 'rgba(2,6,23,0.58)',
+          }}
+        >
           <Glass
             style={{
               borderBottomLeftRadius: 0,
@@ -146,8 +155,8 @@ export function StormScopeController(props: {
               borderTopRightRadius: 28,
               paddingHorizontal: 14,
               paddingTop: 12,
-              paddingBottom: Math.max(18, insets.bottom + 10),
-              maxHeight: density === 'ultraCompact' ? '94%' : density === 'compact' ? '90%' : '86%',
+              paddingBottom: 14,
+              maxHeight: density === 'ultraCompact' ? '86%' : density === 'compact' ? '82%' : '78%',
             }}
           >
             <View style={{ alignItems: 'center', marginBottom: 10 }}>
@@ -203,38 +212,53 @@ export function StormScopeController(props: {
                 <ToggleWrap items={overlayToggles} />
               </SectionCard>
 
-              <SectionCard title="Legend" subtitle={legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-                  <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '900' }}>{props.legend.title}</Text>
-                  <PillButton label={legendExpanded ? 'Less' : 'More'} onPress={() => setLegendExpanded((current) => !current)} />
-                </View>
-                <RadarLegend
-                  style={props.legend.style}
-                  leftLabel={props.legend.leftLabel}
-                  midLabel={props.legend.midLabel}
-                  rightLabel={props.legend.rightLabel}
-                  compact
-                />
-              </SectionCard>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: advancedSectionsExpanded }}
+                onPress={() => setAdvancedSectionsExpanded((current) => !current)}
+                style={{ alignItems: 'center', paddingVertical: 6 }}
+              >
+                <Text style={{ color: 'rgba(186,230,253,0.90)', fontSize: 12, fontWeight: '900' }}>
+                  {advancedSectionsExpanded ? 'Hide legend and nearby radars' : 'Show legend and nearby radars'}
+                </Text>
+              </Pressable>
 
-              <SectionCard title="Nearby Radars" subtitle={hiddenRadarSiteCount ? `${hiddenRadarSiteCount} more nearby radars hidden` : 'Pick a station without losing the current map view'}>
-                <View style={{ gap: 8 }}>
-                  {visibleRadarSites.map((site) => (
-                    <RadarSiteRow key={site.id} site={site} />
-                  ))}
-                  {hiddenRadarSiteCount ? (
-                    <PillButton label={`+ ${hiddenRadarSiteCount} more`} onPress={() => setRadarSitesExpanded(true)} />
-                  ) : radarSitesExpanded && props.radarSites.length > 2 ? (
-                    <PillButton label="Show fewer radars" onPress={() => setRadarSitesExpanded(false)} />
-                  ) : null}
-                </View>
-              </SectionCard>
+              {advancedSectionsExpanded ? (
+                <>
+                  <SectionCard title="Legend" subtitle={legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                      <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '900' }}>{props.legend.title}</Text>
+                      <PillButton label={legendExpanded ? 'Less' : 'More'} onPress={() => setLegendExpanded((current) => !current)} />
+                    </View>
+                    <RadarLegend
+                      style={props.legend.style}
+                      leftLabel={props.legend.leftLabel}
+                      midLabel={props.legend.midLabel}
+                      rightLabel={props.legend.rightLabel}
+                      compact
+                    />
+                  </SectionCard>
 
-              <SectionCard title="More" subtitle="Secondary actions stay out of the normal storm view">
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                  <PillButton label="wxLearn" onPress={props.onOpenLearn} />
-                </View>
-              </SectionCard>
+                  <SectionCard title="Nearby Radars" subtitle={hiddenRadarSiteCount ? `${hiddenRadarSiteCount} more nearby radars hidden` : 'Pick a station without losing the current map view'}>
+                    <View style={{ gap: 8 }}>
+                      {visibleRadarSites.map((site) => (
+                        <RadarSiteRow key={site.id} site={site} />
+                      ))}
+                      {hiddenRadarSiteCount ? (
+                        <PillButton label={`+ ${hiddenRadarSiteCount} more`} onPress={() => setRadarSitesExpanded(true)} />
+                      ) : radarSitesExpanded && props.radarSites.length > 2 ? (
+                        <PillButton label="Show fewer radars" onPress={() => setRadarSitesExpanded(false)} />
+                      ) : null}
+                    </View>
+                  </SectionCard>
+
+                  <SectionCard title="More" subtitle="Secondary actions stay out of the normal storm view">
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      <PillButton label="wxLearn" onPress={props.onOpenLearn} />
+                    </View>
+                  </SectionCard>
+                </>
+              ) : null}
             </ScrollView>
           </Glass>
         </View>

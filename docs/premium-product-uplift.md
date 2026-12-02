@@ -1,6 +1,6 @@
 # OMNIwx Premium Product Uplift
 
-Last updated: November 29, 2026
+Last updated: December 1, 2026
 
 ## Purpose And Scope
 
@@ -48,7 +48,7 @@ The following work already exists and should be extended rather than rebuilt:
 | P0-02 | Data integrity | **Confirmed:** Sky Score, marine, aviation, and almanac have multiple independent derived-data paths; domain limitations are scattered across feature copy. | P0 | Inventory formulas, sources, rounding, freshness, missing-data behavior, and safety claims in one defensible data-contract audit. | Provider contracts and existing feature guides. | Every derived metric has source, formula/heuristic status, units, rounding, and unavailable behavior documented. | Unit tests for pure calculations; fixture tests for missing/stale values. | Complete; device evidence pending per surface | Source-backed contract, executable Sky Score tests, no fabricated tides, explicit missing issuance time, and source-specific unavailable states are recorded. Device visual acceptance remains tracked under P0-03/P0-04. |
 | P0-03 | Maps and radar | **Confirmed:** Maps/GeoColor physical-device acceptance is still open; owned radar writers and schedules are intentionally paused. | P0 | Close release-device acceptance and perform only contained, no-write radar reliability checks. | [full-release-path.md](full-release-path.md), [radar-cost-safety-runbook.md](radar-cost-safety-runbook.md). | Real-device evidence covers cold start, resume, imagery freshness, fallback, sharpness, and source labels; no writer/schedule changes. | Play-installed Android test on normal and constrained networks. | Blocked on device evidence | 1.1.304 is on internal testing; installation acceptance remains open. |
 | P0-04 | Cross-screen readability | **Validate:** screenshots and prior feedback report edge crowding, clipping, and low contrast over animated backgrounds. | P0 | Establish a visual QA matrix and fix reproduced edge, contrast, timestamp, and unit defects through shared primitives first. | Device/emulator screenshot harness. | No clipped text or unreachable controls at target font scales and safe areas. | Android small/large screen and font-scale sweep. | Planned | None. |
-| P1-01 | Design system | **Confirmed:** `docs/brand-style-guide.md` records repeated route-local colors, spacing, radii, and component variants. Land controls, condition strips, atmospheric metrics, insights, and shared glass/card/status primitives now use the shared appearance contract; metric values use tabular numerals and named elevation tokens. | P1 | Migrate touched screens incrementally to semantic tokens and shared headers, metric tiles, chips, charts, and status states. | Theme and component APIs. | New/refined work uses shared tokens; no visual regression in appearance modes. | Type check, lint, before/after screenshots. | Implementation complete; device QA pending | Type check, lint, derived-data tests, and whitespace validation pass. Device screenshots across appearance modes/font scales remain required before release. |
+| P1-01 | Design system | **Confirmed:** `docs/brand-style-guide.md` records repeated route-local colors, spacing, radii, and component variants. The Phase 2 foundation now covers Land controls, condition strips, atmospheric metrics, insights, and shared glass/card/status primitives; metric values use tabular numerals and named elevation tokens. | P1 | Continue incremental adoption for typography, source/freshness labels, chart legends and axes, bottom sheets/inspectors, and consistent loading, empty, unavailable, error, and stale states. | Theme and component APIs. | Refined screens use shared tokens and primitives without visual regression in appearance modes. | Type check, lint, before/after screenshots. | Foundation complete; cross-screen adoption in progress | Type check, lint, derived-data tests, and whitespace validation pass. Device screenshots across appearance modes/font scales remain required before release. |
 | P1-02 | Land and Hourly | **Validate:** hierarchy, background contrast, chart density, and Simple-mode clarity need product review. | P1 | Audit current/forecast hierarchy and 24–72-hour timeline before targeted component changes. | P0-04 visual matrix. | Simple mode surfaces temperature, precipitation, and wind without losing wxLab detail. | Device screenshots and interaction test. | Planned | None. |
 | P1-03 | Maps interaction | **Confirmed:** feature guide documents a broad stack of modes, panels, selectors, playback, and inspectors. | P1 | Specify Explore, Animate, and Inspect interaction states; preserve camera, layers, and playback while reducing duplicate controls. | P0-03 device evidence. | Approved incremental spec with interaction regression plan before implementation. | Wireframes/spec review and device tests. | Needs owner approval | No implementation authorized. |
 | P1-04 | Specialty screens | **Validate:** marine, aviation, astronomy, and extremes require data-density/readability review beyond static audit. | P1 | Refine each screen after P0 source/freshness audit, prioritizing official observations and plain limitations. | P0-02. | Each screen labels source, age, fallback, and heuristic/safety limitations accurately. | Fixtures plus device review. | Planned | None. |
@@ -66,7 +66,10 @@ The following work already exists and should be extended rather than rebuilt:
    radar publishing state.
 3. **P0-04:** create a repeatable visual/device acceptance matrix and resolve
    reproduced shared readability defects.
-4. **P1-03:** prepare Maps Explore/Animate/Inspect specifications for owner
+4. **P1-01:** extend the shared foundation to cross-screen typography,
+   source/freshness metadata, chart/legend primitives, sheets, inspectors, and
+   loading/error/stale states through small component-level migrations.
+5. **P1-03:** prepare Maps Explore/Animate/Inspect specifications for owner
    approval; do not change navigation or information architecture yet.
 
 ## Progress Log
@@ -98,7 +101,7 @@ The following work already exists and should be extended rather than rebuilt:
 - Removed the device-time fallback for missing official marine forecast issuance
   timestamps; the UI now says that issuance time is unavailable.
 
-### November 29, 2026 - P1-01 Design-system implementation
+### December 1, 2026 - P1-01 Design-system foundation
 
 - Migrated shared `Glass`, `Card`, and status surfaces plus the Land location,
   segmented-control, conditions, atmospheric-metric, and insights clusters to
@@ -108,8 +111,24 @@ The following work already exists and should be extended rather than rebuilt:
 - Added selected/disabled/pressed accessibility semantics where controls were
   previously purely visual, and tabular numerals to reusable metrics.
 - `npx tsc --noEmit`, `npm run lint -- --quiet`, `npm run test:derived-data`,
-  and `git diff --check` pass. Device screenshot evidence is still required
-  before a release can claim cross-mode visual acceptance.
+  and `git diff --check` pass. This is the foundation, not complete app-wide
+  adoption: typography, source/freshness, chart/legend, sheet/inspector, and
+  full data-state standardization remain active P1 work. Device screenshot
+  evidence is required before a release can claim cross-mode visual acceptance.
+
+### December 1, 2026 - P1-01 Map drawer containment
+
+- Sky Details now opens in a compact map-first state. Its full sheet is bounded
+  above the tab bar, has one vertical scroll owner, and reveals the detailed
+  inspector only after an explicit expansion.
+- Storm Scope now keeps its normal console to source, product, and overlay
+  controls. Legend, nearby-radar selection, and secondary actions are an
+  explicit disclosure rather than a long initial drawer.
+- The map layer catalog now opens only active groups plus one default category;
+  inactive categories remain collapsed until explicitly opened.
+- `npx tsc --noEmit`, `npm run lint -- --quiet`, and `git diff --check` pass.
+  Physical-device verification remains required for drag behavior and tab-bar
+  clearance on compact and large Android screens.
 
 ## Decisions Requiring Owner Approval
 

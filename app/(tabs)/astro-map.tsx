@@ -685,9 +685,12 @@ function BottomSheet(props: {
   const snap = (isControlled ? props.snap : snapInternal) as SheetSnap;
 
   const screenH = Dimensions.get('window').height;
-  const fullY = 150;
+  // The sheet owns only the map area above the tab bar. Keeping this boundary
+  // explicit prevents long detail content from painting beneath navigation.
+  const sheetHeight = Math.max(280, screenH - bottomDock);
+  const fullY = Math.min(112, Math.max(72, Math.round(sheetHeight * 0.12)));
   const collapsedPeek = 82;
-  const collapsedY = screenH - (collapsedPeek + bottomDock);
+  const collapsedY = sheetHeight - collapsedPeek;
   const showBody = snap !== 'collapsed';
 
   const yForSnap = (s: SheetSnap) => (s === 'collapsed' ? collapsedY : fullY);
@@ -764,17 +767,20 @@ function BottomSheet(props: {
   if (!visible) return null;
 
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }}>
+    <View
+      pointerEvents="box-none"
+      style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: bottomDock, overflow: 'hidden' }}
+    >
       <Animated.View
         style={{
           position: 'absolute',
           left: 10,
           right: 10,
-          height: screenH,
+          height: sheetHeight,
           transform: [{ translateY }],
         }}
       >
-        <Glass style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: 24 }}>
+        <Glass style={{ height: sheetHeight - fullY, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 24 }}>
           <View style={{ alignItems: 'center', paddingBottom: 8 }}>
             <View {...(pan ? pan.panHandlers : {})}>
               <Pressable
@@ -812,8 +818,10 @@ function BottomSheet(props: {
 
           {showBody ? (
             <ScrollView
+              style={{ flex: 1 }}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: bottomDock + 140 }}
+              contentContainerStyle={{ paddingBottom: 24 }}
+              keyboardShouldPersistTaps="handled"
             >
               {children}
             </ScrollView>
@@ -1519,7 +1527,7 @@ export default function AstroMapScreen() {
   const [activeAstro, setActiveAstro] = useState<AstroLocationPayload | null>(null);
   const [inspectDetail, setInspectDetail] = useState<AstroInspectPayload | null>(null);
 
-  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('full');
+  const [sheetSnap, setSheetSnap] = useState<SheetSnap>('collapsed');
   const [inspect, setInspect] = useState<SkyInspect | null>(null);
   const [viewRegion, setViewRegion] = useState<Region>(initialRegion);
   const { baseMapStyle } = useSettings();
@@ -2561,7 +2569,7 @@ useEffect(() => {
           onSnapChange={setSheetSnap}
           bottomDock={TAB_BAR_HEIGHT + insets.bottom}
           draggable
-          header={
+          header={sheetSnap !== 'collapsed' ? (
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
@@ -2606,7 +2614,7 @@ useEffect(() => {
                 {scoreSentence(inspect?.skyScore, selectedCloudTotal, inspect?.visibleProb)}
               </Text>
             </View>
-          }
+          ) : null}
         >
           <View style={{ gap: 10, marginBottom: 8 }}>
             <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '900', letterSpacing: 0.5 }}>CONTROLS</Text>

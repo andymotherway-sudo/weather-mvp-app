@@ -9,7 +9,7 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 ## Product And Release
 
 - `1.1.307` / Android version code `10325` is the built app-only internal
-  candidate for the Phase 2 design-system migration. It standardizes shared
+  candidate for the Phase 2 design-system foundation. It standardizes shared
   content surfaces and Land controls across Classic, Gray Scale, and High
   Contrast while preserving data sources and Maps behavior. The signed
   production-targeted AAB was built on December 1, 2026: `170886951` bytes,

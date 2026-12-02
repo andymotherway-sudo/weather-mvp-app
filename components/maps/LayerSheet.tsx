@@ -565,9 +565,12 @@ export function LayerSheet(props: Props) {
   useEffect(() => {
     setExpandedCategories((current) => {
       const next = { ...current };
+      const defaultCategory = categories[0]?.id;
       categories.forEach((category) => {
         if ((activeCounts[category.id] ?? 0) > 0) next[category.id] = true;
-        else if (next[category.id] == null) next[category.id] = true;
+        // Start compact: reveal the first relevant group plus any active
+        // group, then let the user explicitly open the remaining catalog.
+        else if (next[category.id] == null) next[category.id] = category.id === defaultCategory;
       });
       return next;
     });
