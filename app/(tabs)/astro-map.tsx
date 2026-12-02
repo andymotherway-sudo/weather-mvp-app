@@ -686,9 +686,12 @@ function BottomSheet(props: {
   const snap = (isControlled ? props.snap : snapInternal) as SheetSnap;
 
   const screenH = Dimensions.get('window').height;
+  const [containerHeight, setContainerHeight] = React.useState(0);
   // The sheet owns only the map area above the tab bar. Keeping this boundary
   // explicit prevents long detail content from painting beneath navigation.
-  const sheetHeight = Math.max(280, screenH - bottomDock);
+  // Android window metrics can be taller than the mounted map surface on One UI,
+  // so prefer the measured container once it is available.
+  const sheetHeight = containerHeight > 0 ? containerHeight : Math.max(280, screenH - bottomDock);
   const fullY = Math.min(112, Math.max(72, Math.round(sheetHeight * 0.12)));
   // Leave enough of the compact state on screen to expose useful context and
   // a reliable tap target. A handle-only sheet is too easy to miss on One UI.
@@ -770,6 +773,10 @@ function BottomSheet(props: {
   return (
     <View
       pointerEvents="box-none"
+      onLayout={(event) => {
+        const nextHeight = Math.round(event.nativeEvent.layout.height);
+        setContainerHeight((current) => (current === nextHeight ? current : nextHeight));
+      }}
       style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: bottomDock, overflow: 'hidden' }}
     >
       <Animated.View

@@ -8,6 +8,21 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
+- `1.1.310` / Android version code `10328` is the pending app-only internal
+  candidate for the Samsung Astronomy drawer viewport repair. The Sky Details
+  sheet now measures its actual map container instead of global Android window
+  metrics, so it meets the bottom-navigation boundary and preserves a usable
+  scroll viewport for the full explanation. No Worker deployment, D1 migration,
+  radar publisher change, entitlement change, or production configuration
+  change is part of it. Static type, lint, and diff checks passed before the
+  release build. Its signed production-targeted AAB was built on December 2,
+  2026: `170888108` bytes, SHA-256
+  `0773E4EC308C80E232658E692B3FE6228D89B8DEF59B39B62E2EA0D69DEEB47B`.
+  Embedded configuration confirms build label `internal-test-aab-10328`, the
+  production Worker URL, and version code `10328`; `jarsigner` verified the
+  bundle. Read-only production health and radar-status probes returned `200`.
+  Physical-device verification on Samsung remains the final acceptance gate.
+
 - `1.1.309` / Android version code `10327` is the pending app-only internal
   candidate for the Astronomy drawer repair. It replaces the unusable
   handle-only collapsed Sky Details state with a compact, readable Sky Score
