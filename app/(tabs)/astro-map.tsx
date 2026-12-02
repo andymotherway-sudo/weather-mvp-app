@@ -731,6 +731,9 @@ function BottomSheet(props: {
     if (!visible) return;
     const normalized: SheetSnap = snap === 'half' ? 'full' : snap;
     const y = yForSnap(normalized);
+    // A rapid map/layout update can otherwise leave an earlier spring at the
+    // expanded position while React has already rendered the compact content.
+    translateY.stopAnimation();
     dragStartYRef.current = y;
     translateY.setValue(y);
   }, [visible, snap, translateY, yForSnap]);
@@ -816,7 +819,7 @@ function BottomSheet(props: {
                     letterSpacing: 0.7,
                   }}
                 >
-                  DETAILS
+                  {snap === 'collapsed' ? 'SKY DETAILS' : 'COLLAPSE'}
                 </Text>
               </Pressable>
             </View>
@@ -2294,8 +2297,11 @@ useEffect(() => {
     ? shortPlaceLabel(activeAstro?.placeName ?? active?.name ?? 'Selected area')
     : 'Selected area';
 
-  const hudSkyLabel = inspect?.skyScore == null ? '—' : `${Math.round(inspect.skyScore)}`;
-  const aurVisLabel = inspect?.visibleProb == null ? '—' : `${Math.round(inspect.visibleProb)}%`;
+  const compactSkyStatus = errorLine
+    ? errorLine
+    : showSkyLoadingHud
+      ? statusLine
+      : `${selectedPlaceName} · Aur vis ${inspect?.visibleProb == null ? '—' : `${Math.round(inspect.visibleProb)}%`}`;
 
   const TAB_BAR_HEIGHT = 56;
   void ovationUpdatedAt;
@@ -2452,127 +2458,6 @@ useEffect(() => {
             </View>
           ) : null}
 
-          <View
-            pointerEvents="none"
-            style={{
-              position: 'absolute',
-              top: insets.top + 54,
-              left: 24,
-              right: 84,
-              alignItems: 'flex-start',
-            }}
-          >
-            <Glass
-              style={{
-                maxWidth: 344,
-                minWidth: 268,
-                paddingVertical: 8,
-                paddingHorizontal: 10,
-                borderRadius: 18,
-                backgroundColor: 'rgba(5,12,10,0.76)',
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flexShrink: 1 }}>
-                  <View
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: 999,
-                      backgroundColor: errorLine
-                        ? 'rgba(255,120,120,0.9)'
-                        : showSkyLoadingHud
-                          ? 'rgba(255,210,110,0.95)'
-                          : 'rgba(120,255,190,0.95)',
-                    }}
-                  />
-                  <Text
-                    style={{
-                      color: 'rgba(210,255,235,0.97)',
-                      fontSize: 12,
-                      fontWeight: '900',
-                      letterSpacing: 0.6,
-                      flexShrink: 1,
-                    }}
-                    numberOfLines={1}
-                  >
-                    SKY {hudSkyLabel} · {scoreLabel(inspect?.skyScore)}
-                  </Text>
-                </View>
-
-                {showSkyLoadingHud ? (
-                  <View
-                    style={{
-                      alignSelf: 'flex-start',
-                      marginTop: 6,
-                      paddingVertical: 4,
-                      paddingHorizontal: 8,
-                      borderRadius: 999,
-                      backgroundColor: 'rgba(255,210,110,0.14)',
-                      borderWidth: 1,
-                      borderColor: 'rgba(255,210,110,0.24)',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: 'rgba(255,225,160,0.96)',
-                        fontSize: 11,
-                        fontWeight: '900',
-                        letterSpacing: 0.4,
-                      }}
-                    >
-                      {statusLine}
-                    </Text>
-                  </View>
-                ) : null}
-
-                
-
-                <Text
-                  style={{
-                    color: 'rgba(255,255,255,0.62)',
-                    fontSize: 11,
-                    fontWeight: '900',
-                  }}
-                  numberOfLines={1}
-                >
-                  {formatHourLabel(hourOffset)}
-                </Text>
-              </View>
-
-              <Text
-                accessibilityLiveRegion={errorLine ? 'assertive' : 'polite'}
-                accessibilityRole={errorLine ? 'alert' : 'summary'}
-                style={{
-                  marginTop: 5,
-                  color: errorLine ? 'rgba(255,140,140,0.95)' : 'rgba(170,255,210,0.85)',
-                  fontSize: 11,
-                  lineHeight: 14,
-                  fontWeight: '800',
-                }}
-                numberOfLines={2}
-                ellipsizeMode="tail"
-              >
-                {errorLine
-                  ? errorLine
-                  : `${selectedPlaceName} · Aur Vis ${aurVisLabel}`}
-              </Text>
-
-              <Text
-                style={{
-                  marginTop: 5,
-                  color: 'rgba(255,255,255,0.56)',
-                  fontSize: 10.5,
-                  lineHeight: 13,
-                  fontWeight: '700',
-                }}
-                numberOfLines={2}
-                ellipsizeMode="tail"
-              >
-                {scoreSentence(inspect?.skyScore, selectedCloudTotal, inspect?.visibleProb)}
-              </Text>
-            </Glass>
-          </View>
         </View>
 
         <BottomSheet
@@ -2587,7 +2472,7 @@ useEffect(() => {
               accessibilityLabel="Expand sky details"
               onPress={() => setSheetSnap('full')}
               style={{
-                minHeight: 66,
+                minHeight: 72,
                 paddingHorizontal: 8,
                 paddingVertical: 4,
                 justifyContent: 'center',
@@ -2599,10 +2484,12 @@ useEffect(() => {
                     Sky {inspect?.skyScore ?? '—'} · {scoreLabel(inspect?.skyScore)}
                   </Text>
                   <Text
-                    style={{ marginTop: 3, color: 'rgba(255,255,255,0.68)', fontSize: 12, fontWeight: '700' }}
+                    accessibilityLiveRegion={errorLine ? 'assertive' : 'polite'}
+                    accessibilityRole={errorLine ? 'alert' : 'summary'}
+                    style={{ marginTop: 3, color: errorLine ? 'rgba(255,140,140,0.95)' : 'rgba(255,255,255,0.68)', fontSize: 12, fontWeight: '700' }}
                     numberOfLines={1}
                   >
-                    {selectedPlaceName} · Clouds {fmtPct(selectedCloudTotal)}
+                    {compactSkyStatus}
                   </Text>
                 </View>
                 <Text style={{ color: '#8ce7ff', fontSize: 12, fontWeight: '900' }}>EXPAND</Text>
@@ -2626,8 +2513,8 @@ useEffect(() => {
 
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="Return to the previous screen"
-                  onPress={() => router.back()}
+                  accessibilityLabel="Collapse sky details"
+                  onPress={() => setSheetSnap('collapsed')}
                   style={{
                     paddingVertical: 8,
                     paddingHorizontal: 14,
@@ -2637,7 +2524,7 @@ useEffect(() => {
                     backgroundColor: 'rgba(255,255,255,0.04)',
                   }}
                 >
-                  <Text style={{ color: 'white', fontWeight: '900', fontSize: 13 }}>Back</Text>
+                  <Text style={{ color: 'white', fontWeight: '900', fontSize: 13 }}>Collapse</Text>
                 </Pressable>
               </View>
 

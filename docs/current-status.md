@@ -8,6 +8,22 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
+- `1.1.311` / Android version code `10329` is the pending app-only internal
+  candidate for the Samsung Astronomy drawer hierarchy repair. It removes the
+  duplicate map HUD while Sky Details is visible, gives the inspector one
+  explicit Collapse action, and cancels a stale sheet animation before applying
+  a new compact or expanded position. The previously repaired measured map
+  viewport remains in place. No Worker deployment, D1 migration, radar
+  publisher change, entitlement change, or production configuration change is
+  part of it. Static type, lint, derived-data, and diff checks passed. Its
+  signed production-targeted AAB was built on December 2, 2026: `170887851`
+  bytes, SHA-256
+  `CCC8A5B38E59D35E6D98831EA110D988DC03227F44DC102CFD0A734D2909B621`.
+  Embedded configuration confirms build label `internal-test-aab-10329`, the
+  production Worker URL, and version code `10329`; `jarsigner` verified the
+  bundle. Read-only production health and radar-status probes returned `200`.
+  Physical-device verification on Samsung remains the final acceptance gate.
+
 - `1.1.310` / Android version code `10328` is the pending app-only internal
   candidate for the Samsung Astronomy drawer viewport repair. The Sky Details
   sheet now measures its actual map container instead of global Android window

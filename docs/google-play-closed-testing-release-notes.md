@@ -1,33 +1,36 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.310**
-Android version code: **10328**
+Release: **OMNIwx 1.1.311**
+Android version code: **10329**
 Track: **Google Play internal testing (candidate)**
 Date: **December 1, 2026**
 
 The currently published internal-track release is `OMNIwx 1.1.305`, version
 code `10323`, status `completed`. Earlier `1.1.306` / `10324` and `1.1.307` /
-`10325` candidate work has not been uploaded. This `1.1.310` candidate
+`10325` candidate work has not been uploaded. This `1.1.311` candidate
 supersedes them. Physical-device installation and tester acceptance remain the
 final release gate.
 
 ## Play Console Paste Notes
 
-Repairs the Astronomy map's Sky Details drawer viewport on Samsung layouts. It
-now measures the mounted map area rather than global window metrics, so the
-drawer meets the bottom navigation and the complete explanation remains
-scrollable. This is an app-only change: map/export behavior and data sources
-are unchanged.
+Repairs the Astronomy map's Sky Details hierarchy on Samsung layouts. The
+compact map state now has one Sky Score summary, while the expanded inspector
+owns its full header and controls without a duplicate HUD overlapping it. Snap
+changes cancel stale layout animations, and the sheet still measures the
+mounted map area so its complete explanation remains scrollable. This is an
+app-only change: map/export behavior and data sources are unchanged.
 
 ## Tester Notes
 
 Please focus on these areas:
 
-- In Astronomy Map on Samsung One UI, open Sky Details and scroll through the
-  entire explanation. Confirm the sheet meets the top edge of bottom
-  navigation with no exposed map gap, no clipped final content, and no loss of
-  scroll gesture. Collapse it, tap `EXPAND`, drag the handle, and pan or
-  refresh the map; the drawer must remain reachable and stable.
+- In Astronomy Map on Samsung One UI, confirm the compact state has a single
+  Sky Score summary at the bottom of the map. Open Sky Details and confirm the
+  top map HUD does not overlap the inspector header, its controls, or its
+  scroll content. Collapse it with the handle or `Collapse`, then tap
+  `EXPAND`, drag the handle, and pan or refresh the map; the drawer must remain
+  reachable and stable. Confirm it meets the top edge of bottom navigation
+  with no exposed map gap, clipped final content, or lost scroll gesture.
 
 - In Hourly, Marine, Aviation, and Space Weather, confirm typography, compact
   chips, source/update labels, loading, unavailable, stale, and retry states
@@ -149,8 +152,8 @@ Please focus on these areas:
 
 ## Internal Release Checklist
 
-- App version: `1.1.308`
-- Android version code: `10326`
+- App version: `1.1.311`
+- Android version code: `10329`
 - Intended backend environment: `production`
 - AAB path: `android/app/build/outputs/bundle/release/app-release.aab`
 - TypeScript check: `npx tsc --noEmit`
@@ -224,6 +227,20 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.311` Artifact
+
+- Built successfully for the production target on December 2, 2026.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170887851` bytes. Build timestamp: `2026-12-02T03:18:54Z`.
+- SHA-256: `CCC8A5B38E59D35E6D98831EA110D988DC03227F44DC102CFD0A734D2909B621`
+- Embedded configuration confirms app version `1.1.311`, Android version code
+  `10329`, build label `internal-test-aab-10329`, and the production Worker URL.
+- `jarsigner` verified the bundle. The known local self-signed-certificate and
+  bundle-container warnings remain unchanged from prior artifacts.
+- Read-only production `/v1/health` and `/v1/radar/backend/status` probes
+  returned `200` before release preparation completed. No Worker deployment,
+  D1 migration, MRMS maintenance, or radar-publisher activation occurred.
 
 ### `1.1.310` Artifact
 
