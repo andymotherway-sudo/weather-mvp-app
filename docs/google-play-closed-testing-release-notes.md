@@ -1,28 +1,31 @@
 # Google Play Closed Testing Release Notes
 
-Release: **OMNIwx 1.1.308**
-Android version code: **10326**
+Release: **OMNIwx 1.1.309**
+Android version code: **10327**
 Track: **Google Play internal testing (candidate)**
 Date: **December 1, 2026**
 
 The currently published internal-track release is `OMNIwx 1.1.305`, version
 code `10323`, status `completed`. Earlier `1.1.306` / `10324` and `1.1.307` /
-`10325` candidate work has not been uploaded. This `1.1.308` candidate
+`10325` candidate work has not been uploaded. This `1.1.309` candidate
 supersedes them. Physical-device installation and tester acceptance remain the
 final release gate.
 
 ## Play Console Paste Notes
 
-Completes the Phase 2 code pass for the shared UI system. Hourly, Marine,
-Aviation, and Space Weather now use consistent typography, compact chips,
-source/freshness metadata, and honest stale/unavailable treatments. Sky Details
-and Storm Scope open map-first, remain above the bottom navigation, and disclose
-secondary controls instead of presenting an unwieldy full-height drawer. This
-is an app-only change: map/export behavior and data sources are unchanged.
+Repairs the Astronomy map's compact Sky Details drawer. The collapsed state now
+retains a readable score, location, cloud summary, and explicit expand action;
+its animation no longer resets during map updates. This is an app-only change:
+map/export behavior and data sources are unchanged.
 
 ## Tester Notes
 
 Please focus on these areas:
+
+- In Astronomy Map on Samsung One UI, open Sky Details, collapse it, and
+  confirm the compact summary stays fully visible above the bottom navigation.
+  Tap `EXPAND`, drag the handle, and pan or refresh the map; the drawer must
+  remain reachable and must not jump back to a handle-only sliver.
 
 - In Hourly, Marine, Aviation, and Space Weather, confirm typography, compact
   chips, source/update labels, loading, unavailable, stale, and retry states
@@ -219,6 +222,22 @@ Please focus on these areas:
   fresh owned imagery.
 
 ## Built Artifact Evidence
+
+### `1.1.309` Artifact
+
+- Built successfully for the production target on December 1, 2026, after a
+  forced Gradle task rerun rejected a freshly timestamped bundle whose embedded
+  Expo configuration was stale from `1.1.308`.
+- AAB: `android/app/build/outputs/bundle/release/app-release.aab`
+- Size: `170887963` bytes. Build timestamp: `2026-12-02T00:46:08Z`.
+- SHA-256: `07B3B6A108F24464EC8BC00F649AF6F9D26B22181115D18C70A585DDB16D2BD4`
+- Embedded configuration confirms app version `1.1.309`, Android version code
+  `10327`, build label `internal-test-aab-10327`, and the production Worker URL.
+- `jarsigner` verified the bundle. The known local self-signed-certificate and
+  bundle-container warnings remain unchanged from prior artifacts.
+- Read-only production `/v1/health` and `/v1/radar/backend/status` probes
+  returned `200` before release preparation completed. No Worker deployment,
+  D1 migration, MRMS maintenance, or radar-publisher activation occurred.
 
 ### `1.1.308` Artifact
 

@@ -673,13 +673,14 @@ type SheetSnap = 'collapsed' | 'half' | 'full';
 function BottomSheet(props: {
   visible: boolean;
   header?: React.ReactNode;
+  collapsedHeader?: React.ReactNode;
   children: React.ReactNode;
   snap?: SheetSnap;
   bottomDock?: number;
   draggable?: boolean;
   onSnapChange?: (s: SheetSnap) => void;
 }) {
-  const { visible, children, header, bottomDock = 0, draggable = true } = props;
+  const { visible, children, header, collapsedHeader, bottomDock = 0, draggable = true, onSnapChange } = props;
   const isControlled = props.snap != null;
   const [snapInternal, setSnapInternal] = React.useState<SheetSnap>(props.snap ?? 'collapsed');
   const snap = (isControlled ? props.snap : snapInternal) as SheetSnap;
@@ -689,11 +690,16 @@ function BottomSheet(props: {
   // explicit prevents long detail content from painting beneath navigation.
   const sheetHeight = Math.max(280, screenH - bottomDock);
   const fullY = Math.min(112, Math.max(72, Math.round(sheetHeight * 0.12)));
-  const collapsedPeek = 82;
+  // Leave enough of the compact state on screen to expose useful context and
+  // a reliable tap target. A handle-only sheet is too easy to miss on One UI.
+  const collapsedPeek = 146;
   const collapsedY = sheetHeight - collapsedPeek;
   const showBody = snap !== 'collapsed';
 
-  const yForSnap = (s: SheetSnap) => (s === 'collapsed' ? collapsedY : fullY);
+  const yForSnap = React.useCallback(
+    (s: SheetSnap) => (s === 'collapsed' ? collapsedY : fullY),
+    [collapsedY, fullY]
+  );
 
   const translateY = React.useRef(new Animated.Value(yForSnap(snap))).current;
   const dragStartYRef = React.useRef(yForSnap(snap));
@@ -703,7 +709,7 @@ function BottomSheet(props: {
       const normalized: SheetSnap = next === 'half' ? 'full' : next;
 
       if (!isControlled) setSnapInternal(normalized);
-      props.onSnapChange?.(normalized);
+      onSnapChange?.(normalized);
 
       const y = yForSnap(normalized);
       dragStartYRef.current = y;
@@ -715,7 +721,7 @@ function BottomSheet(props: {
         friction: 14,
       }).start();
     },
-    [isControlled, props, translateY]
+    [isControlled, onSnapChange, translateY, yForSnap]
   );
 
   React.useEffect(() => {
@@ -724,12 +730,7 @@ function BottomSheet(props: {
     const y = yForSnap(normalized);
     dragStartYRef.current = y;
     translateY.setValue(y);
-  }, [visible, snap, translateY]);
-
-  React.useEffect(() => {
-    if (!visible || !isControlled) return;
-    setSnap(snap);
-  }, [snap, visible, isControlled, setSnap]);
+  }, [visible, snap, translateY, yForSnap]);
 
   const toggleSnap = React.useCallback(() => {
     setSnap(snap === 'collapsed' ? 'full' : 'collapsed');
@@ -814,7 +815,11 @@ function BottomSheet(props: {
             </View>
           </View>
 
-          {header ? <View style={{ marginBottom: 10 }}>{header}</View> : null}
+          {snap === 'collapsed' && collapsedHeader ? (
+            <View style={{ marginBottom: 4 }}>{collapsedHeader}</View>
+          ) : null}
+
+          {showBody && header ? <View style={{ marginBottom: 10 }}>{header}</View> : null}
 
           {showBody ? (
             <ScrollView
@@ -2569,7 +2574,35 @@ useEffect(() => {
           onSnapChange={setSheetSnap}
           bottomDock={TAB_BAR_HEIGHT + insets.bottom}
           draggable
-          header={sheetSnap !== 'collapsed' ? (
+          collapsedHeader={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Expand sky details"
+              onPress={() => setSheetSnap('full')}
+              style={{
+                minHeight: 66,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
+                justifyContent: 'center',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: 'white', fontSize: 17, fontWeight: '900' }} numberOfLines={1}>
+                    Sky {inspect?.skyScore ?? '—'} · {scoreLabel(inspect?.skyScore)}
+                  </Text>
+                  <Text
+                    style={{ marginTop: 3, color: 'rgba(255,255,255,0.68)', fontSize: 12, fontWeight: '700' }}
+                    numberOfLines={1}
+                  >
+                    {selectedPlaceName} · Clouds {fmtPct(selectedCloudTotal)}
+                  </Text>
+                </View>
+                <Text style={{ color: '#8ce7ff', fontSize: 12, fontWeight: '900' }}>EXPAND</Text>
+              </View>
+            </Pressable>
+          }
+          header={
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
@@ -2614,7 +2647,7 @@ useEffect(() => {
                 {scoreSentence(inspect?.skyScore, selectedCloudTotal, inspect?.visibleProb)}
               </Text>
             </View>
-          ) : null}
+          }
         >
           <View style={{ gap: 10, marginBottom: 8 }}>
             <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '900', letterSpacing: 0.5 }}>CONTROLS</Text>

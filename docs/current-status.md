@@ -8,6 +8,21 @@ sequencing, use [production-readiness-plan.md](production-readiness-plan.md).
 
 ## Product And Release
 
+- `1.1.309` / Android version code `10327` is the pending app-only internal
+  candidate for the Astronomy drawer repair. It replaces the unusable
+  handle-only collapsed Sky Details state with a compact, readable Sky Score
+  summary and explicit expand action, and prevents map re-renders from
+  restarting the sheet animation. No Worker deployment, D1 migration, radar
+  publisher change, entitlement change, or production configuration change is
+  part of it. Static type, lint, and diff checks passed before the release
+  build. Its signed production-targeted AAB was built on December 1, 2026:
+  `170887963` bytes, SHA-256
+  `07B3B6A108F24464EC8BC00F649AF6F9D26B22181115D18C70A585DDB16D2BD4`.
+  Embedded configuration confirms build label `internal-test-aab-10327`, the
+  production Worker URL, and version code `10327`; `jarsigner` verified the
+  bundle. Read-only production health and radar-status probes returned `200`.
+  Physical-device verification on Samsung remains the final acceptance gate.
+
 - `1.1.308` / Android version code `10326` is the pending app-only internal
   candidate for the completed Phase 2 code pass. It standardizes typography,
   source/freshness metadata, stale states, and compact chip behavior across
