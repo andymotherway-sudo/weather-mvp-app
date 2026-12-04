@@ -25,12 +25,14 @@ if (!(target in targetConfig)) {
 const selected = targetConfig[target];
 const androidDir = path.join(process.cwd(), 'android');
 const bundlePath = path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'release', 'app-release.aab');
+const appConfigPath = path.join(process.cwd(), 'app.json');
+const releaseDir = path.join(process.cwd(), 'builds');
 const gradleCmd = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
 const gradleInvocation = process.platform === 'win32'
   // `cmd /c` does not wait for a batch file unless it is invoked via `call`.
   // Without this, Node can exit while Gradle is still packaging the AAB.
-  ? { command: 'cmd.exe', args: ['/d', '/s', '/c', `call ${gradleCmd} bundleRelease --console=plain`] }
-  : { command: gradleCmd, args: ['bundleRelease', '--console=plain'] };
+  ? { command: 'cmd.exe', args: ['/d', '/s', '/c', `call ${gradleCmd} bundleRelease --rerun-tasks --console=plain`] }
+  : { command: gradleCmd, args: ['bundleRelease', '--rerun-tasks', '--console=plain'] };
 const javaToolOptions = process.env.JAVA_TOOL_OPTIONS || '';
 // Windows desktop app hosts can break Java's Unix-domain selector pipe.
 // NUL cannot hold socket files, so Java falls back to local TCP for this build.
@@ -68,4 +70,23 @@ if (!fs.existsSync(bundlePath) || fs.statSync(bundlePath).mtimeMs < buildStarted
   process.exit(1);
 }
 
+const appConfig = JSON.parse(fs.readFileSync(appConfigPath, 'utf8'));
+const version = appConfig?.expo?.version;
+const versionCode = appConfig?.expo?.android?.versionCode;
+if (!version || !Number.isInteger(versionCode)) {
+  console.error(`Unable to read Expo version and Android versionCode from: ${appConfigPath}`);
+  process.exit(1);
+}
+
+fs.mkdirSync(releaseDir, { recursive: true });
+const releaseBundlePath = path.join(releaseDir, `omniwx-alpha-${version}-${versionCode}.aab`);
+fs.copyFileSync(bundlePath, releaseBundlePath);
+const sourceSize = fs.statSync(bundlePath).size;
+const releaseSize = fs.statSync(releaseBundlePath).size;
+if (sourceSize !== releaseSize) {
+  console.error(`Release AAB copy is incomplete: ${releaseBundlePath}`);
+  process.exit(1);
+}
+
 console.log(`Fresh release AAB: ${bundlePath}`);
+console.log(`Release handoff AAB: ${releaseBundlePath}`);

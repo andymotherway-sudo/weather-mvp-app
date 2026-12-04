@@ -8,9 +8,10 @@
 | Android version code | `10335` |
 | Scope | App-only UX refinement: condition-source consistency, shared headers, progressive forecasts, Maps interaction modes, and specialty source-context improvements. No backend, radar-worker, billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Built | `2026-12-03 14:15:44 UTC` via forced signed `bundleRelease --rerun-tasks` with the production environment and the release-only Windows loopback workaround. |
-| Size | `171,713,471` bytes (`163.76 MiB`) |
-| SHA-256 | `935123C12A09BA5FF79FE59807FC5A84AB7E4716156BD07E77DC0902CAB5A300` |
+| Handoff copy | `builds/omniwx-alpha-1.1.317-10335.aab` |
+| Built | `2026-12-04 00:47:45 UTC` via forced signed `bundleRelease --rerun-tasks` with the production environment and the release-only Windows loopback workaround. |
+| Size | `171,713,413` bytes (`163.76 MiB`) |
+| SHA-256 | `A0A2CE53AA282CFCF8F2B8AFA8008EB24FE261E74A9A6F42683426F4D2F31AC1` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -65,7 +66,9 @@ specialty weather source and freshness context.
    store-facing release notes as a separate concise summary of no more than
    400 characters.
 5. Run TypeScript, lint, and Android release compilation. Build the signed AAB
-   through the production build command.
+   through the production build command. It must force a fresh package, verify
+   the canonical AAB timestamp, and copy the exact binary to the versioned
+   `builds/` handoff path.
 6. Capture the AAB path, timestamp, size, SHA-256, version, version code, and
    the exact tests performed.
 7. Upload only after the evidence is reviewed. Install on a real device and
