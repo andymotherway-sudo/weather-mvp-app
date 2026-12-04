@@ -19,6 +19,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card } from '../../components/layout/Card';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
@@ -921,13 +922,14 @@ export default function ExtremesScreen() {
         : 'Mars and beyond (because why not)';
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: theme.spacing['2xl'] + tabBarHeight + 18 }]}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
-      <View style={styles.header}>
-        <View style={styles.brandRow}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: theme.spacing['2xl'] + tabBarHeight + 18 }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      >
+        <View style={styles.header}>
+          <View style={styles.brandRow}>
           <View style={styles.brandLeft}>
             <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
             <View style={{ flex: 1 }}>
@@ -1123,11 +1125,16 @@ export default function ExtremesScreen() {
           ) : null}
         </>
       ) : null}
-    </ScrollView>
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safe: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

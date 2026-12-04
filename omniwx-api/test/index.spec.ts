@@ -263,30 +263,59 @@ describe('worker module', () => {
   });
 
   it('returns official marine zones by default', async () => {
-    const res = await SELF.fetch(
-      new Request('https://omniwx.test/api/marine/areas?west=-136&south=48&east=-122&north=55&zoom=5'),
-    );
-    const json = await res.json() as any;
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const requestUrl = String(input);
+      if (requestUrl.startsWith('https://api.weather.gc.ca/')) {
+        return new Response(JSON.stringify({
+          type: 'FeatureCollection',
+          features: [{
+            type: 'Feature',
+            properties: {
+              FEATURE_ID: 'ECCC-TEST-BC',
+              CLC: 'PACIFIC-TEST',
+              NAME: 'Test Pacific Marine Zone',
+              KIND: 'water',
+              LAT_DD: 51.5,
+              LON_DD: -129,
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [[[-132, 50], [-126, 50], [-126, 53], [-132, 53], [-132, 50]]],
+            },
+          }],
+        }), { headers: { 'content-type': 'application/geo+json' } });
+      }
+      return new Response(JSON.stringify({ features: [] }), { headers: { 'content-type': 'application/json' } });
+    });
 
-    expect(res.status).toBe(200);
-    expect(json.ok).toBe(true);
-    expect(json.source).toBe('curated-worker-manifest');
-    expect(json.areas.length).toBeGreaterThan(0);
-    expect(json.areas.length).toBeLessThanOrEqual(json.meta.limit);
-    expect(json.areas.some((area: any) => String(area.id).startsWith('metarea-'))).toBe(false);
-    expect(json.areas.some((area: any) => area.boundarySource === 'official-eccc')).toBe(true);
-    for (const area of json.areas) {
-      expect(['Polygon', 'MultiPolygon']).toContain(area.geometry?.type);
-      for (const ring of geometryRings(area.geometry)) {
-        expect(ring.length).toBeGreaterThanOrEqual(4);
-        expect(ring[0]).toEqual(ring[ring.length - 1]);
-        for (const coord of ring) {
-          expect(coord[0]).toBeGreaterThanOrEqual(-180);
-          expect(coord[0]).toBeLessThanOrEqual(180);
-          expect(coord[1]).toBeGreaterThanOrEqual(-90);
-          expect(coord[1]).toBeLessThanOrEqual(90);
+    try {
+      const res = await SELF.fetch(
+        new Request('https://omniwx.test/api/marine/areas?west=-136&south=48&east=-122&north=55&zoom=5'),
+      );
+      const json = await res.json() as any;
+
+      expect(res.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(json.source).toBe('curated-worker-manifest');
+      expect(json.areas.length).toBeGreaterThan(0);
+      expect(json.areas.length).toBeLessThanOrEqual(json.meta.limit);
+      expect(json.areas.some((area: any) => String(area.id).startsWith('metarea-'))).toBe(false);
+      expect(json.areas.some((area: any) => area.boundarySource === 'official-eccc')).toBe(true);
+      for (const area of json.areas) {
+        expect(['Polygon', 'MultiPolygon']).toContain(area.geometry?.type);
+        for (const ring of geometryRings(area.geometry)) {
+          expect(ring.length).toBeGreaterThanOrEqual(4);
+          expect(ring[0]).toEqual(ring[ring.length - 1]);
+          for (const coord of ring) {
+            expect(coord[0]).toBeGreaterThanOrEqual(-180);
+            expect(coord[0]).toBeLessThanOrEqual(180);
+            expect(coord[1]).toBeGreaterThanOrEqual(-90);
+            expect(coord[1]).toBeLessThanOrEqual(90);
+          }
         }
       }
+    } finally {
+      fetchSpy.mockRestore();
     }
   }, 15000);
 
