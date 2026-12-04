@@ -307,6 +307,11 @@ function airportCandidates(token: string) {
 }
 
 async function resolveAirport(token: string): Promise<Stop | null> {
+  // Known airport codes should not wait on the remote airport catalogue before
+  // the briefing can start. The local index is sufficient to request METAR/TAF.
+  const indexed = airportEntryForCode(token);
+  if (indexed) return { raw: token, code: indexed.icao, label: indexed.name, lat: indexed.lat, lon: indexed.lon };
+
   for (const id of airportCandidates(token)) {
     try {
       const r = await fetchWithTimeout(
@@ -325,8 +330,6 @@ async function resolveAirport(token: string): Promise<Stop | null> {
       }
     } catch {}
   }
-  const indexed = airportEntryForCode(token);
-  if (indexed) return { raw: token, code: indexed.icao, label: indexed.name, lat: indexed.lat, lon: indexed.lon };
   return null;
 }
 
@@ -411,10 +414,10 @@ async function fetchWxBatch(points: Array<{ lat: number; lon: number }>): Promis
   });
 }
 
-async function fetchProduct(kind: 'metar' | 'taf', code: string) {
+async function fetchProduct(kind: 'metar' | 'taf', code: string, timeoutMs = 6500) {
   const r = await fetchWithTimeout(
     `https://aviationweather.gov/api/data/${kind}?ids=${encodeURIComponent(code)}&format=json`,
-    10000,
+    timeoutMs,
     { headers: { Accept: 'application/json' } }
   );
   if (!r.ok) return null;
@@ -452,6 +455,21 @@ function nearestStopFromMetarFeatures(features: any[], lat: number, lon: number)
 }
 
 async function fetchNearestMetarStation(lat: number, lon: number): Promise<Stop | null> {
+  // The bundled airport index is available immediately and covers the normal
+  // station-briefing flow. Do not make a nearby user wait through three remote
+  // bounding-box searches before we can request that station's METAR.
+  const indexedCandidates = nearestAirportCandidates(lat, lon, 1);
+  const nearestIndexed = indexedCandidates[0];
+  if (nearestIndexed) {
+    return {
+      raw: nearestIndexed.icao,
+      code: nearestIndexed.icao,
+      label: nearestIndexed.name,
+      lat: nearestIndexed.lat,
+      lon: nearestIndexed.lon,
+    };
+  }
+
   const radii = [4, 8, 14];
 
   for (const radius of radii) {
@@ -475,35 +493,6 @@ async function fetchNearestMetarStation(lat: number, lon: number): Promise<Stop 
     } catch {
       // Try the next wider box.
     }
-  }
-
-  const indexedCandidates = nearestAirportCandidates(lat, lon, 8);
-  if (indexedCandidates.length) {
-    const url =
-      `https://aviationweather.gov/api/data/metar?format=geojson&hours=6` +
-      `&ids=${encodeURIComponent(indexedCandidates.map((airport) => airport.icao).join(','))}`;
-    try {
-      const r = await fetchWithTimeout(url, 9000, {
-        headers: { Accept: 'application/geo+json, application/json' },
-      });
-      if (r.ok) {
-        const json = await r.json().catch(() => null);
-        const features = Array.isArray(json?.features) ? json.features : [];
-        const nearest = nearestStopFromMetarFeatures(features, lat, lon);
-        if (nearest) return nearest;
-      }
-    } catch {
-      // Fall through to the static nearest airport fallback below.
-    }
-
-    const nearestIndexed = indexedCandidates[0];
-    return {
-      raw: nearestIndexed.icao,
-      code: nearestIndexed.icao,
-      label: nearestIndexed.name,
-      lat: nearestIndexed.lat,
-      lon: nearestIndexed.lon,
-    };
   }
 
   return null;
@@ -897,8 +886,15 @@ export default function AviationScreen() {
     try {
       const s = await resolveStation(stationInput.trim());
       const code = s.code ?? s.raw.trim().toUpperCase();
-      const [metar, taf] = await Promise.all([fetchProduct('metar', code), fetchProduct('taf', code)]);
-      setStation({ station: s, metar, taf });
+      const metar = await fetchProduct('metar', code);
+      setStation({ station: s, metar, taf: null });
+      void fetchProduct('taf', code).then((taf) => {
+        setStation((current) =>
+          current?.station.code === code
+            ? { station: current.station, metar: current.metar, taf }
+            : current
+        );
+      });
       await saveAviationWidgetStation(s);
       setFlight(null);
       setMapRegion({ latitude: s.lat, longitude: s.lon, latitudeDelta: 3, longitudeDelta: 3, zoom: 6 });
@@ -942,12 +938,17 @@ export default function AviationScreen() {
       setStationInput(nearest.code);
 
       try {
-        const [metar, taf] = await Promise.all([
-          fetchProduct('metar', nearest.code),
-          fetchProduct('taf', nearest.code),
-        ]);
+        const metar = await fetchProduct('metar', nearest.code);
         if (cancelled) return;
-        setStation({ station: nearest, metar, taf });
+        setStation({ station: nearest, metar, taf: null });
+        void fetchProduct('taf', nearest.code).then((taf) => {
+          if (!cancelled) {
+            setStation((current) => {
+              if (!current || current.station.code !== nearest.code) return current;
+              return { station: current.station, metar: current.metar, taf };
+            });
+          }
+        });
         setFlight(null);
         setMapRegion({ latitude: nearest.lat, longitude: nearest.lon, latitudeDelta: 3, longitudeDelta: 3, zoom: 6 });
       } catch (err: any) {

@@ -55,7 +55,7 @@ private const val LAST_WEATHER_JSON = "lastWeatherJson"
 private const val LAST_WEATHER_ERROR = "lastWeatherError"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
-private const val WIDGET_RADAR_DISK_CACHE_TTL_MS = 45L * 60L * 1000L
+private const val WIDGET_RADAR_DISK_CACHE_TTL_MS = 2L * 60L * 60L * 1000L
 private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
 // RemoteViews are delivered through Binder. Keep this well below its 1 MB
 // transaction limit so adding or resizing a widget never makes the launcher
@@ -1135,7 +1135,12 @@ object OmniwxWidgetData {
     val todayX = x(month.coerceIn(0, 11)) + ((day - 1).toFloat() / maxDay.toFloat()) * (plot.width() / 11f)
     canvas.drawLine(todayX, plot.top, todayX, plot.bottom, todayPaint)
     canvas.drawCircle(todayX, plot.top + 28f, 10f, todayDot)
-    canvas.drawText("Today", todayX + 14f, plot.top + 36f, text)
+    // December's marker sits next to the right plot edge. Align its label
+    // inward so launchers never crop it to a lone "T".
+    val todayLabelOnLeft = todayX + text.measureText("Today") + 18f > plot.right
+    text.textAlign = if (todayLabelOnLeft) Paint.Align.RIGHT else Paint.Align.LEFT
+    canvas.drawText("Today", if (todayLabelOnLeft) todayX - 14f else todayX + 14f, plot.top + 36f, text)
+    text.textAlign = Paint.Align.LEFT
     return bitmap
   }
 
@@ -1332,6 +1337,17 @@ object OmniwxWidgetData {
   private fun latestRainViewerFrame(): WidgetRadarFrame? {
     if (OmniwxWidgetExecutor.isCancellationRequested()) return null
     return runCatching {
+      // RainViewer's public index is the shortest path to the same tile and
+      // avoids making the widget dependent on our proxy being reachable.
+      val root = fetchJsonObject("https://api.rainviewer.com/public/weather-maps.json", "OMNIwx Android Widget")
+      val frames = root.optJSONObject("radar")?.optJSONArray("past") ?: return@runCatching null
+      frames.optJSONObject(frames.length() - 1)?.let { frame ->
+        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
+          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
+        }
+      }
+    }.getOrNull() ?: runCatching {
+      // Keep the worker as a fallback for a transient public-index outage.
       val root = fetchJsonObject(
         "$OMNIWX_API_BASE/v1/radar/rainviewer/frames?includeNowcast=0&maxFrames=1",
         "OMNIwx Android Widget",
@@ -1342,27 +1358,21 @@ object OmniwxWidgetData {
           WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
         }
       }
-    }.getOrNull() ?: runCatching {
-      // The widget remains useful if the proxy has a transient outage. The
-      // frame index and tile image are public RainViewer resources.
-      val root = fetchJsonObject("https://api.rainviewer.com/public/weather-maps.json", "OMNIwx Android Widget")
-      val frames = root.optJSONObject("radar")?.optJSONArray("past") ?: return@runCatching null
-      frames.optJSONObject(frames.length() - 1)?.let { frame ->
-        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
-          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
-        }
-      }
     }.getOrNull()
   }
 
   private fun fetchRadarTile(frame: WidgetRadarFrame, zoom: Int, tileX: Int, tileY: Int): Bitmap? {
+    val path = frame.path?.takeIf { Regex("^/v2/radar/[A-Za-z0-9_-]+$").matches(it) }
+    if (path != null) {
+      val directUrl = "https://tilecache.rainviewer.com$path/512/$zoom/$tileX/$tileY/2/1_1.png"
+      fetchBitmap(directUrl, timeoutMs = 5000)?.let { return it }
+    }
+
+    // A valid timestamp still lets the proxy supply a tile if RainViewer is
+    // briefly unreachable from the launcher process.
     val query = "ts=${frame.timestamp}&size=512&color=2&smooth=1&snow=1"
     val workerUrl = "$OMNIWX_API_BASE/v1/radar/rainviewer/tiles/$zoom/$tileX/$tileY.png?$query"
-    fetchBitmap(workerUrl, timeoutMs = 2500)?.let { return it }
-
-    val path = frame.path?.takeIf { Regex("^/v2/radar/[A-Za-z0-9_-]+$").matches(it) } ?: return null
-    val directUrl = "https://tilecache.rainviewer.com$path/512/$zoom/$tileX/$tileY/2/1_1.png"
-    return fetchBitmap(directUrl, timeoutMs = 2500)
+    return fetchBitmap(workerUrl, timeoutMs = 3500)
   }
 
   private fun radarAgeLabel(timestamp: Long): String {
@@ -1504,6 +1514,8 @@ object OmniwxWidgetData {
         readTimeout = timeoutMs
         requestMethod = "GET"
         setRequestProperty("User-Agent", "OMNIwx Android Widget")
+        setRequestProperty("Accept", "image/avif,image/webp,image/apng,image/*,*/*;q=0.8")
+        instanceFollowRedirects = true
       }
       if (connection.responseCode !in 200..299) return null
       connection.inputStream.use { stream ->

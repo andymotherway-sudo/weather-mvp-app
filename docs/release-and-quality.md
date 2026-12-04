@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.320` |
-| Android version code | `10338` |
-| Scope | Radar-widget rendering now uses a single live centered tile to avoid launcher refresh timeouts, with compact weather copy sized for narrow panes. Aviation opens on the next source-valid advisory window and honors full validity ranges. No backend, billing, entitlement, or subscription change. |
+| App version | `1.1.321` |
+| Android version code | `10339` |
+| Scope | Radar widgets prefer direct live imagery with a proxy fallback and retain a longer last-good snapshot. Airport briefings resolve bundled station data first, render the METAR before the optional TAF, Space Weather links to the real route, and late-year Almanac labels stay in bounds. No backend, billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.320-10338.aab` |
-| Built | `2026-12-04 12:39:21 -07:00` via `npm run build:android:prod` |
-| Size | `171,713,733` bytes |
-| SHA-256 | `216B8A6BD47B11B0F327961D424C7292499365FFE3963B9AFA9F001737674271` |
+| Handoff copy | `builds/omniwx-alpha-1.1.321-10339.aab` |
+| Built | `2026-12-04 15:51:57 -07:00` via `npm run build:android:prod` |
+| Size | `171,714,178` bytes |
+| SHA-256 | `040ED4A43E7DA9588DBD7694F02988E94F25EEE74CD58416490857A575EF5B02` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,31 +20,27 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Radar widgets load live imagery more reliably and keep weather details readable
-at narrow sizes. Aviation maps now open on the next valid advisory window and
-keep hazards visible for their stated validity range. No billing or subscription
-changes.
+Radar widgets recover from source interruptions more reliably. Airport
+briefings show station conditions sooner, Space Weather opens correctly, and
+Almanac chart labels stay visible. No billing or subscription changes.
 
-### Store-Facing Notes (245 characters)
+### Store-Facing Notes (226 characters)
 
-Radar widgets load more reliably and keep weather text readable at narrow sizes.
-Aviation maps now open on the next valid advisory window and honor each
-advisory's validity range. No billing or subscription changes.
+Radar widgets recover from source interruptions more reliably. Airport
+briefings show station conditions sooner, Space Weather opens correctly, and
+Almanac chart labels stay visible. No billing or subscription changes.
 
 ### Internal Test Focus
 
-1. Resize the radar widget through supported launcher sizes. It must retain a
-   fresh or cached layout, never show Android's generic "Widget unavailable",
-   and recover live imagery after a manual refresh.
-2. Confirm wide, compact, and radar widget weather details stay readable at
-   normal and large launcher font scales, without truncated summary copy.
-3. Confirm widget radar imagery has no range rings or distance labels and the
-   location marker remains visible.
-4. Open Aviation map mode before an upcoming advisory window. Confirm the map
-   moves to the next source-valid time after data loads rather than appearing
-   empty at the current time.
-5. Select times inside an advisory's displayed validity window and confirm its
-   hazard remains visible; PIREPs remain observed reports rather than forecasts.
+1. Refresh and resize the radar widget through supported launcher sizes. It
+   must display direct live imagery or its recent cached snapshot, never
+   Android's generic "Widget unavailable" state.
+2. Open the Aviation screen with a saved place and a known airport code. The
+   METAR should render promptly; a delayed or unavailable TAF must not block it.
+3. Tap the Space Weather widget and confirm it opens the Space tab rather than
+   Expo Router's unmatched-route page.
+4. Check the large Almanac widget in late-year dates. Its Today marker and
+   label must remain fully within the chart bounds.
 
 ### Scope Notes
 

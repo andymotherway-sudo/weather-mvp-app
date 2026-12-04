@@ -23,7 +23,9 @@ class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
 
   private fun views(context: Context, summary: WidgetSpaceWeather?): RemoteViews =
     RemoteViews(context.packageName, R.layout.omniwx_widget_space_weather).apply {
-      setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/space"))
+      // The visible tab is named Space, but Expo Router's concrete route is
+      // /solar. Keeping the widget on that route prevents an unmatched link.
+      setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/solar"))
       setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
       if (summary == null) {
         setTextViewText(R.id.widget_kp, "--")
