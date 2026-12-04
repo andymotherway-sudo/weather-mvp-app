@@ -113,13 +113,13 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       setTextViewText(R.id.widget_title, weather.place.name)
       setTextViewText(R.id.widget_temp, "${weather.temperatureF.roundLabel()}°")
       setTextViewText(R.id.widget_condition, weatherCodeLabel(weather.weatherCode))
-      setTextViewText(R.id.widget_phrase, smartWeatherPhrase(weather))
+      setTextViewText(R.id.widget_phrase, compactWeatherPhrase(weather))
       setTextViewText(R.id.widget_low, "Low ${weather.lowF.roundLabel()}°")
       setTextViewText(R.id.widget_range, "Now ${weather.temperatureF.roundLabel()}°")
       setTextViewText(R.id.widget_high, "High ${weather.highF.roundLabel()}°")
       setTextViewText(
         R.id.widget_wind,
-        "H/L ${weather.highF.roundLabel()}°/${weather.lowF.roundLabel()}°  Wind ${windDirectionLabel(weather.windDirectionDeg)} ${weather.windMph.roundLabel()}  Dew ${weather.dewPointF.roundLabel()}°"
+        "H${weather.highF.roundLabel()}°  L${weather.lowF.roundLabel()}°  ${windDirectionLabel(weather.windDirectionDeg)}${weather.windMph.roundLabel()}"
       )
       setTextViewText(R.id.widget_footer, "Updated ${weather.updatedLabel}")
       setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode))
@@ -170,5 +170,21 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       else -> "light wind"
     }
     return "$condition • $heat • $moisture • $breeze"
+  }
+
+  private fun compactWeatherPhrase(weather: WidgetWeather): String {
+    val temp = weather.temperatureF
+    val humidity = weather.humidityPct
+    val heat = when {
+      temp.isFinite() && temp >= 90 -> "Hot"
+      temp.isFinite() && temp <= 45 -> "Chilly"
+      else -> "Mild"
+    }
+    val moisture = when {
+      humidity.isFinite() && humidity >= 75 -> "humid"
+      humidity.isFinite() && humidity <= 25 -> "dry"
+      else -> "comfortable"
+    }
+    return "$heat • $moisture"
   }
 }

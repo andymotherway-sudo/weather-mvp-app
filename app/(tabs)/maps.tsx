@@ -1538,6 +1538,7 @@ export default function MapsScreen() {
     !!activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon),
   );
   const aviationModeWasActiveRef = useRef(false);
+  const aviationTimeAutoSelectedRef = useRef(false);
   const mapPressHandlerRef = useRef<(e: any) => void | Promise<void>>(() => {});
   const [region, setRegion] = useState<Region | null>(null);
   const [mapResetKey, setMapResetKey] = useState(0);
@@ -2218,16 +2219,26 @@ export default function MapsScreen() {
   const aviationOverlayEnabled =
     aviationTurbEnabled || aviationIceEnabled || aviationSigmetEnabled || aviationCwaEnabled || aviationPirepEnabled;
   const aviationData = useAviationMapData(aviationOverlayEnabled || aviationModeActive);
-  const aviationAvailableTimes = aviationData.validTimes ?? [];
+  const aviationAvailableTimes = useMemo(() => aviationData.validTimes ?? [], [aviationData.validTimes]);
 
   useEffect(() => {
     if (aviationModeActive && !aviationModeWasActiveRef.current) {
-      // An aviation session starts at the actual current time, not the next
-      // source timestamp. PIREPs remain independent observed reports.
+      // Render a responsive shell first. Once advisory data arrives, the next
+      // effect selects the first source-valid window instead of an empty time.
+      aviationTimeAutoSelectedRef.current = false;
       setSelectedAviationValidTime(new Date());
     }
+    if (!aviationModeActive) aviationTimeAutoSelectedRef.current = false;
     aviationModeWasActiveRef.current = aviationModeActive;
   }, [aviationModeActive]);
+
+  useEffect(() => {
+    if (!aviationModeActive || aviationTimeAutoSelectedRef.current) return;
+    const nextValidTime = pickCurrentAviationValidTime(aviationAvailableTimes);
+    if (!nextValidTime) return;
+    aviationTimeAutoSelectedRef.current = true;
+    setSelectedAviationValidTime(new Date(nextValidTime));
+  }, [aviationAvailableTimes, aviationModeActive]);
 
   const normalizedAviationHazards = useMemo(
     () => normalizeAviationFeatureCollection(aviationData.allHazards),

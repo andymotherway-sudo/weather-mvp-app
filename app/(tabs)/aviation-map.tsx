@@ -106,8 +106,16 @@ function chooseInitialValidTime(validTimes: string[]) {
 
 function featureMatchesTime(feature: AviationFeature, selectedValidTime: string | null) {
   if (!selectedValidTime) return true;
-  const key = feature.properties?.validKey;
-  return typeof key === 'string' && key === selectedValidTime;
+  const selectedMs = Date.parse(selectedValidTime);
+  if (!Number.isFinite(selectedMs)) return true;
+  const props = feature.properties ?? {};
+  const from = Date.parse(props.validFrom ?? props.validTime ?? props.validKey ?? '');
+  const expires = Date.parse(props.expiresTime ?? '');
+  if (Number.isFinite(from) && Number.isFinite(expires)) return selectedMs >= from && selectedMs <= expires;
+  // Some official feeds omit an expiration time. Those features remain
+  // effective from their source-valid time until the feed replaces them.
+  if (Number.isFinite(from)) return selectedMs >= from;
+  return true;
 }
 
 function featureMatchesAltitude(feature: AviationFeature, altitude: AviationAltitudeFilter) {

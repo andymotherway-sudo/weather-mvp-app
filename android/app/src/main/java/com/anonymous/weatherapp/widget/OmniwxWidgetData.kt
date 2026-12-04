@@ -1263,38 +1263,14 @@ object OmniwxWidgetData {
       canvas.drawRect(0f, 0f, 720f, 360f, background)
 
       val zoom = 7
-      val tileSize = 512.0
       val frame = latestRainViewerFrame() ?: return@runCatching null
       val center = lonLatToTilePoint(place.lon, place.lat, zoom)
-      val centerPxX = center.x * tileSize
-      val centerPxY = center.y * tileSize
-      val topLeftPxX = centerPxX - 360.0
-      val topLeftPxY = centerPxY - 180.0
       val centerTileX = floor(center.x).toInt()
       val centerTileY = floor(center.y).toInt()
       val tileMax = 1 shl zoom
 
-      // Keep configured MapTiler geography below the transparent RainViewer
-      // tiles. If the app was built without its public MapTiler token, skip
-      // the basemap rather than rendering an error or API-key watermark.
-      val basemapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-        alpha = 232
-      }
-      val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0)
       val centerWrappedX = ((centerTileX % tileMax) + tileMax) % tileMax
       val centerRadarTile = fetchRadarTile(frame, zoom, centerWrappedX, centerTileY) ?: return@runCatching null
-      for ((dx, dy) in offsets) {
-        if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
-        val tileX = centerTileX + dx
-        val tileY = centerTileY + dy
-        if (tileY < 0 || tileY >= tileMax) continue
-        val wrappedX = ((tileX % tileMax) + tileMax) % tileMax
-        val left = ((tileX * tileSize) - topLeftPxX).toFloat()
-        val top = ((tileY * tileSize) - topLeftPxY).toFloat()
-        radarBasemapTile(zoom, wrappedX, tileY)?.let { tile ->
-          canvas.drawBitmap(tile, null, RectF(left, top, (left + tileSize).toFloat(), (top + tileSize).toFloat()), basemapPaint)
-        }
-      }
 
       val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(56, 189, 248)
@@ -1307,23 +1283,12 @@ object OmniwxWidgetData {
       val radarPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         alpha = 225
       }
-      var drawnTiles = 0
-      for ((dx, dy) in offsets) {
-        if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
-        val tileX = centerTileX + dx
-        val tileY = centerTileY + dy
-        if (tileY < 0 || tileY >= tileMax) continue
-        val wrappedX = ((tileX % tileMax) + tileMax) % tileMax
-        val tile = if (dx == 0 && dy == 0) centerRadarTile else fetchRadarTile(frame, zoom, wrappedX, tileY) ?: continue
-        val left = ((tileX * tileSize) - topLeftPxX).toFloat()
-        val top = ((tileY * tileSize) - topLeftPxY).toFloat()
-        canvas.drawBitmap(tile, null, RectF(left, top, (left + tileSize).toFloat(), (top + tileSize).toFloat()), radarPaint)
-        drawnTiles += 1
-      }
-
-      if (drawnTiles <= 0) {
-        return@runCatching null
-      }
+      // A widget refresh has a short broadcast lifetime. One centered tile is
+      // intentionally scaled to the panel rather than fetching a basemap plus
+      // neighboring tiles sequentially; that former path was brittle on
+      // Samsung launchers and regularly fell back to the reconnecting board.
+      // The tile remains geographically centered on the saved location.
+      canvas.drawBitmap(centerRadarTile, null, RectF(0f, 0f, 720f, 360f), radarPaint)
 
       val markerGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(56, 189, 248)

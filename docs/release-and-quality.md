@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.319` |
-| Android version code | `10337` |
-| Scope | Native radar-widget resilience, a focused Local Storm Reports reader, and a strictly time-bounded MRMS and Level III publishing trial. The trial schedules MRMS every 15 minutes and three-site Level III every 30 minutes, but automatically blocks writes at its configured expiry. No billing, entitlement, or subscription change. |
+| App version | `1.1.320` |
+| Android version code | `10338` |
+| Scope | Radar-widget rendering now uses a single live centered tile to avoid launcher refresh timeouts, with compact weather copy sized for narrow panes. Aviation opens on the next source-valid advisory window and honors full validity ranges. No backend, billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.319-10337.aab` |
-| Built | `2026-12-04 07:34:53 -07:00` via `npm run build:android:prod` |
-| Size | `171,714,386` bytes |
-| SHA-256 | `B4C3FA860E8BE522C570BBAC51C3912A07A544E02CDB3D00B0EE561C0FE613FB` |
+| Handoff copy | `builds/omniwx-alpha-1.1.320-10338.aab` |
+| Built | `2026-12-04 12:39:21 -07:00` via `npm run build:android:prod` |
+| Size | `171,713,733` bytes |
+| SHA-256 | `216B8A6BD47B11B0F327961D424C7292499365FFE3963B9AFA9F001737674271` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,34 +20,31 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-This build keeps the radar widget usable while resizing, prevents crowded
-temperature wrapping, and removes range rings from widget imagery. Local Storm
-Reports now open in a focused reader with full official remarks. Radar snapshots
-reuse a recent cached image and have an independent live fallback. It also starts
-a bounded 24-hour radar data trial with automatic write cut-off.
+Radar widgets load live imagery more reliably and keep weather details readable
+at narrow sizes. Aviation maps now open on the next valid advisory window and
+keep hazards visible for their stated validity range. No billing or subscription
+changes.
 
 ### Store-Facing Notes (245 characters)
 
-Radar widgets now survive resize, keep clearer temperature text, and avoid range
-rings. Local Storm Reports open in a focused reader with official remarks. A
-bounded radar-data trial improves freshness checks. No billing or subscription changes.
+Radar widgets load more reliably and keep weather text readable at narrow sizes.
+Aviation maps now open on the next valid advisory window and honor each
+advisory's validity range. No billing or subscription changes.
 
 ### Internal Test Focus
 
 1. Resize the radar widget through supported launcher sizes. It must retain a
    fresh or cached layout, never show Android's generic "Widget unavailable",
    and recover live imagery after a manual refresh.
-2. Confirm wide, compact, and radar widget temperatures remain on one line at
-   normal and large launcher font scales.
-3. Confirm widget radar imagery does not show range rings or distance labels;
-   the location marker remains visible.
-4. Confirm unavailable imagery uses the compact retry copy without clipping.
-5. Inspect MRMS and IWA/MPX/DLH Level III timelines during the trial. Verify
-   fresh timestamps, bounded products, and a clear stale/unavailable state if
-   a publishing cycle fails.
-6. Open Local Storm Reports from the wxLab landing card. Confirm the landing
-   card stays concise, each tap opens the focused reader, the report switcher is
-   usable, and full official remarks remain scrollable.
+2. Confirm wide, compact, and radar widget weather details stay readable at
+   normal and large launcher font scales, without truncated summary copy.
+3. Confirm widget radar imagery has no range rings or distance labels and the
+   location marker remains visible.
+4. Open Aviation map mode before an upcoming advisory window. Confirm the map
+   moves to the next source-valid time after data loads rather than appearing
+   empty at the current time.
+5. Select times inside an advisory's displayed validity window and confirm its
+   hazard remains visible; PIREPs remain observed reports rather than forecasts.
 
 ### Scope Notes
 

@@ -132,7 +132,7 @@ export function AviationMapControls(props: {
               >
                 <View>
                   <Text style={styles.advisoryTimeTitle}>Advisory time</Text>
-                  <Text style={styles.advisoryTimeSubtitle}>Now filters advisories. PIREPs are observed reports.</Text>
+                  <Text style={styles.advisoryTimeSubtitle}>Windows reflect source validity. PIREPs are observed reports.</Text>
                 </View>
                 <Text style={styles.advisoryTimeToggle}>{advisoryTimeExpanded ? 'Hide' : selectedTimeLabel}</Text>
               </Pressable>
