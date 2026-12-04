@@ -772,6 +772,7 @@ function SavedPlacesExtremeSection({
   tempUnit: 'F' | 'C';
 }) {
   const router = useRouter();
+  const isComparingSavedPlaces = favorites.length > 1;
   const hottest = useMemo(
     () => items.filter((item) => item.tempC != null).slice().sort((a, b) => (b.tempC ?? -Infinity) - (a.tempC ?? -Infinity))[0] ?? null,
     [items],
@@ -784,11 +785,17 @@ function SavedPlacesExtremeSection({
     () => items.filter((item) => item.windKph != null).slice().sort((a, b) => (b.windKph ?? -Infinity) - (a.windKph ?? -Infinity))[0] ?? null,
     [items],
   );
-  const rows = [
-    hottest ? { ...hottest, label: 'Hottest saved place', value: formatTemp(hottest.tempC, tempUnit) } : null,
-    coldest ? { ...coldest, label: 'Coldest saved place', value: formatTemp(coldest.tempC, tempUnit) } : null,
-    windiest ? { ...windiest, label: 'Windiest saved place', value: formatWindFromKph(windiest.windKph, tempUnit) } : null,
-  ].filter(Boolean) as Array<SavedPlaceExtreme & { label: string; value: string }>;
+  const rows = isComparingSavedPlaces
+    ? [
+        hottest ? { ...hottest, label: 'Hottest saved place', value: formatTemp(hottest.tempC, tempUnit) } : null,
+        coldest ? { ...coldest, label: 'Coldest saved place', value: formatTemp(coldest.tempC, tempUnit) } : null,
+        windiest ? { ...windiest, label: 'Windiest saved place', value: formatWindFromKph(windiest.windKph, tempUnit) } : null,
+      ].filter(Boolean) as Array<SavedPlaceExtreme & { label: string; value: string }>
+    : items.slice(0, 1).map((item) => ({
+        ...item,
+        label: 'Current conditions',
+        value: item.tempC != null ? formatTemp(item.tempC, tempUnit) : formatWindFromKph(item.windKph, tempUnit),
+      }));
 
   return (
     <Card style={styles.sectionCard}>
@@ -796,7 +803,11 @@ function SavedPlacesExtremeSection({
         <View style={{ flex: 1 }}>
           <Text style={styles.sectionTitle}>Saved Places</Text>
           <Text style={styles.sectionSubtitle}>
-            {favorites.length ? 'Extremes from your saved locations' : 'Save places on Land and they will appear here'}
+            {favorites.length
+              ? isComparingSavedPlaces
+                ? 'Compare conditions across your saved locations'
+                : 'Current conditions at your saved location'
+              : 'Save places on Land and they will appear here'}
           </Text>
         </View>
         {loading ? <ActivityIndicator size="small" /> : favorites.length ? <Text style={styles.sectionCount}>{favorites.length} saved</Text> : null}
@@ -817,9 +828,11 @@ function SavedPlacesExtremeSection({
             onPress={() => pushLandExtremeToMap(router, item)}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#020617' }]}
           >
-            <View style={styles.rankCircle}>
-              <Text style={styles.rankText}>{idx + 1}</Text>
-            </View>
+            {isComparingSavedPlaces ? (
+              <View style={styles.rankCircle}>
+                <Text style={styles.rankText}>{idx + 1}</Text>
+              </View>
+            ) : null}
 
             <View style={{ flex: 1 }}>
               <Text style={styles.buoyName}>{item.name}</Text>
