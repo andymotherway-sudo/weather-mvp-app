@@ -14,7 +14,14 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
+    refreshWidgets(context, appWidgetManager, appWidgetIds)
+  }
 
+  private fun refreshWidgets(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetIds: IntArray,
+  ) {
     OmniwxWidgetExecutor.execute {
       val place = OmniwxWidgetData.readPlace(context)
       val weatherResult = place?.let { runCatching { OmniwxWidgetData.fetchWeather(context, it) } }
@@ -109,7 +116,17 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
     appWidgetId: Int,
     newOptions: android.os.Bundle,
   ) {
-    onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+    // Samsung and other launchers expect a complete RemoteViews tree as soon as
+    // a resize completes. Publish the new size synchronously, then hydrate it
+    // with weather and radar without leaving the host to show "Widget unavailable".
+    val place = runCatching { OmniwxWidgetData.readPlace(context) }.getOrNull()
+    val sizeClass = appWidgetManager.omniwxWidgetSizeClass(appWidgetId)
+    appWidgetManager.updateAppWidget(
+      appWidgetId,
+      buildViews(context, place, weather = null, loading = true, sizeClass = sizeClass),
+    )
+    OmniwxWidgetScheduler.schedule(context)
+    refreshWidgets(context, appWidgetManager, intArrayOf(appWidgetId))
   }
 
   private fun smartWeatherPhrase(weather: WidgetWeather): String {
