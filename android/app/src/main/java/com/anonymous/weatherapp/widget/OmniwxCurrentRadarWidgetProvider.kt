@@ -12,8 +12,23 @@ import com.anonymous.weatherapp.R
 // network or widget cache is not ready.
 class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-    if (deferWhileAppVisible(context)) return
     OmniwxWidgetScheduler.schedule(context)
+    // Publish a complete, cache-backed layout before any network activity.
+    // This is required for reliable add/resize behavior on Samsung launchers.
+    val place = runCatching { OmniwxWidgetData.readPlace(context) }.getOrNull()
+    appWidgetIds.forEach { id ->
+      appWidgetManager.updateAppWidget(
+        id,
+        buildViews(
+          context,
+          place,
+          weather = null,
+          loading = true,
+          sizeClass = appWidgetManager.omniwxWidgetSizeClass(id),
+        ),
+      )
+    }
+    if (OmniwxWidgetRuntime.isAppVisible(context)) return
     refreshWidgets(context, appWidgetManager, appWidgetIds)
   }
 
@@ -72,7 +87,9 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         setTextViewText(R.id.widget_wind, "Wind --  Dew --")
         setTextViewText(R.id.widget_footer, "Radar snapshot pending")
         setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(-1))
-        setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(null, null))
+        // Resize callbacks must publish immediately. Reuse a persisted image
+        // when possible and let the following refresh replace it with live data.
+        setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, place, null, allowNetwork = false))
         return@apply
       }
       if (weather == null) {
@@ -90,7 +107,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         setTextViewText(R.id.widget_wind, "Wind --  Dew --")
         setTextViewText(R.id.widget_footer, if (place == null) "Tap refresh after opening OMNIwx once" else "Using saved location")
         setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(-1))
-        setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(place, null))
+        setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, place, null))
         return@apply
       }
       setTextViewText(R.id.widget_title, weather.place.name)
@@ -106,7 +123,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       )
       setTextViewText(R.id.widget_footer, "Updated ${weather.updatedLabel}")
       setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode))
-      setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(weather.place, weather))
+      setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, weather.place, weather))
     }
   }
 

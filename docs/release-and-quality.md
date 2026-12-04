@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.317` |
-| Android version code | `10335` |
-| Scope | App-only UX refinement: condition-source consistency, shared headers, progressive forecasts, Maps interaction modes, and specialty source-context improvements. No backend, radar-worker, billing, entitlement, or subscription change. |
+| App version | `1.1.319` |
+| Android version code | `10337` |
+| Scope | Native radar-widget resilience, a focused Local Storm Reports reader, and a strictly time-bounded MRMS and Level III publishing trial. The trial schedules MRMS every 15 minutes and three-site Level III every 30 minutes, but automatically blocks writes at its configured expiry. No billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.317-10335.aab` |
-| Built | `2026-12-04 00:47:45 UTC` via forced signed `bundleRelease --rerun-tasks` with the production environment and the release-only Windows loopback workaround. |
-| Size | `171,713,413` bytes (`163.76 MiB`) |
-| SHA-256 | `A0A2CE53AA282CFCF8F2B8AFA8008EB24FE261E74A9A6F42683426F4D2F31AC1` |
+| Handoff copy | `builds/omniwx-alpha-1.1.319-10337.aab` |
+| Built | `2026-12-04 07:34:53 -07:00` via `npm run build:android:prod` |
+| Size | `171,714,386` bytes |
+| SHA-256 | `B4C3FA860E8BE522C570BBAC51C3912A07A544E02CDB3D00B0EE561C0FE613FB` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,36 +20,41 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-This build makes current conditions and forecast periods clearer, standardizes
-the compact header mark, and improves Maps and specialty-product context.
-Marine, aviation, astronomy, almanac, and extremes now better identify source,
-freshness, and data limits.
+This build keeps the radar widget usable while resizing, prevents crowded
+temperature wrapping, and removes range rings from widget imagery. Local Storm
+Reports now open in a focused reader with full official remarks. Radar snapshots
+reuse a recent cached image and have an independent live fallback. It also starts
+a bounded 24-hour radar data trial with automatic write cut-off.
 
-### Store-Facing Notes (215 characters)
+### Store-Facing Notes (245 characters)
 
-Clearer daily and hourly condition labels distinguish current conditions from
-forecast periods. Improved map sheets, shared headers, radar controls, and
-specialty weather source and freshness context.
+Radar widgets now survive resize, keep clearer temperature text, and avoid range
+rings. Local Storm Reports open in a focused reader with official remarks. A
+bounded radar-data trial improves freshness checks. No billing or subscription changes.
 
 ### Internal Test Focus
 
-1. Verify Land shows one consistent current condition across its icon, headline,
-   and summary; verify Hourly labels the lead card as a forecast period.
-2. Verify the compact square OMNI mark is vertically centered in Land, Hourly,
-   Almanac, Space, Nautical, Aviation, and Extremes headers.
-3. In Marine, select a remote buoy and confirm area, tide station, buoy/model
-   fallback, observation age, official forecast, and risk limitation are clear.
-4. In Aviation, compare decoded versus raw METAR/TAF, verify UTC labels, and
-   confirm the situational-awareness disclaimer remains visible.
-5. In astronomy, inspect several forecast hours and a non-saved map point;
-   confirm the 0-100 legend, Bortle context, and proxy limitation are readable.
-6. In Almanac and Extremes, verify station/gridded provenance and observation
-   timestamps remain readable at normal and large system font settings.
+1. Resize the radar widget through supported launcher sizes. It must retain a
+   fresh or cached layout, never show Android's generic "Widget unavailable",
+   and recover live imagery after a manual refresh.
+2. Confirm wide, compact, and radar widget temperatures remain on one line at
+   normal and large launcher font scales.
+3. Confirm widget radar imagery does not show range rings or distance labels;
+   the location marker remains visible.
+4. Confirm unavailable imagery uses the compact retry copy without clipping.
+5. Inspect MRMS and IWA/MPX/DLH Level III timelines during the trial. Verify
+   fresh timestamps, bounded products, and a clear stale/unavailable state if
+   a publishing cycle fails.
+6. Open Local Storm Reports from the wxLab landing card. Confirm the landing
+   card stays concise, each tap opens the focused reader, the report switcher is
+   usable, and full official remarks remain scrollable.
 
 ### Scope Notes
 
-- This candidate contains no backend, radar-worker, billing, entitlement, or
-  subscription change.
+- MRMS and Level III scheduled writes require explicit repository flags and a
+  future epoch expiry; after expiry the workflows are invoked but publish
+  nothing. See `docs/radar-operations.md`.
+- This candidate contains no billing, entitlement, or subscription change.
 - Play upload and production promotion remain separate approval gates.
 
 ## Release Procedure

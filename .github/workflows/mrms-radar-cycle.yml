@@ -2,6 +2,11 @@ name: MRMS radar cycle
 run-name: MRMS ${{ github.event.inputs.target_env || 'production' }} ${{ github.event.inputs.product || 'MergedReflectivityQCComposite' }} apply=${{ github.event_name == 'schedule' && 'true' || github.event.inputs.apply || false }} z${{ github.event.inputs.min_zoom || '3' }}-${{ github.event.inputs.max_zoom || '8' }} backfill=${{ github.event.inputs.backfill_frames || '2' }}
 
 on:
+  schedule:
+    # Publishing additionally requires MRMS_SCHEDULE_ENABLED=true and a future
+    # MRMS_TRIAL_ENDS_AT_EPOCH repository variable. The gate below stops writes
+    # at expiry even though GitHub continues to invoke the cron expression.
+    - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       target_env:
@@ -91,13 +96,49 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trial-gate:
+    name: Validate MRMS scheduled trial window
+    runs-on: ubuntu-latest
+    outputs:
+      active: ${{ steps.gate.outputs.active }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - id: gate
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_ENABLED: ${{ vars.MRMS_SCHEDULE_ENABLED || 'false' }}
+          TRIAL_ENDS_AT_EPOCH: ${{ vars.MRMS_TRIAL_ENDS_AT_EPOCH || '0' }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "reason=manual-dispatch" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now="$(date -u +%s)"
+          if [ "$SCHEDULE_ENABLED" != "true" ]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=schedule-disabled" >> "$GITHUB_OUTPUT"
+          elif ! [[ "$TRIAL_ENDS_AT_EPOCH" =~ ^[0-9]+$ ]]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=missing-or-invalid-trial-expiry" >> "$GITHUB_OUTPUT"
+          elif [ "$now" -ge "$TRIAL_ENDS_AT_EPOCH" ]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=trial-expired" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "reason=scheduled-trial-active-until-$TRIAL_ENDS_AT_EPOCH" >> "$GITHUB_OUTPUT"
+          fi
+
   publish-mrms:
     name: Publish bounded MRMS radar
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # Scheduled publishing is opt-in. A missing repository variable must never
     # resume R2 writes after containment or during a repository migration.
-    if: github.event_name == 'workflow_dispatch' || vars.MRMS_SCHEDULE_ENABLED == 'true'
+    needs: trial-gate
+    if: needs.trial-gate.outputs.active == 'true'
 
     defaults:
       run:

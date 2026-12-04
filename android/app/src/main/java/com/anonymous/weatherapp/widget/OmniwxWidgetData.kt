@@ -18,6 +18,8 @@ import android.net.Uri
 import android.os.Build
 import com.anonymous.weatherapp.BuildConfig
 import com.anonymous.weatherapp.MainActivity
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -53,7 +55,13 @@ private const val LAST_WEATHER_JSON = "lastWeatherJson"
 private const val LAST_WEATHER_ERROR = "lastWeatherError"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
+private const val WIDGET_RADAR_DISK_CACHE_TTL_MS = 45L * 60L * 1000L
 private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
+// RemoteViews are delivered through Binder. Keep this well below its 1 MB
+// transaction limit so adding or resizing a widget never makes the launcher
+// reject it because of an oversized bitmap payload.
+private const val WIDGET_RADAR_BITMAP_WIDTH = 420
+private const val WIDGET_RADAR_BITMAP_HEIGHT = 210
 private const val MAPTILER_DARK_RASTER_TEMPLATE = "https://api.maptiler.com/maps/dataviz-v4-dark"
 
 @Suppress("DEPRECATION")
@@ -128,6 +136,11 @@ data class WidgetSkyScore(
 private data class TilePoint(
   val x: Double,
   val y: Double,
+)
+
+private data class WidgetRadarFrame(
+  val timestamp: Long,
+  val path: String?,
 )
 
 private data class CachedRadarSnapshot(
@@ -1137,27 +1150,78 @@ object OmniwxWidgetData {
     return "Seasonal spread ${(summerHigh - winterLow).roundToInt()}°"
   }
 
-  fun radarSnapshotBitmap(place: WidgetPlace?, weather: WidgetWeather?): Bitmap {
-    if (OmniwxWidgetExecutor.isCancellationRequested()) return radarUnavailableBitmap()
+  fun radarSnapshotBitmap(
+    context: Context,
+    place: WidgetPlace?,
+    weather: WidgetWeather?,
+    allowNetwork: Boolean = true,
+  ): Bitmap {
+    if (OmniwxWidgetExecutor.isCancellationRequested()) {
+      return place?.let { cachedRadarSnapshotBitmap(context, radarSnapshotKey(it)) } ?: radarPendingBitmap()
+    }
     if (place != null) {
-      val key = "${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
+      val key = radarSnapshotKey(place)
       val now = System.currentTimeMillis()
       radarSnapshotCache
         ?.takeIf { it.key == key && now - it.savedAtMs in 0..WIDGET_RADAR_CACHE_TTL_MS && !it.bitmap.isRecycled }
         ?.let { return it.bitmap }
 
+      cachedRadarSnapshotBitmap(context, key)?.let { cached ->
+        radarSnapshotCache = CachedRadarSnapshot(key, now, cached)
+        return cached
+      }
+
+      if (!allowNetwork) return radarPendingBitmap()
+
       fetchRadarTileComposite(place, weather)?.let { live ->
         radarSnapshotCache = CachedRadarSnapshot(key, now, live)
+        saveRadarSnapshotBitmap(context, key, live)
         return live
       }
     }
 
-    return radarUnavailableBitmap()
+    return if (allowNetwork) radarUnavailableBitmap() else radarPendingBitmap()
+  }
+
+  private fun radarSnapshotKey(place: WidgetPlace) =
+    "${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
+
+  private fun radarSnapshotFile(context: Context, key: String): File {
+    val safeKey = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    return File(File(context.cacheDir, "omniwx-widget-radar"), "$safeKey.png")
+  }
+
+  private fun cachedRadarSnapshotBitmap(context: Context, key: String): Bitmap? {
+    val file = radarSnapshotFile(context, key)
+    if (!file.isFile || System.currentTimeMillis() - file.lastModified() !in 0..WIDGET_RADAR_DISK_CACHE_TTL_MS) {
+      return null
+    }
+    return BitmapFactory.decodeFile(file.absolutePath)?.takeIf { !it.isRecycled }
+  }
+
+  private fun saveRadarSnapshotBitmap(context: Context, key: String, bitmap: Bitmap) {
+    runCatching {
+      val target = radarSnapshotFile(context, key)
+      target.parentFile?.mkdirs()
+      val temporary = File(target.parentFile, "${target.name}.tmp")
+      FileOutputStream(temporary).use { output -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, output) }
+      if (!temporary.renameTo(target)) {
+        temporary.delete()
+      }
+    }
   }
 
   private fun radarUnavailableBitmap(): Bitmap {
-    val bitmap = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(bitmap)
+    return radarStatusBitmap("Radar reconnecting", "Refresh or open Maps")
+  }
+
+  private fun radarPendingBitmap(): Bitmap {
+    return radarStatusBitmap("Radar updating", "Using the latest available view")
+  }
+
+  private fun radarStatusBitmap(titleLabel: String, detailLabel: String): Bitmap {
+    val bitmap = Bitmap.createBitmap(WIDGET_RADAR_BITMAP_WIDTH, WIDGET_RADAR_BITMAP_HEIGHT, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap).apply { scale(WIDGET_RADAR_BITMAP_WIDTH / 720f, WIDGET_RADAR_BITMAP_HEIGHT / 360f) }
     canvas.drawColor(Color.rgb(4, 15, 31))
     val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(56, 189, 248)
@@ -1179,19 +1243,19 @@ object OmniwxWidgetData {
     }
     // Keep the fallback inside the center-safe area because the launcher may crop
     // this shared bitmap differently for 4x2, 4x3, and 4x4 widget sizes.
-    canvas.drawText("Radar unavailable", 360f, 170f, title)
-    canvas.drawText("Refresh to retry", 360f, 200f, detail)
+    canvas.drawText(titleLabel, 360f, 170f, title)
+    canvas.drawText(detailLabel, 360f, 200f, detail)
     return bitmap
   }
 
   private fun fetchRadarTileComposite(place: WidgetPlace, weather: WidgetWeather?): Bitmap? {
     // Native mini-map renderer for the current+radar widget. Keep this tiny:
-    // one RainViewer timestamp and five transparent radar tiles through the
-    // OMNIwx worker cache. The background is drawn locally so widget refreshes
-    // do not compete with the foreground app for a full map tile stack.
+    // one RainViewer frame and only the three horizontal tiles needed for this
+    // landscape bitmap. The center radar tile is acquired first, before the
+    // optional basemap, so a slow basemap can never hide live precipitation.
     return runCatching {
-      val bitmap = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
-      val canvas = Canvas(bitmap)
+      val bitmap = Bitmap.createBitmap(WIDGET_RADAR_BITMAP_WIDTH, WIDGET_RADAR_BITMAP_HEIGHT, Bitmap.Config.ARGB_8888)
+      val canvas = Canvas(bitmap).apply { scale(WIDGET_RADAR_BITMAP_WIDTH / 720f, WIDGET_RADAR_BITMAP_HEIGHT / 360f) }
       val background = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(5, 17, 36)
         style = Paint.Style.FILL
@@ -1200,7 +1264,7 @@ object OmniwxWidgetData {
 
       val zoom = 7
       val tileSize = 512.0
-      val timestamp = latestRainViewerTimestamp()
+      val frame = latestRainViewerFrame() ?: return@runCatching null
       val center = lonLatToTilePoint(place.lon, place.lat, zoom)
       val centerPxX = center.x * tileSize
       val centerPxY = center.y * tileSize
@@ -1216,7 +1280,9 @@ object OmniwxWidgetData {
       val basemapPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         alpha = 232
       }
-      val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0, 0 to -1, 0 to 1)
+      val offsets = arrayOf(0 to 0, -1 to 0, 1 to 0)
+      val centerWrappedX = ((centerTileX % tileMax) + tileMax) % tileMax
+      val centerRadarTile = fetchRadarTile(frame, zoom, centerWrappedX, centerTileY) ?: return@runCatching null
       for ((dx, dy) in offsets) {
         if (OmniwxWidgetExecutor.isCancellationRequested()) return@runCatching null
         val tileX = centerTileX + dx
@@ -1248,10 +1314,7 @@ object OmniwxWidgetData {
         val tileY = centerTileY + dy
         if (tileY < 0 || tileY >= tileMax) continue
         val wrappedX = ((tileX % tileMax) + tileMax) % tileMax
-        val url =
-          "$OMNIWX_API_BASE/v1/radar/rainviewer/tiles/$zoom/$wrappedX/$tileY.png" +
-            "?ts=$timestamp&size=512&color=2&smooth=1&snow=1"
-        val tile = fetchBitmap(url) ?: continue
+        val tile = if (dx == 0 && dy == 0) centerRadarTile else fetchRadarTile(frame, zoom, wrappedX, tileY) ?: continue
         val left = ((tileX * tileSize) - topLeftPxX).toFloat()
         val top = ((tileY * tileSize) - topLeftPxY).toFloat()
         canvas.drawBitmap(tile, null, RectF(left, top, (left + tileSize).toFloat(), (top + tileSize).toFloat()), radarPaint)
@@ -1296,23 +1359,45 @@ object OmniwxWidgetData {
       canvas.drawText("Live radar", 28f, 330f, text)
 
       drawRadarChip(canvas, 24f, 24f, radarStatusLabel(weather), accent = true)
-      drawRadarChip(canvas, 556f, 24f, radarAgeLabel(timestamp), accent = false)
+      drawRadarChip(canvas, 556f, 24f, radarAgeLabel(frame.timestamp), accent = false)
       bitmap
     }.getOrNull()
   }
 
-  private fun latestRainViewerTimestamp(): Long {
-    if (OmniwxWidgetExecutor.isCancellationRequested()) return 0L
-    return try {
+  private fun latestRainViewerFrame(): WidgetRadarFrame? {
+    if (OmniwxWidgetExecutor.isCancellationRequested()) return null
+    return runCatching {
       val root = fetchJsonObject(
         "$OMNIWX_API_BASE/v1/radar/rainviewer/frames?includeNowcast=0&maxFrames=1",
         "OMNIwx Android Widget",
       )
-      val frames = root.optJSONArray("frames") ?: return 0L
-      frames.optJSONObject(frames.length() - 1)?.optLong("time", 0L)?.takeIf { it > 0L } ?: 0L
-    } catch (_: Exception) {
-      0L
-    }
+      val frames = root.optJSONArray("frames") ?: return@runCatching null
+      frames.optJSONObject(frames.length() - 1)?.let { frame ->
+        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
+          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
+        }
+      }
+    }.getOrNull() ?: runCatching {
+      // The widget remains useful if the proxy has a transient outage. The
+      // frame index and tile image are public RainViewer resources.
+      val root = fetchJsonObject("https://api.rainviewer.com/public/weather-maps.json", "OMNIwx Android Widget")
+      val frames = root.optJSONObject("radar")?.optJSONArray("past") ?: return@runCatching null
+      frames.optJSONObject(frames.length() - 1)?.let { frame ->
+        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
+          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
+        }
+      }
+    }.getOrNull()
+  }
+
+  private fun fetchRadarTile(frame: WidgetRadarFrame, zoom: Int, tileX: Int, tileY: Int): Bitmap? {
+    val query = "ts=${frame.timestamp}&size=512&color=2&smooth=1&snow=1"
+    val workerUrl = "$OMNIWX_API_BASE/v1/radar/rainviewer/tiles/$zoom/$tileX/$tileY.png?$query"
+    fetchBitmap(workerUrl, timeoutMs = 2500)?.let { return it }
+
+    val path = frame.path?.takeIf { Regex("^/v2/radar/[A-Za-z0-9_-]+$").matches(it) } ?: return null
+    val directUrl = "https://tilecache.rainviewer.com$path/512/$zoom/$tileX/$tileY/2/1_1.png"
+    return fetchBitmap(directUrl, timeoutMs = 2500)
   }
 
   private fun radarAgeLabel(timestamp: Long): String {
@@ -1445,13 +1530,13 @@ object OmniwxWidgetData {
     return tile
   }
 
-  private fun fetchBitmap(url: String): Bitmap? {
+  private fun fetchBitmap(url: String, timeoutMs: Int = 2500): Bitmap? {
     if (OmniwxWidgetExecutor.isCancellationRequested()) return null
     var connection: HttpURLConnection? = null
     return try {
       connection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 4500
-        readTimeout = 4500
+        connectTimeout = timeoutMs
+        readTimeout = timeoutMs
         requestMethod = "GET"
         setRequestProperty("User-Agent", "OMNIwx Android Widget")
       }

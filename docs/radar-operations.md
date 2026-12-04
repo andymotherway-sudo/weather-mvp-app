@@ -2,10 +2,24 @@
 
 ## Current Operational Posture
 
-MRMS national ingestion and owned Level III ingestion are intentionally paused.
+MRMS national ingestion and owned Level III ingestion are paused by default.
 The app can use approved existing paths and cached outputs, but no schedule,
 worker, or deployment should reactivate radar writes without an explicit
 operational decision and the evidence below.
+
+## Time-Bounded Production Trial
+
+A production trial may run only when each pipeline has both its schedule flag
+set to `true` and a future epoch expiry configured in its repository variable:
+
+- MRMS: `MRMS_SCHEDULE_ENABLED` and `MRMS_TRIAL_ENDS_AT_EPOCH`.
+- Level III: `LEVEL3_SCHEDULE_ENABLED` and `LEVEL3_TRIAL_ENDS_AT_EPOCH`.
+
+The workflows validate the expiry before installing dependencies or writing to
+R2. At or after expiry, scheduled invocations finish at the gate and publish
+nothing. Manual dispatches remain an explicit, separately auditable operator
+action. The default trial cadence is MRMS every 15 minutes and Level III every
+30 minutes, offset to avoid overlapping startup load.
 
 The supported product model is:
 

@@ -2,6 +2,11 @@ name: NEXRAD Level III cycle
 run-name: Level III ${{ inputs.target_env || 'production' }} ${{ inputs.sites || inputs.site || 'IWA,MPX,DLH' }} ${{ inputs.products || 'N0B,N0S,EET,N0C,N0X,DVL,N0H' }} apply=${{ github.event_name == 'schedule' && 'true' || inputs.apply || false }} z${{ inputs.min_zoom || '7' }}-${{ inputs.max_zoom || '10' }}
 
 on:
+  schedule:
+    # Publishing additionally requires LEVEL3_SCHEDULE_ENABLED=true and a
+    # future LEVEL3_TRIAL_ENDS_AT_EPOCH repository variable. The gate below
+    # stops writes at expiry even though GitHub continues to invoke the cron.
+    - cron: "7,37 * * * *"
   workflow_dispatch:
     inputs:
       target_env:
@@ -90,11 +95,47 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  trial-gate:
+    name: Validate Level III scheduled trial window
+    runs-on: ubuntu-latest
+    outputs:
+      active: ${{ steps.gate.outputs.active }}
+      reason: ${{ steps.gate.outputs.reason }}
+    steps:
+      - id: gate
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE_ENABLED: ${{ vars.LEVEL3_SCHEDULE_ENABLED || 'false' }}
+          TRIAL_ENDS_AT_EPOCH: ${{ vars.LEVEL3_TRIAL_ENDS_AT_EPOCH || '0' }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "reason=manual-dispatch" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          now="$(date -u +%s)"
+          if [ "$SCHEDULE_ENABLED" != "true" ]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=schedule-disabled" >> "$GITHUB_OUTPUT"
+          elif ! [[ "$TRIAL_ENDS_AT_EPOCH" =~ ^[0-9]+$ ]]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=missing-or-invalid-trial-expiry" >> "$GITHUB_OUTPUT"
+          elif [ "$now" -ge "$TRIAL_ENDS_AT_EPOCH" ]; then
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "reason=trial-expired" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=true" >> "$GITHUB_OUTPUT"
+            echo "reason=scheduled-trial-active-until-$TRIAL_ENDS_AT_EPOCH" >> "$GITHUB_OUTPUT"
+          fi
+
   level3-cycle:
     name: Publish bounded Level III radar
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name == 'workflow_dispatch' || vars.LEVEL3_SCHEDULE_ENABLED == 'true'
+    needs: trial-gate
+    if: needs.trial-gate.outputs.active == 'true'
 
     defaults:
       run:

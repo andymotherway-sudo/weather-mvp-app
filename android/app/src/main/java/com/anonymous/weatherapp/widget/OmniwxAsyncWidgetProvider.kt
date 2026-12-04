@@ -1,6 +1,7 @@
 package com.anonymous.weatherapp.widget
 
 import android.appwidget.AppWidgetProvider
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 
@@ -18,7 +19,14 @@ abstract class OmniwxAsyncWidgetProvider : AppWidgetProvider() {
   }
 
   override fun onReceive(context: Context, intent: Intent) {
-    if (deferWhileAppVisible(context)) return
+    // A launcher must always receive a concrete RemoteViews tree while a
+    // widget is being added or resized. Deferring these lifecycle broadcasts
+    // is safe for periodic refreshes, but makes some launchers report that the
+    // widget could not be added.
+    val mustPublishLayout =
+      intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
+        intent.action == AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED
+    if (!mustPublishLayout && deferWhileAppVisible(context)) return
     val pendingResult = goAsync()
     OmniwxWidgetExecutor.execute(
       task = { super.onReceive(context, intent) },
