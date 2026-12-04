@@ -52,7 +52,6 @@ private const val WIDGET_DATA_PREFS = "omniwx_widget_data"
 private const val LAST_WEATHER_JSON = "lastWeatherJson"
 private const val LAST_WEATHER_ERROR = "lastWeatherError"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
-private const val RAINVIEWER_TIMELINE_URL = "https://api.rainviewer.com/public/weather-maps.json"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
 private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
 private const val MAPTILER_DARK_RASTER_TEMPLATE = "https://api.maptiler.com/maps/dataviz-v4-dark"
@@ -1139,7 +1138,7 @@ object OmniwxWidgetData {
   }
 
   fun radarSnapshotBitmap(place: WidgetPlace?, weather: WidgetWeather?): Bitmap {
-    if (OmniwxWidgetExecutor.isCancellationRequested()) return radarUnavailableBitmap(place?.name)
+    if (OmniwxWidgetExecutor.isCancellationRequested()) return radarUnavailableBitmap()
     if (place != null) {
       val key = "${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
       val now = System.currentTimeMillis()
@@ -1153,10 +1152,10 @@ object OmniwxWidgetData {
       }
     }
 
-    return radarUnavailableBitmap(place?.name)
+    return radarUnavailableBitmap()
   }
 
-  private fun radarUnavailableBitmap(placeName: String?): Bitmap {
+  private fun radarUnavailableBitmap(): Bitmap {
     val bitmap = Bitmap.createBitmap(720, 360, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.rgb(4, 15, 31))
@@ -1169,18 +1168,19 @@ object OmniwxWidgetData {
     for (y in 0..360 step 60) canvas.drawLine(0f, y.toFloat(), 720f, y.toFloat(), grid)
     val title = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(226, 245, 255)
-      textSize = 28f
+      textSize = 22f
       typeface = android.graphics.Typeface.DEFAULT_BOLD
       textAlign = Paint.Align.CENTER
     }
     val detail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(125, 211, 252)
-      textSize = 18f
+      textSize = 15f
       textAlign = Paint.Align.CENTER
     }
-    canvas.drawText("Radar image unavailable", 360f, 164f, title)
-    canvas.drawText("Tap refresh or open Maps", 360f, 198f, detail)
-    placeName?.takeIf { it.isNotBlank() }?.let { canvas.drawText(it, 360f, 232f, detail) }
+    // Keep the fallback inside the center-safe area because the launcher may crop
+    // this shared bitmap differently for 4x2, 4x3, and 4x4 widget sizes.
+    canvas.drawText("Radar unavailable", 360f, 170f, title)
+    canvas.drawText("Refresh to retry", 360f, 200f, detail)
     return bitmap
   }
 
@@ -1262,24 +1262,6 @@ object OmniwxWidgetData {
         return@runCatching null
       }
 
-      val range = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(34, 211, 238)
-        alpha = 72
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-      }
-      listOf(58f, 116f, 174f).forEach { radius -> canvas.drawCircle(360f, 180f, radius, range) }
-
-      val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(148, 163, 184)
-        alpha = 115
-        textSize = 15f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-        setShadowLayer(5f, 0f, 2f, Color.rgb(2, 6, 23))
-      }
-      canvas.drawText("25 mi", 438f, 127f, label)
-      canvas.drawText("50 mi", 496f, 70f, label)
-
       val markerGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(56, 189, 248)
         alpha = 58
@@ -1321,33 +1303,15 @@ object OmniwxWidgetData {
 
   private fun latestRainViewerTimestamp(): Long {
     if (OmniwxWidgetExecutor.isCancellationRequested()) return 0L
-    var connection: HttpURLConnection? = null
     return try {
-      connection = (URL(RAINVIEWER_TIMELINE_URL).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 4500
-        readTimeout = 4500
-        requestMethod = "GET"
-        setRequestProperty("User-Agent", "OMNIwx Android Widget")
-        setRequestProperty("Accept", "application/json")
-      }
-      if (connection.responseCode !in 200..299) return 0L
-      val root = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-      if (OmniwxWidgetExecutor.isCancellationRequested()) return 0L
-      val radar = root.optJSONObject("radar") ?: return 0L
-      val times = mutableListOf<Long>()
-      val past = radar.optJSONArray("past") ?: JSONArray()
-      val nowcast = radar.optJSONArray("nowcast") ?: JSONArray()
-      for (idx in 0 until past.length()) {
-        past.optJSONObject(idx)?.optLong("time", 0L)?.takeIf { it > 0L }?.let { times.add(it) }
-      }
-      for (idx in 0 until nowcast.length()) {
-        nowcast.optJSONObject(idx)?.optLong("time", 0L)?.takeIf { it > 0L }?.let { times.add(it) }
-      }
-      times.maxOrNull() ?: 0L
+      val root = fetchJsonObject(
+        "$OMNIWX_API_BASE/v1/radar/rainviewer/frames?includeNowcast=0&maxFrames=1",
+        "OMNIwx Android Widget",
+      )
+      val frames = root.optJSONArray("frames") ?: return 0L
+      frames.optJSONObject(frames.length() - 1)?.optLong("time", 0L)?.takeIf { it > 0L } ?: 0L
     } catch (_: Exception) {
       0L
-    } finally {
-      connection?.disconnect()
     }
   }
 
@@ -1373,14 +1337,6 @@ object OmniwxWidgetData {
     }
     canvas.drawRoundRect(RectF(0f, 0f, width, height), 24f, 24f, vignette)
 
-    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.rgb(34, 211, 238)
-      alpha = 88
-      style = Paint.Style.STROKE
-      strokeWidth = 3.5f
-    }
-    listOf(58f, 116f, 174f).forEach { radius -> canvas.drawCircle(cx, cy, radius, ring) }
-
     val cross = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(125, 211, 252)
       alpha = 42
@@ -1399,8 +1355,6 @@ object OmniwxWidgetData {
     canvas.drawText(placeName.take(22), cx + 30f, cy + 8f, label)
     label.textSize = 16f
     label.alpha = 104
-    canvas.drawText("25 mi", cx + 78f, cy - 53f, label)
-    canvas.drawText("50 mi", cx + 136f, cy - 110f, label)
     canvas.drawText("Local radar", 28f, height - 30f, label)
 
     val pulse = Paint(Paint.ANTI_ALIAS_FLAG).apply {
