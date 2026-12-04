@@ -32,7 +32,7 @@ import { usePlace } from '../context/PlaceContext';
 import { typography } from '../../styles/typography';
 import { toLocalLabel, useLocationAstroForecast } from '../lib/astro/locationAstro';
 import { writeSkyScoreWidgetCache } from '../lib/astro/skyScoreCache';
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 import {
   fetchLatestTerminatorEarthDisk,
   type EarthDiskImage,
@@ -1514,7 +1514,7 @@ export default function SolarScreen() {
         >
           <View style={styles.headerRow}>
             <View style={styles.brandRow}>
-              <Image source={OMNI_MARK_WORD} style={styles.brandWordmark} resizeMode="contain" />
+              <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>Space Wx</Text>
                 <Text style={styles.headerSubline} numberOfLines={2}>

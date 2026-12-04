@@ -2,21 +2,21 @@
 
 OMNIwx is an Android-first weather workstation that brings daily forecasts, radar and satellite maps, marine weather, aviation weather, space weather, climatology, and educational wxLearn topics into one app.
 
-Current internal-testing candidate: **OMNIwx 1.1.307**
-Current Android version code: **10325**
+Current internal-testing candidate: **OMNIwx 1.1.317**
+Current Android version code: **10335**
 
 The production-targeted source and fresh AAB are prepared through the documented
 release path. Play upload and physical-device acceptance remain separate release
-gates; see [current status](docs/current-status.md).
+gates; see [release and quality](docs/release-and-quality.md).
 
 ## Product Shape
 
 OMNIwx is organized around weather lenses:
 
-- **Land**: current conditions, alerts, daily range, a compact Simple-mode sunrise/sunset/daylight strip, activity context, and wxLab diagnostics including complete Sun/Moon astronomy, NWS Desk, Severe Setup, forecast verification, and Storm Recap.
-- **Hourly**: next-72-hour timing, forecast charts, hourly details, and wxLab timeline analysis.
+- **Land**: current conditions, alerts, daily range, a compact Simple-mode sunrise/sunset/daylight strip, and a progressive 15-day forecast, plus wxLab diagnostics including complete Sun/Moon astronomy, NWS Desk, Severe Setup, forecast verification, and Storm Recap.
+- **Hourly**: a Simple forecast that expands from 24 to 72 hours for temperature, precipitation, and wind, plus charts, hourly details, and model analysis in wxLab.
 - **Almanac**: normals, records, prior-year context, climate arch, and selected-day climate signals.
-- **Maps**: native timestamped live radar animation with warm next-frame preloading, buffered satellite animation, storm scope, copyable radar diagnostics, NWS HeatRisk, tropical cyclone cones and tracks, wildfire, marine, aviation, astronomy, alerts, wind, and export workflows.
+- **Maps**: native timestamped live radar animation with warm next-frame preloading, buffered satellite animation, and Explore, Animate, and Inspect interaction modes for storm scope, alerts, satellite, wildfire, marine, aviation, astronomy, wind, and export workflows.
 - **Space**: night-sky context first, then Solar Wx with Kp, NOAA G/R/S scales, aurora context, solar wind at L1, solar imagery, Earth terminator imagery, SWPC alerts, DONKI events, and Mars archive context.
 - **Nautical**: sea state, buoys, tides, official coastal/offshore/high-seas forecast context, marine wxLab metrics, and water-station context.
 - **Aviation**: METAR/TAF airport briefings, route briefings, aviation hazard context, and map handoff.
@@ -75,7 +75,7 @@ android/app/build/outputs/bundle/release/app-release.aab
 
 For the full tester-safe backend + app sequence, use:
 
-- [docs/full-release-path.md](docs/full-release-path.md)
+- [docs/release-and-quality.md](docs/release-and-quality.md)
 
 ## Release Versioning
 
@@ -92,7 +92,7 @@ status, plan, operational runbooks, architecture references, and onboarding
 guides.
 
 The mandatory release procedure is
-[docs/full-release-path.md](docs/full-release-path.md). Do not treat a
+[docs/release-and-quality.md](docs/release-and-quality.md). Do not treat a
 successful AAB build as a completed release.
 
 ## Status

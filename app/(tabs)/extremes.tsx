@@ -32,7 +32,7 @@ import { apiUrl } from '../lib/net/apiBase';
 import { useMarsInsightWeather } from '../lib/spaceweather/hooks';
 import { fetchCurrentWeatherBatch } from '../lib/weather/batch';
 
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
 const MAX_ROWS = 10;
 
@@ -90,7 +90,7 @@ function formatUpdatedAt(iso: string | null | undefined) {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return `Updated ${d.toLocaleString()}`;
+  return `Observed ${d.toLocaleString()}`;
 }
 
 // Same severity logic as buoy-map (kept)
@@ -929,7 +929,7 @@ export default function ExtremesScreen() {
       <View style={styles.header}>
         <View style={styles.brandRow}>
           <View style={styles.brandLeft}>
-            <Image source={OMNI_MARK_WORD} style={styles.brandWordmark} resizeMode="contain" />
+            <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
             <View style={{ flex: 1 }}>
               <Text style={styles.headerTitle}>Extremes</Text>
               <Text style={styles.headerSubtitle}>{headerSubtitle}</Text>
@@ -964,6 +964,7 @@ export default function ExtremesScreen() {
       {/* MARINE */}
       {mode === 'marine' && !loading && !error ? (
         <>
+          <Text style={styles.scopeNote}>Rankings compare the reporting buoy network at its latest available observation time. They are not verified absolute worldwide records.</Text>
           <HeroExtreme
             title="Highest Waves (Right Now)"
             subtitle={topWave ? (topWave.name ?? topWave.id) : '—'}
@@ -1302,6 +1303,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: theme.colors.textSecondary,
     marginTop: 1,
+  },
+  scopeNote: {
+    color: 'rgba(255,255,255,0.62)',
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 17,
+    marginBottom: 12,
   },
   valueText: {
     fontSize: 13,

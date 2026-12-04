@@ -15,7 +15,7 @@ import type { Region } from '../../components/maps/MapRenderer';
 import { MapRenderer } from '../../components/maps/MapRenderer';
 import { theme } from '../../styles/theme';
 import { typography } from '../../styles/typography';
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 import { airportCandidatesForToken, airportEntryForCode, nearestAirportCandidates } from '../lib/aviation/airportIndex';
 import { normalizeAviationFeatureCollection } from '../lib/aviation/normalize';
 import type { AviationFeature } from '../lib/aviation/types';
@@ -1091,7 +1091,7 @@ export default function AviationScreen() {
         <View style={s.header}>
           <View style={s.brandRow}>
             <View style={s.brandLeft}>
-              <Image source={OMNI_MARK_WORD} style={s.brandWordmark} resizeMode="contain" />
+              <Image source={OMNI_HEADER_MARK} style={s.brandWordmark} resizeMode="contain" />
               <View style={{ flex: 1 }}>
                 <Text style={s.headerTitle}>Aviation</Text>
                 <Text style={s.headerSubtitle}>{headerSubtitle}</Text>
@@ -1145,10 +1145,23 @@ export default function AviationScreen() {
           <>
             <AirportWeatherBoard station={station} onOpenLearn={openLearn} />
             <View style={s.actions}><Secondary onPress={() => persistAirportFavorite(station.station)} label="Save Favorite Field" /><Secondary onPress={() => saveAviationWidgetStation(station.station)} label="Use on Widget" /></View>
-            <Glass style={s.card}><View style={s.cardHead}><Text style={s.cardTitle}>Decoded METAR</Text><Learn onPress={() => openLearn('aviation-metar')} label="METAR" /></View><Text style={s.raw}>{`${flightCat(station.metar) ?? 'Unknown'} conditions. Wind ${windText(station.metar)}. Visibility ${visText(station.metar)}. Ceiling ${ceilText(station.metar)}. Temperature / Dew Point ${tempDew(station.metar)}. Altimeter ${altim(station.metar)}.`}</Text></Glass>
-            <TafTimelineCard taf={station.taf} onOpenLearn={openLearn} />
-            <Glass style={s.card}><View style={s.cardHead}><Text style={s.cardTitle}>Decoded TAF</Text><Learn onPress={() => openLearn('aviation-taf')} label="TAF" /></View><Text style={s.raw}>{tafSummary(station.taf)}</Text></Glass>
-            <Glass style={s.card}><Text style={s.cardTitle}>Raw</Text><Text style={s.sectionLabel}>METAR</Text><Text style={s.raw}>{metarRaw(station.metar) ?? 'No METAR returned.'}</Text><Text style={s.sectionLabel}>TAF</Text><Text style={s.raw}>{tafRaw(station.taf) ?? 'No TAF returned.'}</Text></Glass>
+            <View style={s.reportToggle}>
+              <Pressable onPress={() => setReportView('decoded')} style={[s.reportToggleButton, reportView === 'decoded' && s.reportToggleButtonActive]}>
+                <Text style={[s.reportToggleText, reportView === 'decoded' && s.reportToggleTextActive]}>Decoded</Text>
+              </Pressable>
+              <Pressable onPress={() => setReportView('raw')} style={[s.reportToggleButton, reportView === 'raw' && s.reportToggleButtonActive]}>
+                <Text style={[s.reportToggleText, reportView === 'raw' && s.reportToggleTextActive]}>Raw reports</Text>
+              </Pressable>
+            </View>
+            {reportView === 'decoded' ? (
+              <>
+                <Glass style={s.card}><View style={s.cardHead}><Text style={s.cardTitle}>Decoded METAR</Text><Learn onPress={() => openLearn('aviation-metar')} label="METAR" /></View><Text style={s.cardSub}>Current observation. Report times use UTC (Z).</Text><Text style={s.raw}>{`${flightCat(station.metar) ?? 'Unknown'} conditions. Wind ${windText(station.metar)}. Visibility ${visText(station.metar)}. Ceiling ${ceilText(station.metar)}. Temperature / Dew Point ${tempDew(station.metar)}. Altimeter ${altim(station.metar)}.`}</Text></Glass>
+                <TafTimelineCard taf={station.taf} onOpenLearn={openLearn} />
+                <Glass style={s.card}><View style={s.cardHead}><Text style={s.cardTitle}>Decoded TAF</Text><Learn onPress={() => openLearn('aviation-taf')} label="TAF" /></View><Text style={s.cardSub}>Forecast change groups are expressed in UTC (Z).</Text><Text style={s.raw}>{tafSummary(station.taf)}</Text></Glass>
+              </>
+            ) : (
+              <Glass style={s.card}><Text style={s.cardTitle}>Source reports</Text><Text style={s.cardSub}>Unmodified source text. METAR and TAF timestamps are UTC (Z).</Text><Text style={s.sectionLabel}>METAR</Text><Text style={s.raw}>{metarRaw(station.metar) ?? 'No METAR returned.'}</Text><Text style={s.sectionLabel}>TAF</Text><Text style={s.raw}>{tafRaw(station.taf) ?? 'No TAF returned.'}</Text></Glass>
+            )}
           </>
         ) : null}
 
@@ -1595,6 +1608,11 @@ const s = StyleSheet.create({
   summary: { color: 'rgba(255,255,255,0.84)', marginTop: 12, lineHeight: 19 },
   error: { color: '#fca5a5' },
   card: { marginTop: 12, borderRadius: 22, padding: 12 },
+  reportToggle: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  reportToggleButton: { flex: 1, minHeight: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 14, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)', backgroundColor: 'rgba(2,6,23,0.52)' },
+  reportToggleButtonActive: { borderColor: 'rgba(125,211,252,0.58)', backgroundColor: 'rgba(30,64,175,0.48)' },
+  reportToggleText: { color: 'rgba(255,255,255,0.68)', fontWeight: '900', fontSize: 13 },
+  reportToggleTextActive: { color: 'white' },
   routeSummaryCard: { marginTop: 12, borderRadius: 22, padding: 12 },
   routeTitle: { color: 'white', fontWeight: '900', fontSize: 22, marginTop: 2 },
   routeConcern: { color: 'rgba(255,255,255,0.86)', lineHeight: 19, fontWeight: '800', marginTop: 10 },

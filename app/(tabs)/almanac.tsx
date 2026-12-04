@@ -26,7 +26,7 @@ import { theme } from '../../styles/theme';
 import { typography } from '../../styles/typography';
 import { useOpenMeteoDayContext } from '../lib/almanac/dayContextHook';
 import { useDailyRecords } from '../lib/almanac/useDailyRecordsHook';
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 import { useClimatologyNormals } from '../lib/climatology/hook';
 import { useOpenMeteoForecast } from '../lib/openmeteo/hooks';
 import { useAppChrome } from '../lib/theme/useAppChrome';
@@ -637,7 +637,7 @@ const hasNormals = chartNormals.length > 0;
         <View style={styles.header}>
           <View style={styles.brandRow}>
             <View style={styles.brandLeft}>
-              <Image source={OMNI_MARK_WORD} style={styles.brandWordmark} resizeMode="contain" />
+              <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>Almanac</Text>
                 <Text style={styles.sub} numberOfLines={1}>
@@ -656,6 +656,7 @@ const hasNormals = chartNormals.length > 0;
           <View style={styles.sourceStrip}>
             <Text style={styles.sourceStripLabel}>NORMALS AND RECORDS</Text>
             <Text style={styles.sourceStripValue}>{sourceSummary}</Text>
+            <Text style={styles.sourceStripHint}>Normals are station climatology. Daily records come from the named nearby station; forecast and archive values are gridded estimates.</Text>
           </View>
 
           {showNormalsFailureHint ? (
@@ -991,6 +992,7 @@ const styles = StyleSheet.create({
   },
   sourceStripLabel: { fontSize: 10, letterSpacing: 0.7, color: theme.colors.textSecondary, fontWeight: '900' },
   sourceStripValue: { marginTop: 3, fontSize: 12, lineHeight: 17, color: 'rgba(255,255,255,0.78)', fontWeight: '700' },
+  sourceStripHint: { marginTop: 5, fontSize: 11, lineHeight: 15, color: 'rgba(255,255,255,0.58)', fontWeight: '700' },
 
   helper: { marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.60)', fontWeight: '700' },
 

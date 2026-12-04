@@ -1,0 +1,284 @@
+# Product Roadmap
+
+## Product Position
+
+OMNIwx is an Android-first weather workstation: one trustworthy place for
+daily weather, radar and satellite, aviation, marine, astronomy, space weather,
+climatology, and learning. The product differentiates through source-aware,
+decision-ready context rather than unsupported precision or decorative data.
+
+The primary lenses are Land, Hourly, Almanac, Maps, Space, Nautical, Aviation,
+Extremes, and wxLearn. Native companion surfaces are Android widgets, Android
+Auto, and exported MP4 weather loops.
+
+## Active Priorities
+
+| Priority | Outcome | Completion evidence |
+| --- | --- | --- |
+| P0 | Maps and GeoColor are reliable on real Android devices. | Smooth playback, correctly aligned borders, accurate timestamps, and no fabricated frames. |
+| P0 | Cross-screen readability is dependable. | Real-device review at Samsung font scaling, no clipped sheets, overlays, or inaccessible controls. |
+| P1 | Design-system consistency. | Shared typography, spacing, cards, states, and source/freshness treatment across the primary lenses. |
+| P1 | Land and Hourly improve daily decision support. | Clear current conditions, timing, alerts, charts, units, and honest empty states. |
+| P1 | Specialty views remain useful and sourced. | Aviation, marine, astronomy, space weather, and extremes identify source and freshness. |
+| P1 | Widgets and Android Auto provide glanceable companion value. | Cached, independently configured widgets and an Auto-safe radar snapshot with an explicit unavailable state. |
+
+## Phase 5: Maps And Storm Scope
+
+The map uses three presentation states without changing its camera, selected
+layer, station, product, or animation frame:
+
+- **Explore** keeps map chrome to the minimum so the geographic surface is
+  primary.
+- **Animate** exposes the range selector, timeline, playback, speed, history,
+  and export controls.
+- **Inspect** exposes the source-aware radar inspector, including the selected
+  national or local product, observation freshness, legend, and nearby radar
+  sites. Provider names remain implementation detail unless their provenance is
+  materially relevant to the selected product.
+
+Validation requires a real Android interaction pass: enter each mode while
+panned away from the initial location, select a local station and product, move
+the playback head, then switch modes and confirm the camera, selection, active
+layers, and frame are unchanged. Capture Android screenshots for Explore,
+Animate, and Inspect before treating the redesign as visually complete.
+
+## Phase 6: Specialty Product Refinement
+
+The specialty lenses lead with their scientific purpose while making the limits
+of each source explicit:
+
+- **Nautical** distinguishes the selected marine area, tide station, and
+  sea-state buoy. It labels model fallback, observation age, and the heuristic
+  nature of its risk summary; official bulletins remain separate.
+- **Aviation** retains the raw METAR and TAF, offers a decoded/raw report view,
+  and labels report and forecast times as UTC. Its situational-awareness
+  disclaimer remains visible; it is not an operational briefing substitute.
+- **Astronomy and Space Weather** distinguish canonical observations from
+  derived Sky Score context. Wind, clouds, visibility, and aerosols are
+  observing-condition proxies, not a direct seeing forecast.
+- **Almanac** identifies station climatology and station records separately
+  from gridded forecast and archive estimates.
+- **Extremes** names stations and locations where supplied, uses observation
+  timestamps, and identifies rankings as the available reporting network rather
+  than an absolute global record.
+
+Validation requires populated, loading, stale, unavailable, and model-fallback
+states on Android. Aviation and marine review must include long raw reports and
+large font scaling; astronomy review must include a map point away from the
+saved location and several forecast-time selections.
+
+## Platform Work
+
+### Widgets
+
+Each widget size has its own composition: 2x2 is a single decisive metric,
+4x2 adds supporting observations or a compact visualization, and 4x4 adds rich
+detail. Widgets use cached data and rendered bitmaps when needed; they must not
+turn launcher refreshes into repeated upstream requests. Multiple instances keep
+their own location, product, units, and theme choices.
+
+### Android Auto
+
+Auto remains supplemental. The radar surface must present an actual cached
+snapshot, its product and timestamp, and an explicit unavailable state when no
+snapshot exists. It must never imply a synthetic radar drawing is observed data.
+
+### iOS
+
+iOS work is future-facing. Share contracts, tokens, visual rules, and data
+semantics now, but do not promise Android-native widgets or Auto features on a
+different platform until an implementation and validation plan exists.
+
+## Phase 7: Differentiating Premium Experiences (P2)
+
+Phase 7 is a discovery and validation phase, not authorization to build or
+enable every premium path. A concept can progress only when its data contract,
+cost guardrails, source rights, and real-device acceptance criteria are met.
+Premium framing must add decision value; it must not hide source limitations or
+turn supplemental weather information into a safety claim.
+
+### Best Sky Tonight
+
+**Value proposition.** Help an observer choose the most favorable *supported*
+saved or nearby site and time window tonight, with the reason for that choice
+visible. The recommendation is a planning aid, not a prediction of telescope
+performance or a direct seeing forecast.
+
+**Feature specification.**
+
+- Compare the active location, saved observing locations, and a deliberately
+  limited nearby-site set on the same local-time timeline.
+- Show the canonical Sky Score at each selected hour, low/mid/high/total cloud,
+  darkness, moon phase and altitude/illumination where available, visibility,
+  wind, and data freshness.
+- Name the best supported window and explain the tradeoff: for example,
+  "lowest high-cloud risk after astronomical dusk" rather than a vague score.
+- Clearly label data quality as complete, partial, or insufficient; keep the
+  existing surface-stability proxy separate from actual astronomical seeing.
+- Treat smoke or aerosol context as unavailable until a licensed, validated
+  source and model semantics are added. Do not infer it from an unrelated AQI
+  value.
+
+**Technical dependencies.** Existing `locationAstro` forecasts, `skyScore`
+data-quality rules, `skyScoreCache`, saved-place persistence, and the current
+astronomy timeline cover the first release. Nearby-site comparison needs bounded
+geospatial selection and a multi-location forecast cache with per-site TTLs.
+Smoke needs a separate documented provider, licensing review, normalization,
+freshness policy, and unavailable state.
+
+**Estimated effort.** Small discovery slice: 1-2 engineering weeks for a
+single-location decision card and explanation. Full saved-place comparison: 3-5
+weeks including cache policy, accessibility, Android device review, and
+empty/stale-state testing. Smoke is a separate integration, not part of either
+estimate.
+
+**Recurring operating-cost implications.** Keep normal app use near the
+current astronomy forecast cost by batching only explicitly chosen sites,
+caching by location/hour, and avoiding map-wide fan-out. Nearby-site queries
+need strict count, radius, TTL, cancellation, and rate limits. A smoke source
+could add licensing, worker, egress, and cache-storage cost; no paid entitlement
+should promise it until those costs are measured.
+
+**Acceptance criteria.**
+
+- The displayed best window is reproducible from the shown canonical hourly
+  values and timestamps.
+- A missing cloud profile, stale forecast, failed refresh, or unavailable moon
+  value produces an explicit limitation, never an invented recommendation.
+- Saved-place comparisons remain responsive and do not issue repeated requests
+  during scrolling, backgrounding, or widget refresh.
+- Android screenshots cover populated, partial, stale, unavailable, and large
+  font-scale states; users can explain why one option is preferred.
+
+### Advanced Storm Scope
+
+**Value proposition.** Give serious weather users a coherent national-to-local
+radar workflow: orient to broad precipitation, choose a nearby radar site when
+appropriate, inspect a supported product, animate real frames, and understand
+freshness and limitations without exposing provider mechanics as the primary
+experience.
+
+**Feature specification.**
+
+- Preserve the existing Explore, Animate, and Inspect states, map camera,
+  selected station, product, active layers, and playback head across changes.
+- Lead with consumer concepts: National radar, Local radar, selected station,
+  Reflectivity, and observation time. Surface Velocity only for a verified,
+  renderable product with a correct legend and explanation.
+- Provide frame-count, observation-time, stale/unavailable, and fallback
+  messaging at the point of use. Do not present a provider fallback as owned
+  MRMS or Level III.
+- Keep warnings and relevant local context adjacent to the map while avoiding
+  claims of storm diagnosis, official warning replacement, or unsupported
+  specialist products.
+
+**Technical dependencies.** The current map state, station resolver,
+`useRadarController`, IEM path, timestamped animation cache, and map inspector
+are a foundation. A production specialist path additionally requires the
+operational gates in `radar-operations.md`: validated MRMS/Level III artifacts,
+source rights, bounded ingestion, cleanup, telemetry, storage ceilings,
+health checks, and real-device animation evidence. MRMS national ingestion and
+owned Level III ingestion remain paused today; a preview toggle is not proof of
+production readiness.
+
+**Estimated effort.** App-only inspector and interaction hardening: 3-5
+engineering weeks after regression screenshots establish a baseline. A
+production-owned radar path is 6-10 additional weeks spanning worker,
+operations, observability, and controlled cohort validation. The latter cannot
+be scheduled responsibly until the paused-operation gates are approved.
+
+**Recurring operating-cost implications.** This is the highest-risk concept:
+upstream acquisition, worker CPU, object storage, tile egress, cache misses,
+retry storms, and alerting all grow with products, frames, zooms, and users.
+Require a per-product retention policy, concurrency cap, cache-hit objective,
+budget alarm, and immediate kill switch before public use. Existing provider
+fallbacks remain subject to their own terms and coverage limits.
+
+**Acceptance criteria.**
+
+- Every visible frame has a chronological source timestamp, product, source
+  identity, and usable legend; unavailable imagery is plainly unavailable.
+- National/local switching, site selection, product selection, and mode
+  changes preserve camera and playback state on Android.
+- Animation succeeds with bounded retry and cached frames under normal network
+  interruption, or reports a specific actionable failure without fabricated
+  imagery.
+- Before any owned path is promoted, manual runs, artifact inspection,
+  health/age telemetry, cost snapshots, retention cleanup, and device captures
+  satisfy every gate in `radar-operations.md`.
+
+### Marine Weather Window
+
+**Value proposition.** Provide a plain-language 24-48 hour decision view for a
+selected marine area: how wind, waves, period, and swell direction are expected
+to change, how that compares with the latest buoy observation, and whether an
+authoritative warning applies. It is not certified passage routing or a
+replacement for professional marine forecasts.
+
+**Feature specification.**
+
+- Keep the land location, selected marine area, selected tide station, and
+  selected buoy distinct and visible.
+- Present a compact time series for sustained wind/gust, significant wave
+  height, wave period, wave direction, and swell direction only when the
+  source actually supplies each field.
+- Pair forecast values with latest observed buoy data, observation age, model
+  source/valid time, and official warning or bulletin context.
+- Highlight trend changes such as rising winds or shortening period using
+  descriptive language and units, not a navigation-go/no-go score.
+- Provide loading, no-nearby-buoy, out-of-coverage, stale-model, and missing
+  component states without filling gaps with synthetic values.
+
+**Technical dependencies.** Existing zone/buoy/tide selection, NOAA buoy
+hooks, official marine forecast hook, and marine-area UI provide the context.
+The current generic `useMarineConditions` model contract is intentionally a
+placeholder, so a production window first needs a validated, timestamped
+24-48-hour marine time-series API with field-level provenance. Forecast zones,
+global coverage, model licensing, unit normalization, and warning attribution
+must be settled before broader rollout.
+
+**Estimated effort.** Data-contract and provider spike: 1-2 weeks. A US-first,
+source-aware window with observation comparison: 3-5 weeks after the spike.
+Global expansion is separately scoped because source coverage and terms are not
+interchangeable.
+
+**Recurring operating-cost implications.** Moderate when forecast zones and
+buoy responses are cached per area and forecast cycle. Costs rise with
+point-by-point marine model queries, historical series, global provider
+licensing, and high-frequency refresh. Bound active areas, fetch cadence,
+history depth, and retry behavior; monitor cache hit rate and provider errors
+before entitlement expansion.
+
+**Acceptance criteria.**
+
+- A user can identify the selected marine area, forecast valid time, latest
+  buoy observation time, and official warning source without opening a debug
+  screen.
+- Wave, period, wind, and direction values preserve source units and timestamp;
+  unavailable fields stay unavailable.
+- Trend language agrees with the underlying ordered time series and never
+  implies safety, certification, or routing approval.
+- Android review covers a coastal site, an inland/no-marine-coverage site, a
+  remote buoy fallback, stale data, official-warning context, and large font
+  scaling.
+
+### Recommended Sequence
+
+1. Validate the existing map/export and cross-screen readability P0 gates on
+   real Android devices before adding a new premium surface.
+2. Run the Best Sky Tonight single-location discovery slice because it reuses
+   canonical, cache-aware data and has the lowest operations risk.
+3. Fund the Marine Weather Window provider/data-contract spike before designing
+   a paid promise around forecast trends.
+4. Keep Advanced Storm Scope in discovery until the radar-operation gates,
+   source rights, cost ceiling, and production health evidence are explicitly
+   approved.
+
+## Launch Sequence
+
+1. Meet maps, background export, and visual-readability acceptance on devices.
+2. Keep provider usage, cache health, and radar costs within documented limits.
+3. Run a controlled tester cohort with actionable feedback and crash monitoring.
+4. Clear commercial gates for provider rights, accounts, billing, support, and
+   privacy before enabling paid access.
+5. Expand only after the evidence supports the next cohort.

@@ -18,6 +18,7 @@ import { useIsFocused } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Glass } from '../../components/common/Glass';
+import { BottomLauncherSheet } from '../../components/common/BottomLauncherSheet';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
 import { OmniChip } from '../../components/common/OmniChip';
 import { AlertDetailCard } from '../../components/maps/AlertDetailCard';
@@ -90,6 +91,7 @@ const LEGACY_STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v1';
 const STATION_PRODUCT_IDS = new Set<RadarProductId>(['N0Q', 'N0B', 'N0U', 'N0Z', 'N0S', 'EET']);
 const OWNED_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0S', 'EET', 'N0C', 'N0X', 'DVL', 'N0H']);
 type MapChromeDensity = 'comfortable' | 'compact' | 'ultraCompact';
+type MapInteractionMode = 'explore' | 'animate' | 'inspect';
 
 const MRMS_PRODUCT_OPTIONS: {
   id: MrmsProductId;
@@ -1466,6 +1468,7 @@ export default function MapsScreen() {
   const [stormScopeConsoleOpen, setStormScopeConsoleOpen] = useState(false);
   const [radarChooserOpen, setRadarChooserOpen] = useState<'source' | 'product' | null>(null);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
+  const [mapInteractionMode, setMapInteractionMode] = useState<MapInteractionMode>('explore');
   const [stormScopeSourceMode, setStormScopeSourceMode] = useState<'auto' | 'mosaic' | 'local'>('auto');
   const [stormScopeLocalProvider, setStormScopeLocalProvider] = useState<'iem' | 'level3'>('iem');
   const [stormScopeRangeRingsEnabled, setStormScopeRangeRingsEnabled] = useState(true);
@@ -1475,6 +1478,21 @@ export default function MapsScreen() {
   const [cameraDebugLabel, setCameraDebugLabel] = useState('idle');
   const radarPrefsHydratedRef = useRef(false);
   const stormScopeToggleBusyRef = useRef(false);
+
+  const selectMapInteractionMode = useCallback((mode: MapInteractionMode) => {
+    setMapInteractionMode(mode);
+    // A mode change must never reset the map reducer, camera, selected layers,
+    // or selected frame. It only changes the amount of map chrome on screen.
+    setTimelineExpanded(mode === 'animate');
+  }, []);
+
+  const toggleTimelineDock = useCallback(() => {
+    setTimelineExpanded((current) => {
+      const next = !current;
+      setMapInteractionMode(next ? 'animate' : 'explore');
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     if (animationRecordMode) return;
@@ -2600,7 +2618,7 @@ export default function MapsScreen() {
           : ownedLevel3RenderLine;
 
   const stormScopeMode: 'mosaic' | 'local' = stormScopeLocalZoom ? 'local' : 'mosaic';
-  const stormScopeStatusLabel = stormScopeLocalZoom ? 'Local' : 'Mosaic';
+  const stormScopeStatusLabel = stormScopeLocalZoom ? 'Local' : 'National';
   const stormScopeDistanceLabel =
     selectedRadarDistanceMi != null
       ? `${Math.round(selectedRadarDistanceMi)} mi from map center`
@@ -2611,7 +2629,7 @@ export default function MapsScreen() {
       : null;
   const stormScopeSiteTitle = stormScopeLocalZoom && selectedRadarSite
     ? `${getStationDisplayId(selectedRadarSite)} · ${selectedRadarSite.name}`
-    : 'Mosaic Overview';
+    : 'National radar overview';
   const stormScopeProductLine = stormScopeLocalZoom
     ? `${radarProductMeta.legendTitle} · ${stationProductLoading ? 'Loading...' : activeFrameIso ? formatFrameAge(activeFrameIso) : stationProductUnavailable ? 'Temporarily unavailable' : 'Latest scan'}`
     : `Reflectivity · ${activeFrameIso ? formatFrameAge(activeFrameIso) : 'Latest scan'}`;
@@ -2742,13 +2760,13 @@ export default function MapsScreen() {
   const stormScopeQuickToggles = useMemo(() => ([
     {
       id: 'source-auto',
-      label: 'Auto',
+      label: 'Smart',
       active: stormScopeSourceMode === 'auto',
       onPress: () => setStormScopeSourceMode('auto'),
     },
     {
       id: 'source-mosaic',
-      label: 'Mosaic',
+      label: 'National',
       active: stormScopeSourceMode === 'mosaic',
       onPress: () => {
         setStormScopeSourceMode('mosaic');
@@ -4022,6 +4040,8 @@ export default function MapsScreen() {
     : (MAP_VIEWS.find((view) => view.id === state.viewId)?.title ?? 'Maps');
 
   const showRadarLegend = isFocused && radarEnabled && isRadarPrimaryView(String(state.viewId));
+  const showRadarInspector = showRadarLegend && mapInteractionMode === 'inspect';
+  const showMapModeRail = isFocused && !animationRecordMode && radarViewActive;
 
   const simpleStatus = getSimpleStatus({
     viewId: String(state.viewId),
@@ -4181,9 +4201,10 @@ export default function MapsScreen() {
     trueColorSourceAgeMinutes,
   ]);
   const dockBottom = 12 + insets.bottom;
-  const timelineDockExpanded = timelineExpanded && mapChromeDensity !== 'ultraCompact';
-  const DOCK_ESTIMATED_HEIGHT = timelineDockExpanded ? (satelliteLoadStatus ? 174 : 132) : 58;
-  const legendBottom = showTimeline ? dockBottom + DOCK_ESTIMATED_HEIGHT + 10 : dockBottom + 6;
+  const showActiveTimeline = showTimeline && mapInteractionMode === 'animate';
+  const timelineDockExpanded = showActiveTimeline && timelineExpanded && mapChromeDensity !== 'ultraCompact';
+  const DOCK_ESTIMATED_HEIGHT = showActiveTimeline ? (timelineDockExpanded ? (satelliteLoadStatus ? 174 : 132) : 58) : 0;
+  const legendBottom = showActiveTimeline ? dockBottom + DOCK_ESTIMATED_HEIGHT + 10 : dockBottom + 6;
   const showPhoneZoomButtons = !mapChromeIsConstrained && mapChromeBudget > 260;
 
   const accentBg = getViewAccent(String(state.viewId));
@@ -4198,18 +4219,6 @@ export default function MapsScreen() {
     ? activeLayerSummary.subtitle ?? simpleStatus
     : simpleStatus;
 
-  const providerLabel =
-    stormScopeEnabled
-      ? 'Storm Scope'
-      : activeRadarProvider === 'mrms'
-        ? wideRadarProvider === 'auto'
-          ? 'MRMS auto'
-          : 'MRMS preview'
-        : activeRadarProvider === 'rainviewer'
-          ? wideRadarProvider === 'auto'
-            ? 'Auto fallback'
-            : 'RainViewer'
-          : 'IEM radar';
   const radarProductLabel = stormMode ? radarProductMeta.summaryLabel : null;
   const radarUpdatedLabel = timestampLabel ? `Updated ${timestampLabel}` : 'Latest frame';
   const zoomLabel = `Zoom ${Math.round(mapZoom * 10) / 10}`;
@@ -6311,7 +6320,7 @@ export default function MapsScreen() {
           </View>
         ) : null}
 
-        {!animationRecordMode && showRadarLegend ? (
+        {!animationRecordMode && showRadarInspector ? (
           <View style={[styles.legendWrap, styles.topLegendWrap]}>
             {stormScopeActive ? (
               <StormScopeController
@@ -6364,7 +6373,7 @@ export default function MapsScreen() {
                       onPress={() => setRadarChooserOpen((current) => (current === 'source' ? null : 'source'))}
                       style={[styles.radarCompactPill, radarChooserOpen === 'source' ? styles.radarCompactPillActive : null]}
                     >
-                      <Text style={styles.radarCompactPillText} numberOfLines={1}>{providerLabel.replace(' preview', '').replace(' auto', '')} ▾</Text>
+                      <Text style={styles.radarCompactPillText} numberOfLines={1}>National radar ▾</Text>
                     </Pressable>
                     {MRMS_RADAR_PREVIEW_ENABLED ? (
                       <Pressable
@@ -6387,9 +6396,9 @@ export default function MapsScreen() {
                 />
                 {radarChooserOpen === 'source' && MRMS_RADAR_PREVIEW_ENABLED ? (
                   <View style={styles.radarChooserPanel}>
-                    <MiniToggle label="Auto" active={wideRadarProvider === 'auto'} onPress={() => { setWideRadarProvider('auto'); setRadarChooserOpen(null); }} />
-                    <MiniToggle label="MRMS" active={wideRadarProvider === 'mrms'} onPress={() => { setWideRadarProvider('mrms'); setRadarChooserOpen(null); }} />
-                    <MiniToggle label="RainViewer" active={wideRadarProvider === 'rainviewer'} onPress={() => { setWideRadarProvider('rainviewer'); setRadarChooserOpen(null); }} />
+                    <MiniToggle label="Smart" active={wideRadarProvider === 'auto'} onPress={() => { setWideRadarProvider('auto'); setRadarChooserOpen(null); }} />
+                    <MiniToggle label="National" active={wideRadarProvider === 'mrms'} onPress={() => { setWideRadarProvider('mrms'); setRadarChooserOpen(null); }} />
+                    <MiniToggle label="Backup" active={wideRadarProvider === 'rainviewer'} onPress={() => { setWideRadarProvider('rainviewer'); setRadarChooserOpen(null); }} />
                   </View>
                 ) : null}
                 {radarChooserOpen === 'product' && MRMS_RADAR_PREVIEW_ENABLED ? (
@@ -6436,7 +6445,7 @@ export default function MapsScreen() {
           <View
             style={[
               styles.legendWrap,
-              showRadarLegend ? styles.restrictionsLegendWrapWithRadar : styles.restrictionsLegendWrap,
+              showRadarInspector ? styles.restrictionsLegendWrapWithRadar : styles.restrictionsLegendWrap,
             ]}
           >
             <Glass style={[styles.legendCard, styles.wildfireLegendCard]}>
@@ -6502,7 +6511,7 @@ export default function MapsScreen() {
           <View
             style={[
               styles.legendWrap,
-              showRadarLegend ? styles.restrictionsLegendWrapWithRadar : styles.restrictionsLegendWrap,
+              showRadarInspector ? styles.restrictionsLegendWrapWithRadar : styles.restrictionsLegendWrap,
             ]}
           >
             <Glass style={styles.legendCard}>
@@ -6548,85 +6557,97 @@ export default function MapsScreen() {
               </Glass>
             </View>
 
-            <View style={[styles.astroDrawerWrap, { bottom: 12 + insets.bottom }]}>
-              <Glass style={styles.astroDrawerCard}>
-                <Pressable
-                  onPress={() => setAstroDrawerExpanded((value) => !value)}
-                  style={styles.astroDrawerHandle}
-                  hitSlop={12}
-                >
-                  <View style={styles.astroDrawerHandleBar} />
-                  <Text style={styles.astroDrawerHandleText}>{astroDrawerExpanded ? 'HIDE DETAILS' : 'SKY DETAILS'}</Text>
-                </Pressable>
-
-                <View style={styles.astroDrawerHeader}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={styles.astroDrawerTitle}>Sky {astroEstimatedScore}</Text>
-                    <Text style={styles.astroDrawerSubtitle} numberOfLines={2}>
-                      {skyScoreLabel(astroEstimatedScore)} / {formatAstroHourLabel(astroHourOffset)}
-                    </Text>
+            <BottomLauncherSheet
+              collapsed={!astroDrawerExpanded}
+              onCollapsedChange={(collapsed) => setAstroDrawerExpanded(!collapsed)}
+              bottomOffset={12 + insets.bottom}
+              collapsedLabel="SKY DETAILS"
+              expandedLabel="HIDE DETAILS"
+              collapsedContent={
+                <View style={{ gap: 4 }}>
+                  <View style={styles.astroDrawerHeader}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.astroDrawerTitle}>Sky {astroEstimatedScore}</Text>
+                      <Text style={styles.astroDrawerSubtitle} numberOfLines={1}>
+                        {skyScoreLabel(astroEstimatedScore)} / {formatAstroHourLabel(astroHourOffset)}
+                      </Text>
+                    </View>
+                    <View style={styles.astroScorePill}>
+                      <Text style={styles.astroScorePillText}>{astroAuroraVisibility}% aurora</Text>
+                    </View>
                   </View>
-                  <View style={styles.astroScorePill}>
-                    <Text style={styles.astroScorePillText}>{astroAuroraVisibility}% aurora</Text>
+                  <Text style={styles.astroDrawerSummary} numberOfLines={2}>
+                    {skyScoreSentence(astroEstimatedScore, astroAuroraVisibility)}
+                  </Text>
+                </View>
+              }
+              expandedHeader={
+                <View style={{ gap: 8 }}>
+                  <View style={styles.astroDrawerHeader}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.astroDrawerTitle}>Sky {astroEstimatedScore}</Text>
+                      <Text style={styles.astroDrawerSubtitle} numberOfLines={2}>
+                        {skyScoreLabel(astroEstimatedScore)} / {formatAstroHourLabel(astroHourOffset)}
+                      </Text>
+                    </View>
+                    <View style={styles.astroScorePill}>
+                      <Text style={styles.astroScorePillText}>{astroAuroraVisibility}% aurora</Text>
+                    </View>
                   </View>
+                  <Text style={styles.astroDrawerSummary} numberOfLines={3}>
+                    {skyScoreSentence(astroEstimatedScore, astroAuroraVisibility)}
+                  </Text>
+                </View>
+              }
+            >
+              <View style={styles.astroControlRow}>
+                <MiniToggle
+                  label="Sky"
+                  active={skyScoreEnabled}
+                  onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'astro.skyScore', enabled: !skyScoreEnabled })}
+                />
+                <MiniToggle
+                  label="Aurora"
+                  active={auroraProbEnabled}
+                  onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'space.aurora.prob', enabled: !auroraProbEnabled })}
+                />
+                <MiniToggle
+                  label="Aurora oval"
+                  active={auroraOvalEnabled}
+                  onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'space.aurora.oval', enabled: !auroraOvalEnabled })}
+                />
+              </View>
+              <View style={styles.astroDrawerBody}>
+                <View style={styles.astroForecastHeader}>
+                  <Text style={styles.astroForecastLabel}>Forecast: {formatAstroHourLabel(astroHourOffset)}</Text>
+                  <Text style={styles.astroForecastRange}>0-24h</Text>
+                </View>
+                <View style={styles.astroStepperRow}>
+                  <Pressable
+                    onPress={() => setAstroHourOffset((value) => clampNumber(value - 1, 0, 24))}
+                    style={styles.astroStepButton}
+                  >
+                    <Text style={styles.astroStepText}>-</Text>
+                  </Pressable>
+                  <View style={styles.astroStepTrack}>
+                    <View style={[styles.astroStepFill, { width: `${(astroHourOffset / 24) * 100}%` }]} />
+                  </View>
+                  <Pressable
+                    onPress={() => setAstroHourOffset((value) => clampNumber(value + 1, 0, 24))}
+                    style={styles.astroStepButton}
+                  >
+                    <Text style={styles.astroStepText}>+</Text>
+                  </Pressable>
                 </View>
 
-                <Text style={styles.astroDrawerSummary} numberOfLines={astroDrawerExpanded ? 3 : 2}>
-                  {skyScoreSentence(astroEstimatedScore, astroAuroraVisibility)}
-                </Text>
-
-                <View style={styles.astroControlRow}>
-                  <MiniToggle
-                    label="Sky"
-                    active={skyScoreEnabled}
-                    onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'astro.skyScore', enabled: !skyScoreEnabled })}
-                  />
-                  <MiniToggle
-                    label="Aurora"
-                    active={auroraProbEnabled}
-                    onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'space.aurora.prob', enabled: !auroraProbEnabled })}
-                  />
-                  <MiniToggle
-                    label="Aurora oval"
-                    active={auroraOvalEnabled}
-                    onPress={() => dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'space.aurora.oval', enabled: !auroraOvalEnabled })}
-                  />
+                <View style={styles.astroMetricGrid}>
+                  <AstroMetric label="Quality" value={skyScoreLabel(astroEstimatedScore)} />
+                  <AstroMetric label="SkyScore" value={`${astroEstimatedScore}`} />
+                  <AstroMetric label="Aurora vis" value={`${astroAuroraVisibility}%`} />
+                  <AstroMetric label="Center" value={`${skyOverlayAnchor.lat.toFixed(2)}, ${skyOverlayAnchor.lon.toFixed(2)}`} />
                 </View>
-
-                {astroDrawerExpanded ? (
-                  <View style={styles.astroDrawerBody}>
-                    <View style={styles.astroForecastHeader}>
-                      <Text style={styles.astroForecastLabel}>Forecast: {formatAstroHourLabel(astroHourOffset)}</Text>
-                      <Text style={styles.astroForecastRange}>0-24h</Text>
-                    </View>
-                    <View style={styles.astroStepperRow}>
-                      <Pressable
-                        onPress={() => setAstroHourOffset((value) => clampNumber(value - 1, 0, 24))}
-                        style={styles.astroStepButton}
-                      >
-                        <Text style={styles.astroStepText}>-</Text>
-                      </Pressable>
-                      <View style={styles.astroStepTrack}>
-                        <View style={[styles.astroStepFill, { width: `${(astroHourOffset / 24) * 100}%` }]} />
-                      </View>
-                      <Pressable
-                        onPress={() => setAstroHourOffset((value) => clampNumber(value + 1, 0, 24))}
-                        style={styles.astroStepButton}
-                      >
-                        <Text style={styles.astroStepText}>+</Text>
-                      </Pressable>
-                    </View>
-
-                    <View style={styles.astroMetricGrid}>
-                      <AstroMetric label="Quality" value={skyScoreLabel(astroEstimatedScore)} />
-                      <AstroMetric label="SkyScore" value={`${astroEstimatedScore}`} />
-                      <AstroMetric label="Aurora vis" value={`${astroAuroraVisibility}%`} />
-                      <AstroMetric label="Center" value={`${skyOverlayAnchor.lat.toFixed(2)}, ${skyOverlayAnchor.lon.toFixed(2)}`} />
-                    </View>
-                  </View>
-                ) : null}
-              </Glass>
-            </View>
+              </View>
+            </BottomLauncherSheet>
           </>
         ) : null}
 
@@ -6666,11 +6687,19 @@ export default function MapsScreen() {
           </>
         ) : null}
 
-        {showTimeline ? (
+        {showMapModeRail || showActiveTimeline ? (
           <BottomDock
             center={
               <View style={styles.timelineStack}>
-                <Glass style={styles.timelineDock}>
+                {showMapModeRail ? (
+                  <MapInteractionRail
+                    mode={mapInteractionMode}
+                    radarActive={radarEnabled}
+                    onSelect={selectMapInteractionMode}
+                  />
+                ) : null}
+                {showActiveTimeline ? (
+                  <Glass style={styles.timelineDock}>
                   {(radarEnabled || animatedSatelliteEnabled) && timelineDockExpanded ? (
                     <View style={styles.satelliteLoopControls}>
                       <Text style={styles.satelliteLoopLabel}>{radarEnabled ? 'Range' : 'Loop'}</Text>
@@ -6756,7 +6785,7 @@ export default function MapsScreen() {
                     recordDisabled={animationExporting || animationExportFrames.length < 2}
                     density={mapChromeDensity}
                     expanded={timelineDockExpanded}
-                    onToggleExpanded={() => setTimelineExpanded((current) => !current)}
+                    onToggleExpanded={toggleTimelineDock}
                     onSetFrame={(frameIndex) => {
                       if (atmosphericTimelineActive) {
                         const targetIso = timelineFrames[clampIndex(frameIndex, timelineFrames.length)]?.iso ?? null;
@@ -6793,7 +6822,8 @@ export default function MapsScreen() {
                       dispatch({ type: 'SET_RADAR_PLAYBACK_RATE', playbackRate: nextRate });
                     }}
                   />
-                </Glass>
+                  </Glass>
+                ) : null}
               </View>
             }
           />
@@ -7478,6 +7508,39 @@ function LayersButton(props: { count: number; active?: boolean; onPress: () => v
         </View>
       ) : null}
     </Pressable>
+  );
+}
+
+function MapInteractionRail(props: {
+  mode: MapInteractionMode;
+  radarActive: boolean;
+  onSelect: (mode: MapInteractionMode) => void;
+}) {
+  const modes: Array<{ id: MapInteractionMode; label: string; detail: string }> = [
+    { id: 'explore', label: 'Explore', detail: 'Map' },
+    { id: 'animate', label: 'Animate', detail: props.radarActive ? 'Timeline' : 'Loop' },
+    { id: 'inspect', label: 'Inspect', detail: 'Radar' },
+  ];
+
+  return (
+    <Glass style={styles.mapInteractionRail}>
+      {modes.map((item) => {
+        const active = item.id === props.mode;
+        return (
+          <Pressable
+            key={item.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={`${item.label} map mode: ${item.detail}`}
+            onPress={() => props.onSelect(item.id)}
+            style={[styles.mapInteractionOption, active ? styles.mapInteractionOptionActive : null]}
+          >
+            <Text style={[styles.mapInteractionLabel, active ? styles.mapInteractionLabelActive : null]}>{item.label}</Text>
+            <Text style={[styles.mapInteractionDetail, active ? styles.mapInteractionDetailActive : null]}>{item.detail}</Text>
+          </Pressable>
+        );
+      })}
+    </Glass>
   );
 }
 
@@ -9197,6 +9260,42 @@ const styles = StyleSheet.create({
   },
   timelineStack: {
     gap: 8,
+  },
+  mapInteractionRail: {
+    flexDirection: 'row',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 360,
+    padding: 4,
+    borderRadius: 18,
+  },
+  mapInteractionOption: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+  mapInteractionOptionActive: {
+    backgroundColor: 'rgba(56,189,248,0.20)',
+  },
+  mapInteractionLabel: {
+    color: 'rgba(255,255,255,0.64)',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  mapInteractionLabelActive: {
+    color: '#f8fafc',
+  },
+  mapInteractionDetail: {
+    marginTop: 1,
+    color: 'rgba(255,255,255,0.44)',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  mapInteractionDetailActive: {
+    color: 'rgba(186,230,253,0.90)',
   },
   timelineDock: {
     paddingHorizontal: 8,

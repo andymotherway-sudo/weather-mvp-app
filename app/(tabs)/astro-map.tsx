@@ -10,6 +10,7 @@ import { Animated, Dimensions, PanResponder, Pressable, ScrollView, Text, View }
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '../../components/common/Glass';
+import { BottomLauncherSheet } from '../../components/common/BottomLauncherSheet';
 import type { Region } from '../../components/maps/MapRenderer';
 import { MapRenderer } from '../../components/maps/MapRenderer';
 import { usePlace } from '../context/PlaceContext';
@@ -693,9 +694,9 @@ function BottomSheet(props: {
   // so prefer the measured container once it is available.
   const sheetHeight = containerHeight > 0 ? containerHeight : Math.max(280, screenH - bottomDock);
   const fullY = Math.min(112, Math.max(72, Math.round(sheetHeight * 0.12)));
-  // Leave enough of the compact state on screen to expose useful context and
-  // a reliable tap target. A handle-only sheet is too easy to miss on One UI.
-  const collapsedPeek = 146;
+  // The compact state is a bottom-connected launcher, not a mostly empty
+  // sheet. Keep one concise summary and an obvious expand affordance visible.
+  const collapsedPeek = 126;
   const collapsedY = sheetHeight - collapsedPeek;
   const showBody = snap !== 'collapsed';
 
@@ -727,12 +728,13 @@ function BottomSheet(props: {
     [isControlled, onSnapChange, translateY, yForSnap]
   );
 
-  React.useEffect(() => {
+  React.useLayoutEffect(() => {
     if (!visible) return;
     const normalized: SheetSnap = snap === 'half' ? 'full' : snap;
     const y = yForSnap(normalized);
-    // A rapid map/layout update can otherwise leave an earlier spring at the
-    // expanded position while React has already rendered the compact content.
+    // `snap` is controlled by the parent as well as drag gestures. Synchronize
+    // before paint so a direct Collapse press cannot briefly leave the compact
+    // header inside the old, near-full-screen sheet.
     translateY.stopAnimation();
     dragStartYRef.current = y;
     translateY.setValue(y);
@@ -1100,7 +1102,7 @@ function SkyScoreLegendSliver() {
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 9, fontWeight: '900' }}>WORST</Text>
+        <Text style={{ color: 'rgba(255,255,255,0.62)', fontSize: 9, fontWeight: '900' }}>0 WORST</Text>
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
           {SKY_LEGEND_SWATCHES.map((color, idx) => (
             <View
@@ -1116,7 +1118,7 @@ function SkyScoreLegendSliver() {
             />
           ))}
         </View>
-        <Text style={{ color: 'rgba(187,247,208,0.92)', fontSize: 9, fontWeight: '900' }}>BEST</Text>
+        <Text style={{ color: 'rgba(187,247,208,0.92)', fontSize: 9, fontWeight: '900' }}>100 BEST</Text>
       </View>
     </Glass>
   );
@@ -1540,7 +1542,9 @@ export default function AstroMapScreen() {
 
   const [skyGrid, setSkyGrid] = useState<SkyGridPayload | null>(null);
   const [activeAstro, setActiveAstro] = useState<AstroLocationPayload | null>(null);
+  const [selectedAstro, setSelectedAstro] = useState<AstroLocationPayload | null>(null);
   const [inspectDetail, setInspectDetail] = useState<AstroInspectPayload | null>(null);
+  const selectedAstroCacheRef = useRef(new Map<string, AstroLocationPayload>());
 
   const [sheetSnap, setSheetSnap] = useState<SheetSnap>('collapsed');
   const [inspect, setInspect] = useState<SkyInspect | null>(null);
@@ -2278,6 +2282,41 @@ useEffect(() => {
     return approxDistanceDeg(inspect.lat, inspect.lon, active.lat, active.lon) <= 0.55;
   }, [inspect, activeAstro, active]);
 
+  // The grid/inspect APIs intentionally omit solar and lunar event times. Load
+  // the canonical location payload only when the user opens details for a
+  // different map point, and retain it by rounded coordinate for later opens.
+  useEffect(() => {
+    if (sheetSnap !== 'full' || !inspect || selectedUsingActiveAstro) {
+      if (selectedUsingActiveAstro) setSelectedAstro(null);
+      return;
+    }
+
+    const key = `${inspect.lat.toFixed(2)}:${inspect.lon.toFixed(2)}`;
+    const cached = selectedAstroCacheRef.current.get(key);
+    if (cached) {
+      setSelectedAstro(cached);
+      return;
+    }
+
+    let cancelled = false;
+    setSelectedAstro(null);
+    fetchAstroLocation(inspect.lat, inspect.lon)
+      .then((astro) => {
+        if (cancelled) return;
+        selectedAstroCacheRef.current.set(key, astro);
+        setSelectedAstro(astro);
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedAstro(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [inspect?.lat, inspect?.lon, selectedUsingActiveAstro, sheetSnap]);
+
+  const observingAstro = selectedUsingActiveAstro ? activeAstro : selectedAstro;
+
   const selectedCloudTotal =
     selectedUsingActiveAstro ? activeHourDetail?.cloudTotal ?? null : inspectDetail?.cloudTotal ?? inspect?.nearestPoint?.cloudTotal ?? null;
   const selectedCloudLow =
@@ -2460,13 +2499,14 @@ useEffect(() => {
 
         </View>
 
-        <BottomSheet
+        <BottomLauncherSheet
           visible
-          snap={sheetSnap}
-          onSnapChange={setSheetSnap}
-          bottomDock={TAB_BAR_HEIGHT + insets.bottom}
-          draggable
-          collapsedHeader={
+          collapsed={sheetSnap === 'collapsed'}
+          onCollapsedChange={(collapsed) => setSheetSnap(collapsed ? 'collapsed' : 'full')}
+          bottomOffset={TAB_BAR_HEIGHT + insets.bottom}
+          collapsedLabel="SKY DETAILS"
+          expandedLabel="COLLAPSE"
+          collapsedContent={
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Expand sky details"
@@ -2496,7 +2536,7 @@ useEffect(() => {
               </View>
             </Pressable>
           }
-          header={
+          expandedHeader={
             <View style={{ gap: 12 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
@@ -2585,17 +2625,25 @@ useEffect(() => {
           </Section>
 
           <Section title="Observing context">
-            <Row label="Bortle" value={selectedUsingActiveAstro ? fmtBortle(activeAstro?.site) : fmtBortle(inspectDetail?.site)} />
-            <Row
-              label="Moon"
-              value={fmtMoon(activeAstro?.moonDays?.[0]?.moonPhaseLabel, activeAstro?.moonDays?.[0]?.moonIlluminationPct)}
-            />
-            <Row label="Moonrise" value={fmtClock(activeAstro?.moonDays?.[0]?.moonrise)} />
-            <Row label="Moonset" value={fmtClock(activeAstro?.moonDays?.[0]?.moonset)} />
-            <Row label="Astronomical dusk" value={fmtClock(activeAstro?.twilight?.todayAstronomicalDusk)} />
-            <Row label="Astronomical dawn" value={fmtClock(activeAstro?.twilight?.tomorrowAstronomicalDawn)} />
-            <Row label="Sunset" value={fmtClock(activeAstro?.sun?.todaySunset)} />
-            <Row label="Sunrise" value={fmtClock(activeAstro?.sun?.tomorrowSunrise)} />
+            {observingAstro ? (
+              <>
+                <Row label="Bortle" value={fmtBortle(observingAstro.site)} />
+                <Row
+                  label="Moon"
+                  value={fmtMoon(observingAstro.moonDays?.[0]?.moonPhaseLabel, observingAstro.moonDays?.[0]?.moonIlluminationPct)}
+                />
+                <Row label="Moonrise" value={fmtClock(observingAstro.moonDays?.[0]?.moonrise)} />
+                <Row label="Moonset" value={fmtClock(observingAstro.moonDays?.[0]?.moonset)} />
+                <Row label="Astronomical dusk" value={fmtClock(observingAstro.twilight?.todayAstronomicalDusk)} />
+                <Row label="Astronomical dawn" value={fmtClock(observingAstro.twilight?.tomorrowAstronomicalDawn)} />
+                <Row label="Sunset" value={fmtClock(observingAstro.sun?.todaySunset)} />
+                <Row label="Sunrise" value={fmtClock(observingAstro.sun?.tomorrowSunrise)} />
+              </>
+            ) : (
+              <Text style={{ color: 'rgba(255,255,255,0.70)', fontWeight: '700', lineHeight: 19 }}>
+                Loading observing times for this map point…
+              </Text>
+            )}
           </Section>
 
           <Section title="What this means">
@@ -2607,9 +2655,10 @@ useEffect(() => {
               {selectedGustMps != null && toMph(selectedGustMps) != null && (toMph(selectedGustMps) as number) >= 20
                 ? ' Gusty conditions may make observing less comfortable and can reduce steadiness.'
                 : ''}
-              {activeAstro?.site?.bortleLabel
-                ? ` Your saved/default site is ${activeAstro.site.bortleLabel}, which helps set the local darkness ceiling.`
+              {observingAstro?.site?.bortleLabel
+                ? ` This area is ${observingAstro.site.bortleLabel}, which helps set the local darkness ceiling.`
                 : ''}
+              {' OMNIwx does not present this as a direct seeing forecast; wind, gusts, cloud layers, visibility, and aerosols are observing-condition proxies.'}
             </Text>
           </Section>
 
@@ -2624,7 +2673,7 @@ useEffect(() => {
           )}
 
           <View style={{ height: 10 }} />
-        </BottomSheet>
+        </BottomLauncherSheet>
       </View>
     </SafeAreaView>
   );

@@ -35,7 +35,7 @@ import { useAppChrome } from '../lib/theme/useAppChrome';
 import { useCurrentWeather } from '../lib/weather/hooks';
 import { displayTemperature, displayWind, type TemperatureUnit } from '../lib/weather/displayUnits';
 import { useHomeSummaryBundle } from '../lib/weather/useHomeSummaryBundle';
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
 import type { FavoriteLocation } from '../lib/locations/favorites';
 import { formatCompactLocation } from '../lib/locations/formats';
@@ -2629,26 +2629,10 @@ function summarizeHourBlock(block: any[], label: 'Day' | 'Night') {
   };
 }
 
-function buildDayNightSummary(dateRaw: any, hourly?: any[]) {
-  const dayKey = getIsoDateKey(dateRaw);
-  const sameDay = (hourly ?? []).filter((h) => getIsoDateKey(h?.time ?? h?.datetime ?? h?.date) === dayKey);
-  const dayHours = sameDay.filter((h) => {
-    const hour = getHour(h?.time ?? h?.datetime ?? h?.date);
-    return hour != null && hour >= 6 && hour < 18;
-  });
-  const nightHours = sameDay.filter((h) => {
-    const hour = getHour(h?.time ?? h?.datetime ?? h?.date);
-    return hour != null && (hour < 6 || hour >= 18);
-  });
-  return {
-    day: summarizeHourBlock(dayHours, 'Day'),
-    night: summarizeHourBlock(nightHours, 'Night'),
-  };
-}
-
 function SimpleDailyOverview({
   tempF,
   condition,
+  currentWeatherCode,
   heroSummary,
   feelsLikeF,
   dewpointF,
@@ -2669,6 +2653,7 @@ function SimpleDailyOverview({
 }: {
   tempF: number | null;
   condition: string;
+  currentWeatherCode: number | null;
   heroSummary: string;
   feelsLikeF: number | null;
   dewpointF: number | null;
@@ -2696,14 +2681,14 @@ function SimpleDailyOverview({
 }) {
   const { chrome } = useAppChrome();
   const today = daily[0] ?? null;
-  const nextDays = daily.slice(0, 15);
-  const [expandedKey, setExpandedKey] = React.useState<string | null>(null);
-  const moonByDate = React.useMemo(
-    () => new Map((moonDays ?? []).map((day) => [day.date, day] as const)),
-    [moonDays]
-  );
-  const todaySplit = buildDayNightSummary(today?.date ?? today?.time, hourly);
-  const fmtWind = (v: number | null) => displayWind(v, tempUnit);
+  const [visibleForecastDays, setVisibleForecastDays] = React.useState(7);
+  // Today is represented by the current-conditions card. Keep the rest of the
+  // 15-day response available behind a deliberate continuation control.
+  const outlookDays = daily.slice(1, 15);
+  const displayedForecastDays = Math.min(visibleForecastDays, outlookDays.length);
+  const nextDays = outlookDays.slice(0, displayedForecastDays);
+  const canContinueForecast = displayedForecastDays < outlookDays.length;
+  const nextForecastDayCount = Math.min(outlookDays.length, displayedForecastDays + 7);
   const todayHi =
     safeNum(today?.tempMaxF ?? today?.temperatureMaxF ?? today?.temperature_2m_max ?? today?.maxTempF ?? today?.highF) ?? null;
   const todayLo =
@@ -2715,9 +2700,12 @@ function SimpleDailyOverview({
   const todayDaylightDurationSec =
     safeNum(today?.daylightDurationSec ?? today?.daylight_duration ?? today?.daylightDuration) ?? null;
   const todayCode = safeNum(today?.weatherCode ?? today?.weather_code ?? today?.weathercode ?? today?.code) ?? null;
-  const displayTodayCode = reconcileDailyWeatherCode(todayCode, todayPop, condition);
-  const todayCondition = weatherCodeToLabel(displayTodayCode);
-  const todayEmoji = weatherCodeToEmoji(todayCode);
+  // This card is headed "Now". Use one current-condition source for its icon,
+  // headline, and summary; the daily code describes the day as a whole.
+  const displayTodayCode =
+    currentWeatherCode ??
+    dryWeatherCodeFromCondition(condition) ??
+    reconcileDailyWeatherCode(todayCode, todayPop, condition);
   const currentMarkerPct =
     todayHi != null && todayLo != null && tempF != null && todayHi !== todayLo
       ? Math.max(0, Math.min(100, ((tempF - todayLo) / (todayHi - todayLo)) * 100))
@@ -2727,24 +2715,17 @@ function SimpleDailyOverview({
       ? Math.max(0, Math.min(100, ((feelsLikeF - todayLo) / (todayHi - todayLo)) * 100))
       : null;
   const todayNarrative = [
-    todayCondition,
     todayHi != null && todayHi >= 85 ? 'Warm' : todayHi != null && todayHi <= 55 ? 'Cool' : 'Mild',
     todayPop != null && todayPop <= 10 ? 'Dry overall' : todayPop != null && todayPop >= 40 ? 'Some precip possible' : null,
   ]
     .filter(Boolean)
     .join(' • ');
-  const currentAqiValue = airQualityIndex != null ? `${Math.round(airQualityIndex)}` : '—';
-  const currentAqiSub = airQualityLabel?.replace(/^AQI\s*:?\s*/i, '').trim() || undefined;
   const todayWindSub = gustMph != null ? `Gust ${displayWind(gustMph, tempUnit)}` : '—';
-  const tonightWindSub = todaySplit.night.gust != null ? `Gust ${displayWind(todaySplit.night.gust, tempUnit)}` : '—';
-  const pressureMbValue = pressureHpa != null ? `${Math.round(pressureHpa)} mb` : '—';
   const currentMetrics = [
-    { value: humidityPct != null ? `${Math.round(humidityPct)}%` : '—', label: 'RH' },
-    { value: displayTemperature(dewpointF, tempUnit), label: 'DP' },
-    { value: uvIndex != null ? `${Math.round(uvIndex)}` : '—', label: 'UV index' },
-    { value: pressureMbValue, label: 'Baro', sub: pressureTrend.label },
+    { value: todayPop != null ? `${Math.round(todayPop)}%` : '—', label: 'Precip chance' },
     { value: displayWind(windMph, tempUnit), label: 'Wind', sub: todayWindSub.replace('???', '—') },
-    { value: currentAqiValue.replace('???', '—'), label: 'AQI', sub: currentAqiSub },
+    { value: humidityPct != null ? `${Math.round(humidityPct)}%` : '—', label: 'Humidity' },
+    { value: displayTemperature(feelsLikeF, tempUnit), label: 'Feels like' },
   ];
   const dailyCurrentSummaryText =
     [todayNarrative, todayPop != null ? `${Math.round(todayPop)}% precip chance` : null]
@@ -2755,7 +2736,7 @@ function SimpleDailyOverview({
     <View style={styles.dailySimpleWrap}>
       <View style={[styles.dailyCurrentCard, styles.dailyRangeCard, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
         <View style={styles.dailyRangeHeaderRow}>
-          <Text style={styles.dailyPanelEyebrow}>Daily Range</Text>
+          <Text style={styles.dailyPanelEyebrow}>Now · Today&apos;s range</Text>
         </View>
         <View style={styles.dailyCurrentTop}>
           <PremiumWeatherIcon code={displayTodayCode} size={48} variant="hero" style={styles.dailyCurrentIconBadge} />
@@ -2873,11 +2854,13 @@ function SimpleDailyOverview({
 
       <View style={styles.nextDaysHeader}>
         <Text style={styles.nextDaysTitle}>15-day forecast</Text>
+        <Text style={styles.nextDaysMeta}>
+          Today plus the next {displayedForecastDays} days
+        </Text>
       </View>
       <View style={styles.nextDaysList}>
         {nextDays.map((day: any, idx: number) => {
           const key = String(day?.date ?? day?.time ?? idx);
-          const expanded = expandedKey === key;
           const hi =
             safeNum(day?.tempMaxF ?? day?.temperatureMaxF ?? day?.temperature_2m_max ?? day?.maxTempF ?? day?.highF) ?? null;
           const lo =
@@ -2889,71 +2872,23 @@ function SimpleDailyOverview({
             safeNum(day?.windSpeedMaxMph ?? day?.windMaxMph ?? day?.maxWindMph ?? day?.wind_mph ?? day?.windSpeedMph) ?? null;
           const gust =
             safeNum(day?.windGustMaxMph ?? day?.gustMaxMph ?? day?.maxGustMph ?? day?.windGustMph) ?? null;
-          const split = buildDayNightSummary(day?.date ?? day?.time, hourly);
-          const dayKey = typeof day?.date === 'string' ? day.date.slice(0, 10) : typeof day?.time === 'string' ? day.time.slice(0, 10) : '';
-          const moonForDay = dayKey ? moonByDate.get(dayKey) : undefined;
-          const sunriseForDay = typeof day?.sunrise === 'string' ? day.sunrise : null;
-          const sunsetForDay = typeof day?.sunset === 'string' ? day.sunset : null;
-          const moonriseForDay =
-            (typeof moonForDay?.moonrise === 'string' ? moonForDay.moonrise : null) ??
-            (typeof day?.moonrise === 'string' ? day.moonrise : null) ??
-            null;
-          const moonsetForDay =
-            (typeof moonForDay?.moonset === 'string' ? moonForDay.moonset : null) ??
-            (typeof day?.moonset === 'string' ? day.moonset : null) ??
-            null;
-          const dayLength =
-            safeNum(day?.daylightDurationSec ?? day?.daylight_duration ?? day?.daylightDuration) ?? null;
-          const uvMax =
-            safeNum(day?.uvIndexMax ?? day?.uv_index_max ?? day?.uvMax ?? day?.uv) ?? uvIndex ?? null;
-          const dewPointValue =
-            safeNum(day?.dewPointMaxF ?? day?.dewpointMaxF ?? day?.dewPointF ?? day?.dewpointF) ?? null;
-          const humidityText =
-            safeNum(day?.humidityMaxPct ?? day?.relativeHumidityMaxPct ?? day?.humidityPct) != null
-              ? `${Math.round(safeNum(day?.humidityMaxPct ?? day?.relativeHumidityMaxPct ?? day?.humidityPct) ?? 0)}%`
-              : '—';
-          const dewPointText = dewPointValue != null ? `${Math.round(dewPointValue)}°` : '—';
-          const pressureText =
-            safeNum(day?.pressureHpa ?? day?.pressure_hpa ?? day?.surfacePressureHpa) != null
-              ? `${Math.round(safeNum(day?.pressureHpa ?? day?.pressure_hpa ?? day?.surfacePressureHpa) ?? 0)} hPa`
-              : '—';
-          const dailyAqi =
-            safeNum(day?.airQualityUsAqiMax ?? day?.airQualityIndexMax ?? day?.airQualityUsAqi ?? day?.aqiMax) ?? null;
-          const aqiText = dailyAqi != null ? `${Math.round(dailyAqi)}` : '—';
           const label = formatDailyLabel(day?.date ?? day?.time ?? day?.datetime);
-          const emoji = weatherCodeToEmoji(code);
           const conditionLabel = weatherCodeToLabel(code);
           const labelParts = label.split(',');
           const dayLabel = labelParts[0]?.trim() || label;
           const dateLabel = labelParts.slice(1).join(',').trim();
-          const humidityValue =
-            safeNum(day?.humidityMaxPct ?? day?.relativeHumidityMaxPct ?? day?.humidityPct) ?? null;
-          const pressureValue =
-            safeNum(day?.pressureHpa ?? day?.pressure_hpa ?? day?.surfacePressureHpa) ?? null;
           const summaryLine = [
             wind != null ? `${Math.round(wind)} mph wind` : null,
             gust != null ? `${Math.round(gust)} mph gust` : null,
           ]
             .filter(Boolean)
             .join(' • ');
-          const metricRows = [
-            { label: 'Wind', value: fmtWind(wind), ratio: wind != null ? Math.max(0, Math.min(1, wind / 40)) : 0 },
-            { label: 'Wind gusts', value: fmtWind(gust), ratio: gust != null ? Math.max(0, Math.min(1, gust / 50)) : 0 },
-            { label: 'RH', value: humidityText.replace('???', '—'), ratio: humidityValue != null ? Math.max(0, Math.min(1, humidityValue / 100)) : 0 },
-            { label: 'Precip chance', value: pop != null ? `${Math.round(pop)}%` : '—', ratio: pop != null ? Math.max(0, Math.min(1, pop / 100)) : 0 },
-            { label: 'Pressure', value: pressureText.replace('???', '—'), ratio: pressureValue != null ? Math.max(0, Math.min(1, (pressureValue - 980) / 60)) : 0 },
-            { label: 'Air quality', value: aqiText.replace('???', '—'), ratio: dailyAqi != null ? Math.max(0, Math.min(1, dailyAqi / 150)) : 0 },
-          ].filter((row) => row.value !== '???' && row.value !== '—');
-
           return (
-            <Pressable
+            <View
               key={key}
-              onPress={() => setExpandedKey((prev) => (prev === key ? null : key))}
               style={[
                 styles.nextDayRow,
                 { backgroundColor: chrome.cardStrong, borderColor: chrome.border },
-                expanded && styles.nextDayRowExpanded,
-                expanded && { borderColor: chrome.borderStrong },
               ]}
             >
               <View style={styles.dailyForecastTop}>
@@ -2973,48 +2908,33 @@ function SimpleDailyOverview({
                       {conditionLabel}
                     </Text>
                   </View>
-                  <Text style={styles.dailyForecastSummary} numberOfLines={expanded ? 2 : 1}>
+                  <Text style={styles.dailyForecastSummary} numberOfLines={1}>
                     {summaryLine}
                   </Text>
-                  {!expanded ? (
-                    <View style={styles.dailyCompactMetaRow}>
-                      <Text style={styles.dailyCompactMetaText}>RH {humidityText}</Text>
-                      <Text style={styles.dailyCompactMetaDot}>•</Text>
-                      <Text style={styles.dailyCompactMetaText}>DP {dewPointText}</Text>
-                    </View>
-                  ) : null}
                 </View>
                 <View style={styles.dailyForecastSide}>
                   <Text style={styles.dailyForecastSideValue}>{pop != null ? `${Math.round(pop)}%` : '—'}</Text>
-                  <Text style={styles.dailyChevron}>{expanded ? '⌃' : '⌄'}</Text>
+                  <Text style={styles.dailyForecastSideLabel}>Precip</Text>
                 </View>
               </View>
-
-              {expanded ? (
-                <View style={styles.dailyExpanded}>
-                  {metricRows.map((row) => (
-                    <View key={row.label} style={styles.dailyMetricRow}>
-                      <Text style={styles.dailyMetricLabel}>{row.label}</Text>
-                      <View style={styles.dailyMetricTrack}>
-                        <View style={[styles.dailyMetricFill, { width: `${Math.max(12, row.ratio * 100)}%` }]} />
-                      </View>
-                      <Text style={styles.dailyMetricValue}>{row.value}</Text>
-                    </View>
-                  ))}
-                  <View style={styles.dailySunRow}>
-                    <Text style={styles.dailySunLabel}>Sunrise</Text>
-                    <Text style={styles.dailySunValue}>{formatClockForZone(sunriseForDay, timeZone)}</Text>
-                  </View>
-                  <View style={styles.dailySunRow}>
-                    <Text style={styles.dailySunLabel}>Sunset</Text>
-                    <Text style={styles.dailySunValue}>{formatClockForZone(sunsetForDay, timeZone)}</Text>
-                  </View>
-                  <Text style={styles.dailyExpandedSummary}>Day length {formatDayLength(dayLength)}</Text>
-                </View>
-              ) : null}
-            </Pressable>
+            </View>
           );
         })}
+        {canContinueForecast ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Continue to more daily forecast days"
+            onPress={() => setVisibleForecastDays(nextForecastDayCount)}
+            style={[styles.forecastContinueButton, { backgroundColor: chrome.pill, borderColor: chrome.border }]}
+          >
+            <Text style={styles.forecastContinueTitle}>Continue forecast</Text>
+            <Text style={styles.forecastContinueMeta}>
+              Show {nextForecastDayCount - displayedForecastDays} more days
+            </Text>
+          </Pressable>
+        ) : (
+          <Text style={styles.forecastCompleteMeta}>Full 15-day forecast shown</Text>
+        )}
       </View>
     </View>
   );
@@ -5768,12 +5688,15 @@ function LandWeatherWithCoords({
 
   const weatherCode = weatherCodeFromCurrent ?? weatherCodeFromHourly;
 
+  // Prefer the same canonical code used by the current-condition icon. A
+  // provider's free-form text can otherwise disagree with that code or with a
+  // day-level forecast and make the hero read as two different sky states.
   const condition =
+    wmoToCondition(weatherCode) ??
     wx.shortForecast ??
     wx.condition ??
     wx.textDescription ??
     wx.weather ??
-    wmoToCondition(weatherCode) ??
     '—';
 
   useEffect(() => {
@@ -5926,6 +5849,7 @@ function LandWeatherWithCoords({
         <SimpleDailyOverview
           tempF={tempF}
           condition={condition}
+          currentWeatherCode={weatherCode}
           heroSummary={heroSummary}
           feelsLikeF={feelsLikeF}
           dewpointF={dewpointF}
@@ -6429,7 +6353,7 @@ export default function LandWeatherScreen() {
                     style={styles.headerLogoButton}
                   >
                     <Image
-                      source={OMNI_MARK_WORD}
+                      source={OMNI_HEADER_MARK}
                       style={styles.headerCompactLogo}
                       resizeMode="contain"
                     />
@@ -6578,7 +6502,7 @@ const styles = StyleSheet.create({
   },
 
   headerHeroSurface: {
-    paddingVertical: 5,
+    paddingVertical: 10,
     paddingHorizontal: 7,
     borderRadius: 18,
     backgroundColor: GLASS_PANEL_BG,
@@ -7113,7 +7037,7 @@ const styles = StyleSheet.create({
     rowGap: 6,
   },
   dailyCurrentMetricCell: {
-    width: '31%',
+    width: '24%',
     alignItems: 'center',
     justifyContent: 'flex-start',
     gap: 2,
@@ -7375,8 +7299,39 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     color: 'white',
   },
+  nextDaysMeta: {
+    marginTop: 3,
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.62)',
+  },
   nextDaysList: {
     gap: 16,
+  },
+  forecastContinueButton: {
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 18,
+    paddingVertical: 15,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  forecastContinueTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#76d7ff',
+  },
+  forecastContinueMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.64)',
+  },
+  forecastCompleteMeta: {
+    paddingVertical: 4,
+    textAlign: 'center',
+    fontSize: 12,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.62)',
   },
   nextDayRow: {
     paddingVertical: 22,

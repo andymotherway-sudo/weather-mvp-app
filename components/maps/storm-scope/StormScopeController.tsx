@@ -107,7 +107,7 @@ export function StormScopeController(props: {
   }, [props.productLine, props.statusLabel]);
 
   const productLabel = activeProduct?.shortLabel ?? 'REFL';
-  const modeLabel = props.mode === 'local' ? 'LOCAL' : 'MOSAIC';
+  const modeLabel = props.mode === 'local' ? 'LOCAL' : 'NATIONAL';
   const attentionLine = props.loadingMessage ?? props.warningMessage ?? props.sourceLine;
   const visibleRadarSites = radarSitesExpanded ? props.radarSites : props.radarSites.slice(0, density === 'comfortable' ? 3 : 2);
   const hiddenRadarSiteCount = Math.max(0, props.radarSites.length - visibleRadarSites.length);
@@ -187,19 +187,10 @@ export function StormScopeController(props: {
             <ScrollView style={{ marginTop: 14 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 12 }}>
               <SectionCard title="Radar" subtitle={props.mode === 'local' ? props.metadataLine : 'Broad radar context'}>
                 <SegmentedRow items={sourceToggles} />
-                {localProviderToggles.length ? (
-                  <View style={{ gap: 8 }}>
-                    <Text style={{ color: 'rgba(255,255,255,0.48)', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>
-                      LOCAL SOURCE
-                    </Text>
-                    <SegmentedRow items={localProviderToggles} />
-                  </View>
-                ) : null}
-                <ConsoleMetric label="Status" value={props.warningMessage ?? props.loadingMessage ?? props.sourceLine} />
-                {props.healthLine ? <ConsoleMetric label="Owned health" value={props.healthLine} /> : null}
+                <ConsoleMetric label="Freshness" value={props.warningMessage ?? props.loadingMessage ?? ageLabel} />
               </SectionCard>
 
-              <SectionCard title="Product" subtitle="Horizontal picker keeps unsupported products out of the way">
+              <SectionCard title="Product" subtitle="Only products with a supported source are selectable">
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 4 }}>
                   {props.products.map((item) => (
                     <ProductChip key={item.id} item={item} onPress={() => handleProductPress(item)} />
@@ -225,6 +216,13 @@ export function StormScopeController(props: {
 
               {advancedSectionsExpanded ? (
                 <>
+                  {localProviderToggles.length ? (
+                    <SectionCard title="Advanced source" subtitle="Provider controls affect delivery, not the radar interpretation">
+                      <SegmentedRow items={localProviderToggles} />
+                      <ConsoleMetric label="Active source" value={props.sourceLine} />
+                      {props.healthLine ? <ConsoleMetric label="Source health" value={props.healthLine} /> : null}
+                    </SectionCard>
+                  ) : null}
                   <SectionCard title="Legend" subtitle={legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '900' }}>{props.legend.title}</Text>
@@ -279,12 +277,7 @@ function CompactHud(props: {
   density: 'comfortable' | 'compact' | 'ultraCompact';
   onOpen: () => void;
 }) {
-  const sourceBadge =
-    props.sourceLine.toLowerCase().includes('owned')
-      ? 'OWNED L3'
-      : props.sourceLine.toLowerCase().includes('iem') || props.sourceLine.toLowerCase().includes('ridge')
-        ? 'IEM'
-        : props.modeLabel;
+  const sourceBadge = props.modeLabel;
 
   return (
     <Glass
@@ -303,14 +296,14 @@ function CompactHud(props: {
             <Text style={{ color: 'rgba(255,255,255,0.58)', fontSize: props.density === 'ultraCompact' ? 9 : 10, fontWeight: '900', letterSpacing: 1.2 }} numberOfLines={1}>
               STORM SCOPE
             </Text>
-            <SmallPill label={sourceBadge} accent={sourceBadge === 'OWNED L3' ? 'cyan' : 'slate'} />
-            {props.stale ? <SmallPill label={`! ${props.ageLabel}`} accent="amber" /> : null}
+            <SmallPill label={sourceBadge} accent="slate" />
+            <SmallPill label={props.stale ? `! ${props.ageLabel}` : props.ageLabel} accent={props.stale ? 'amber' : 'cyan'} />
           </View>
           <Text style={{ color: 'white', fontSize: props.density === 'ultraCompact' ? 15 : 17, fontWeight: '900' }} numberOfLines={1}>
             {props.siteTitle}
           </Text>
           <Text style={{ color: 'rgba(255,255,255,0.72)', fontSize: props.density === 'ultraCompact' ? 10 : 11, fontWeight: '800', marginTop: 3 }} numberOfLines={1}>
-            {props.productLabel} - {props.sourceLine}
+            {props.productLine}
           </Text>
         </Pressable>
         <PillButton label="..." onPress={props.onOpen} />

@@ -31,7 +31,7 @@ import { usePlace } from '../context/PlaceContext';
 import { useSettings } from '../context/SettingsContext';
 import { getMarineConditionSignal } from '../lib/nautical/conditionSignal';
 
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
 import { useAllBuoyDetails, useBuoyDetail } from '../lib/buoys/detailHooks';
 import type { BuoyDetailData } from '../lib/buoys/noaaTypes';
@@ -73,6 +73,17 @@ function formatTime(ts: string) {
     hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function formatObservationAge(ts: string | null | undefined) {
+  if (!ts) return 'Age unknown';
+  const observed = new Date(ts).getTime();
+  if (!Number.isFinite(observed)) return 'Age unknown';
+  const minutes = Math.max(0, Math.round((Date.now() - observed) / 60_000));
+  if (minutes < 2) return 'Observed just now';
+  if (minutes < 60) return `Observed ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  return `Observed ${hours}h ${minutes % 60}m ago`;
 }
 
 function degToCompass(deg: number | null | undefined): string {
@@ -1122,7 +1133,7 @@ export default function NauticalScreen() {
         <View style={styles.headerBlock}>
           <View style={styles.headerTopRow}>
             <View style={styles.brandLeft}>
-              <Image source={OMNI_MARK_WORD} style={styles.brandWordmark} resizeMode="contain" />
+              <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
               <View style={styles.headerTextBlock}>
                 <Text style={styles.headerTitle} numberOfLines={1}>
                   Nautical
@@ -1198,7 +1209,22 @@ export default function NauticalScreen() {
 
         {/* SEA STATE */}
         {!searchActive && (conditions || buoyData) && (
-          <Card style={styles.mainCard}>
+          <>
+            <Card style={styles.contextCard}>
+              <Text style={styles.sectionLabel}>Marine selection</Text>
+              <Text style={styles.contextValue}>Marine area: {area.name}</Text>
+              <Text style={styles.contextMeta}>
+                Tide station: {supportsTides ? station.name : 'Not available for this area'}
+              </Text>
+              <Text style={styles.contextMeta}>
+                Sea-state source: {buoyData ? `${activeBuoy?.name ?? buoyData.id} buoy` : 'Marine model fallback'}
+              </Text>
+              <Text style={styles.contextHint}>
+                A buoy can be far from the selected land location. Search selects its observation source; it does not change your land forecast location.
+              </Text>
+            </Card>
+
+            <Card style={styles.mainCard}>
             <View style={styles.riskRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionLabel}>Sea State</Text>
@@ -1226,8 +1252,8 @@ export default function NauticalScreen() {
             </Text>
 
             <Text style={styles.simpleMeta}>
-              Wind {windSpeedKts != null ? `${windSpeedKts.toFixed(1)} kt` : '-'}
-              {windGustKts != null ? ` (gust ${windGustKts.toFixed(1)} kt)` : ''}
+              Wind {windSpeedKts != null ? `${Math.round(windSpeedKts)} kt` : '-'}
+              {windGustKts != null ? ` (gust ${Math.round(windGustKts)} kt)` : ''}
               {windDirDeg != null ? ` @ ${windDir} (${Math.round(windDirDeg)} deg)` : ''}
             </Text>
 
@@ -1254,16 +1280,20 @@ export default function NauticalScreen() {
 
             {pressureHpa != null && (
               <Text style={styles.simpleMeta}>
-                Pressure {pressureHpa.toFixed(1)} hPa
+                Pressure {Math.round(pressureHpa)} hPa
               </Text>
             )}
 
             <Text style={styles.simpleMeta}>{seaRisk.text}</Text>
+            <Text style={styles.riskLimit}>
+              Risk is a heuristic summary, not an official marine advisory or navigation decision.
+            </Text>
             <OmniSourceMeta
               source={sourceLabel}
-              updated={observedTs ? `Observed ${new Date(observedTs).toLocaleTimeString()}` : 'Observation time unknown'}
+              updated={observedTs ? `${formatObservationAge(observedTs)} · ${new Date(observedTs).toLocaleString()}` : 'Observation time unknown'}
             />
-          </Card>
+            </Card>
+          </>
         )}
 
         {/* NERDY CARD */}
@@ -1702,6 +1732,28 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.lg,
     marginBottom: theme.spacing.lg,
   },
+  contextCard: {
+    marginTop: theme.spacing.lg,
+    marginBottom: 0,
+  },
+  contextValue: {
+    color: theme.colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  contextMeta: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    marginTop: 5,
+  },
+  contextHint: {
+    color: theme.colors.textMuted,
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 17,
+    marginTop: 10,
+  },
   sectionLabel: {
     ...typography.label,
     marginBottom: theme.spacing.md,
@@ -1721,6 +1773,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: theme.colors.textSecondary,
     marginTop: 6,
+  },
+  riskLimit: {
+    color: 'rgba(251,191,36,0.86)',
+    fontSize: 12,
+    fontWeight: '800',
+    lineHeight: 17,
+    marginTop: 10,
   },
   simpleRow: {
     flexDirection: 'row',

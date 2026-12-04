@@ -20,7 +20,7 @@ import { useOpenMeteoForecast } from '../lib/openmeteo/hooks';
 import { useAppChrome } from '../lib/theme/useAppChrome';
 import { displayTemperature, displayWind, type TemperatureUnit } from '../lib/weather/displayUnits';
 
-import { OMNI_MARK_WORD, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
+import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
 import WeatherVideoBackground from '../../components/background/WeatherVideoBackground';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
@@ -559,6 +559,7 @@ function HourlySimpleTimeline({
       <View style={styles.hourlyFeatureCard}>
         <View style={styles.hourlyFeatureTop}>
           <View style={styles.hourlyFeatureTimeCol}>
+            <Text style={styles.hourlyFeatureForecastLabel}>Forecast</Text>
             <Text style={styles.hourlyFeatureDay}>{featuredSlot.day}</Text>
             <Text style={styles.hourlyFeatureTime}>{featuredSlot.time}</Text>
           </View>
@@ -636,18 +637,27 @@ function HourlySimpleTimelineExpanded({
   tempUnit: TemperatureUnit;
 }) {
   const featured = hours[0] ?? null;
-  const rest = hours.slice(1);
-  const [expandedKey, setExpandedKey] = useState<string | null>(null);
+  const [visibleHourCount, setVisibleHourCount] = useState(24);
+  const availableHourCount = Math.min(hours.length, 72);
+  const displayedHourCount = Math.min(visibleHourCount, availableHourCount);
+  // Keep the first scan compact, then reveal the already-loaded forecast in
+  // deliberate 24-hour increments instead of issuing another forecast request.
+  const upcoming = hours.slice(1, displayedHourCount);
+  const canContinue = displayedHourCount < availableHourCount;
+  const nextHourCount = Math.min(availableHourCount, displayedHourCount + 24);
   if (!featured) return null;
 
   const featuredSlot = formatHourSlot(featured.time, timeZone);
-  const detailRows = buildHourlyDetailRows(featured, tempUnit);
+  const featuredPrecip = safeNum(featured.precipChancePct);
+  const featuredWind = safeNum(featured.windMph);
+  const featuredGust = safeNum(featured.windGustMph);
 
   return (
     <View style={styles.hourlySimpleWrap}>
       <View style={styles.hourlyFeatureCard}>
         <View style={styles.hourlyFeatureTop}>
           <View style={styles.hourlyFeatureTimeCol}>
+            <Text style={styles.hourlyFeatureForecastLabel}>Forecast</Text>
             <Text style={styles.hourlyFeatureDay}>{featuredSlot.day}</Text>
             <Text style={styles.hourlyFeatureTime}>{featuredSlot.time}</Text>
           </View>
@@ -672,36 +682,37 @@ function HourlySimpleTimelineExpanded({
             </View>
           </View>
 
-          <View style={styles.hourlyFeaturePressure}>
-            <Text style={styles.hourlyFeaturePressurePrimary}>
-              {formatHeroMetricValue(safeNum(featured.pressureHpa), ' hPa')}
-            </Text>
-            <Text style={styles.hourlyFeaturePressureSecondary}>
-              {safeNum(featured.pressureInHg) != null ? `${(safeNum(featured.pressureInHg) as number).toFixed(2)} inHg` : '—'}
-            </Text>
-            <Text style={styles.hourlyFeaturePressureLabel}>Pressure</Text>
-          </View>
         </View>
 
-        <View style={styles.hourlyMetricBars}>
-          {detailRows.map((row) => (
-            <MetricBarRow key={row.label} label={row.label} value={row.value} percent={row.percent} />
-          ))}
+        <View style={styles.hourlySimpleKeyRow}>
+          <View style={styles.hourlySimpleKeyMetric}>
+            <Text style={styles.hourlySimpleKeyLabel}>Precip</Text>
+            <Text style={styles.hourlySimpleKeyValue}>{featuredPrecip != null ? `${Math.round(featuredPrecip)}%` : '—'}</Text>
+          </View>
+          <View style={styles.hourlySimpleKeyMetric}>
+            <Text style={styles.hourlySimpleKeyLabel}>Wind</Text>
+            <Text style={styles.hourlySimpleKeyValue}>{displayWind(featuredWind, tempUnit)}</Text>
+          </View>
+          <View style={styles.hourlySimpleKeyMetric}>
+            <Text style={styles.hourlySimpleKeyLabel}>Gusts</Text>
+            <Text style={styles.hourlySimpleKeyValue}>{displayWind(featuredGust, tempUnit)}</Text>
+          </View>
         </View>
       </View>
 
-      {rest.map((hour, idx) => {
+      <View style={styles.hourlySimpleListCard}>
+        <View style={styles.hourlySimpleListHeader}>
+          <Text style={styles.hourlySimpleListTitle}>Next {displayedHourCount} hours</Text>
+          <Text style={styles.hourlySimpleListLegend}>Temp · precip · wind</Text>
+        </View>
+        {upcoming.map((hour, idx) => {
         const slot = formatHourSlot(hour.time, timeZone);
         const rowKey = String(hour.time ?? idx);
-        const isOpen = expandedKey === rowKey;
-        const miniDetailRows = buildHourlyDetailRows(hour, tempUnit);
+        const precip = safeNum(hour.precipChancePct);
+        const wind = safeNum(hour.windMph);
 
         return (
-          <Pressable
-            key={rowKey}
-            onPress={() => setExpandedKey((current) => (current === rowKey ? null : rowKey))}
-            style={styles.hourlyMiniCard}
-          >
+          <View key={rowKey} style={styles.hourlySimpleRow}>
             <View style={styles.hourlyMiniTopRow}>
               <View style={styles.hourlyMiniTimeCol}>
                 <Text style={styles.hourlyMiniDay}>{slot.day}</Text>
@@ -717,42 +728,37 @@ function HourlySimpleTimelineExpanded({
                   <Text style={styles.hourlyMiniCondition}>
                     {weatherCodeToLabel(safeNum(hour.weatherCode))}
                   </Text>
-                  <Text style={styles.hourlyMiniMeta}>{formatHeroSummary(hour, tempUnit)}</Text>
                 </View>
               </View>
 
-              <View style={styles.hourlyMiniPressure}>
-                <Text style={styles.hourlyMiniPressurePrimary}>
-                  {formatHeroMetricValue(safeNum(hour.pressureHpa), ' hPa')}
-                </Text>
-                <Text style={styles.hourlyMiniPressureSecondary}>
-                  {safeNum(hour.pressureInHg) != null ? `${(safeNum(hour.pressureInHg) as number).toFixed(2)} inHg` : '—'}
-                </Text>
-                <Ionicons
-                  name={isOpen ? 'chevron-up' : 'chevron-down'}
-                  size={18}
-                  color="rgba(255,255,255,0.72)"
-                />
+              <View style={styles.hourlySimpleRowMetrics}>
+                <Text style={styles.hourlySimpleRowPrecip}>{precip != null ? `${Math.round(precip)}%` : '—'}</Text>
+                <Text style={styles.hourlySimpleRowWind}>{displayWind(wind, tempUnit)}</Text>
               </View>
             </View>
-
-            {isOpen ? (
-              <View style={styles.hourlyMiniExpanded}>
-                <View style={styles.hourlyMiniBars}>
-                  {miniDetailRows.map((row) => (
-                    <MetricBarRow
-                      key={`${rowKey}:${row.label}`}
-                      label={row.label}
-                      value={row.value}
-                      percent={row.percent}
-                    />
-                  ))}
-                </View>
-              </View>
-            ) : null}
-          </Pressable>
+          </View>
         );
-      })}
+        })}
+        {canContinue ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Continue to the next ${nextHourCount} forecast hours`}
+            onPress={() => setVisibleHourCount(nextHourCount)}
+            style={styles.hourlySimpleContinue}
+          >
+            <Text style={styles.hourlySimpleContinueTitle}>Continue forecast</Text>
+            <Text style={styles.hourlySimpleContinueMeta}>
+              Show {nextHourCount - displayedHourCount} more hours · up to {nextHourCount} hours
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text style={styles.hourlySimpleFooter}>
+        {canContinue
+          ? `${availableHourCount - displayedHourCount} more forecast hours are ready when you are.`
+          : `Full ${availableHourCount}-hour forecast shown. wxLab adds charts, model context, and detailed weather metrics.`}
+      </Text>
     </View>
   );
 }
@@ -867,7 +873,7 @@ function HourlyWithCoords({
       <>
         <View style={styles.hourlySectionHeader}>
           <Text style={styles.hourlyScreenTitle}>Hourly forecast</Text>
-          <Text style={styles.hourlyScreenMeta}>72 hours - Model: {modelLabel}</Text>
+          <Text style={styles.hourlyScreenMeta}>Up to 72 hours · Model: {modelLabel}</Text>
         </View>
         <HourlySimpleTimelineExpanded
           hours={visibleHourly}
@@ -1071,7 +1077,7 @@ export default function HourlyTab() {
             <View style={styles.headerHeroSurface}>
               <View style={styles.headerCompactTopRow}>
                 <View style={styles.hourlyHeaderLeft}>
-                  <Image source={OMNI_MARK_WORD} style={styles.headerCompactLogo} resizeMode="contain" />
+                  <Image source={OMNI_HEADER_MARK} style={styles.headerCompactLogo} resizeMode="contain" />
 
                   <View style={styles.headerCompactLocation}>
                     <Text style={styles.locationPrimary} numberOfLines={1} ellipsizeMode="tail">
@@ -1170,7 +1176,7 @@ const styles = StyleSheet.create({
   },
 
   headerHeroSurface: {
-    paddingVertical: 5,
+    paddingVertical: 10,
     paddingHorizontal: 7,
     borderRadius: 18,
     backgroundColor: GLASS_SURFACE_BG_STRONG,
@@ -1436,6 +1442,15 @@ const styles = StyleSheet.create({
   hourlyFeatureTimeCol: {
     width: 62,
   },
+  hourlyFeatureForecastLabel: {
+    marginBottom: 4,
+    fontSize: 10,
+    lineHeight: 12,
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+    fontWeight: '900',
+    color: 'rgba(255,255,255,0.52)',
+  },
   hourlyFeatureDay: {
     fontSize: 16,
     fontWeight: '900',
@@ -1512,6 +1527,92 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '700',
     color: 'rgba(255,255,255,0.6)',
+  },
+  hourlySimpleKeyRow: {
+    marginTop: 18,
+    paddingTop: 14,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.14)',
+    flexDirection: 'row',
+  },
+  hourlySimpleKeyMetric: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 10,
+    borderRightWidth: 1,
+    borderRightColor: 'rgba(255,255,255,0.12)',
+  },
+  hourlySimpleKeyLabel: {
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.52)',
+  },
+  hourlySimpleKeyValue: {
+    marginTop: 4,
+    fontSize: 15,
+    fontWeight: '900',
+    color: 'white',
+  },
+  hourlySimpleListCard: {
+    borderRadius: 24,
+    backgroundColor: GLASS_SURFACE_BG_STRONG,
+    borderWidth: 1,
+    borderColor: GLASS_SURFACE_BORDER,
+    overflow: 'hidden',
+  },
+  hourlySimpleListHeader: {
+    paddingVertical: 13,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.12)',
+  },
+  hourlySimpleListTitle: { fontSize: 15, fontWeight: '900', color: 'white' },
+  hourlySimpleListLegend: { fontSize: 11, fontWeight: '800', color: 'rgba(255,255,255,0.55)' },
+  hourlySimpleRow: {
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.08)',
+  },
+  hourlySimpleRowMetrics: {
+    width: 72,
+    flexShrink: 0,
+    alignItems: 'flex-end',
+    gap: 4,
+  },
+  hourlySimpleRowPrecip: { fontSize: 14, fontWeight: '900', color: '#76d7ff' },
+  hourlySimpleRowWind: { fontSize: 11, fontWeight: '800', color: 'rgba(255,255,255,0.7)' },
+  hourlySimpleFooter: {
+    paddingHorizontal: 4,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.62)',
+  },
+  hourlySimpleContinue: {
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 16,
+    paddingVertical: 15,
+    backgroundColor: GLASS_SURFACE_INSET,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.12)',
+  },
+  hourlySimpleContinueTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#76d7ff',
+  },
+  hourlySimpleContinueMeta: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: 'rgba(255,255,255,0.64)',
   },
   hourlyMetricBars: {
     marginTop: 16,
