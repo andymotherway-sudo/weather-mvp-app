@@ -9,9 +9,9 @@
 | Scope | Maps preserve the existing camera while changing layers, opening Extremes or Aviation context, and using zoom controls; only Locate may recenter. Widget picker previews better represent each widget, and Android Auto radar reconnects through the production service. No billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.323-10341.aab` |
-| Built | Pending fresh production build |
-| Size | Pending fresh production build |
-| SHA-256 | Pending fresh production build |
+| Built | 2026-12-05 08:28 MST |
+| Size | 171,715,035 bytes |
+| SHA-256 | `812ED37A49696DB99D4A50F8840234E756B0C4853B0A48036916B5AAE2BB2FE0` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
