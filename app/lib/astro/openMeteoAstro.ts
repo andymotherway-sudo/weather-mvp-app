@@ -16,6 +16,8 @@ export type AstroInputs = {
   gustMps: number | null;
 
   humidityPct: number | null;
+  precipitationMm?: number | null;
+  weatherCode?: number | null;
 
   // Site / environment enrichments
   elevationM: number | null;
@@ -109,6 +111,8 @@ export async function fetchAstroInputsGrid(args: {
     'wind_speed_10m',
     'wind_gusts_10m',
     'relative_humidity_2m',
+    'precipitation',
+    'weather_code',
   ].join(',');
 
   const url = apiUrl(
@@ -159,6 +163,8 @@ export async function fetchAstroInputsGrid(args: {
       })(),
 
       humidityPct: pick('relative_humidity_2m'),
+      precipitationMm: pick('precipitation'),
+      weatherCode: pick('weather_code'),
 
       // Ready for future enrichments:
       elevationM: null,

@@ -84,6 +84,12 @@ export function assessSkyScoreDataQuality(input: AstroInputs): SkyScoreDataQuali
   };
 }
 
+export function hasPrecipitationSignal(input: Pick<AstroInputs, 'precipitationMm' | 'weatherCode'>) {
+  // WMO 51+ covers drizzle, rain, snow, showers, and thunderstorms. Fog (45/48)
+  // remains a visibility concern rather than a precipitation assertion.
+  return (input.precipitationMm ?? 0) > 0.05 || (input.weatherCode != null && input.weatherCode >= 51);
+}
+
 function computeCloudPenalty(input: AstroInputs) {
   const hasCloudInput =
     input.cloudTotal != null ||
@@ -244,7 +250,7 @@ export function computeSkyScorePoint(args: {
   const aerosols01 = computeAerosolScore01(input);
   const site01 = computeSiteScore01(input);
 
-  const weather01 = clamp(
+  let weather01 = clamp(
     transparency01 * 0.4 +
       surfaceStability01 * 0.16 +
       darkness01 * 0.20 +
@@ -253,6 +259,12 @@ export function computeSkyScorePoint(args: {
     0,
     1
   );
+
+  // Active precipitation makes observing impractical, regardless of a coarse
+  // cloud profile that may otherwise look clear for the same hour.
+  if (hasPrecipitationSignal(input) || (input.cloudTotal ?? 0) >= 95) {
+    weather01 = Math.min(weather01, 0.08);
+  }
 
   const observer01 = clamp(weather01 * (0.35 + 0.65 * site01), 0, 1);
   const score = Math.round(observer01 * 100);
@@ -325,6 +337,8 @@ export function skyScoreSummary(args: {
   moonIlluminationPct?: number | null;
   bortleClass?: number | null;
   aerosolIndex?: number | null;
+  precipitationMm?: number | null;
+  weatherCode?: number | null;
   dataQuality?: SkyScoreDataQuality;
 }) {
   const {
@@ -339,6 +353,8 @@ export function skyScoreSummary(args: {
     moonIlluminationPct,
     bortleClass,
     aerosolIndex,
+    precipitationMm,
+    weatherCode,
     dataQuality,
   } = args;
 
@@ -346,6 +362,7 @@ export function skyScoreSummary(args: {
     return 'Cloud forecast unavailable; SkyScore confidence is limited';
   }
 
+  if (hasPrecipitationSignal({ precipitationMm, weatherCode })) return 'Rain or other precipitation limits observing';
   if ((cloudTotal ?? 0) >= 95) return 'Overcast skies block observing';
   if ((cloudTotal ?? 0) >= 85) return 'Mostly cloudy skies limit observing';
   if ((bortleClass ?? 0) >= 8) return 'City skyglow strongly limits faint-object contrast';

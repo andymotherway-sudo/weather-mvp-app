@@ -442,6 +442,8 @@ export type AstroHourRow = {
   visibilityM: number | null;
   windMps: number | null;
   gustMps: number | null;
+  precipitationMm: number | null;
+  weatherCode: number | null;
   temperatureC: number | null;
   humidityPct: number | null;
 
@@ -455,6 +457,9 @@ export type LocationAstroForecast = {
   lon: number;
   timezone: string;
   generatedAt: string;
+  currentCloudTotal: number | null;
+  currentPrecipitationMm: number | null;
+  currentWeatherCode: number | null;
 
   sunset?: string;
   sunrise?: string;
@@ -591,7 +596,15 @@ type WorkerAstroPayload = {
     visibilityM?: Array<number | null>;
     windMps?: Array<number | null>;
     gustMps?: Array<number | null>;
+    precipitationMm?: Array<number | null>;
+    weatherCode?: Array<number | null>;
     [key: string]: unknown;
+  };
+  current?: {
+    time?: string | null;
+    cloudTotal?: number | null;
+    precipitationMm?: number | null;
+    weatherCode?: number | null;
   };
   site?: {
     elevationM?: number | null;
@@ -787,6 +800,8 @@ async function fetchLocationAstroForecast(args: {
     const windMps = readHourlyNumber(payload.hourly, idx, ['windMps', 'wind_speed_10m', 'windSpeedMps']);
     const gustMps = readHourlyNumber(payload.hourly, idx, ['gustMps', 'wind_gusts_10m', 'windGustMps']);
     const humidityPct = readHourlyNumber(payload.hourly, idx, ['humidityPct', 'relative_humidity_2m', 'humidity']);
+    const precipitationMm = readHourlyNumber(payload.hourly, idx, ['precipitationMm', 'precipitation']);
+    const weatherCode = readHourlyNumber(payload.hourly, idx, ['weatherCode', 'weather_code']);
 
     const input: AstroInputs = {
       lat: payload.lat,
@@ -799,6 +814,8 @@ async function fetchLocationAstroForecast(args: {
       windMps,
       gustMps,
       humidityPct,
+      precipitationMm,
+      weatherCode,
       elevationM: payload.site?.elevationM ?? null,
       aerosolIndex: payload.aerosols?.index ?? null,
       bortleClass: payload.site?.bortleClass ?? null,
@@ -826,6 +843,8 @@ async function fetchLocationAstroForecast(args: {
       moonIsUp,
       moonIlluminationPct,
       aerosolIndex: input.aerosolIndex,
+      precipitationMm: input.precipitationMm ?? null,
+      weatherCode: input.weatherCode ?? null,
       bortleClass: input.bortleClass,
       dataQuality: scoreResult.quality,
     });
@@ -849,6 +868,8 @@ async function fetchLocationAstroForecast(args: {
       visibilityM: input.visibilityM,
       windMps: input.windMps,
       gustMps: input.gustMps,
+      precipitationMm: input.precipitationMm ?? null,
+      weatherCode: input.weatherCode ?? null,
       temperatureC: isFiniteNumber(payload.hourly.temperatureC?.[idx])
         ? payload.hourly.temperatureC![idx]!
         : null,
@@ -858,6 +879,47 @@ async function fetchLocationAstroForecast(args: {
       moonIlluminationPct,
     };
   });
+
+  const currentCloudTotal = isFiniteNumber(payload.current?.cloudTotal)
+    ? payload.current.cloudTotal
+    : null;
+  const currentPrecipitationMm = isFiniteNumber(payload.current?.precipitationMm)
+    ? payload.current.precipitationMm
+    : null;
+  const currentWeatherCode = isFiniteNumber(payload.current?.weatherCode)
+    ? payload.current.weatherCode
+    : null;
+  const currentHasPrecipitation =
+    (currentPrecipitationMm ?? 0) > 0.05 || (currentWeatherCode != null && currentWeatherCode >= 51);
+  const currentCloudBlocksObserving = (currentCloudTotal ?? 0) >= 85;
+
+  if ((currentHasPrecipitation || currentCloudBlocksObserving) && rows.length) {
+    const currentMs = parseLocalDate(payload.current?.time)?.getTime() ?? Date.now();
+    let closestIndex = 0;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    rows.forEach((row, index) => {
+      const distance = Math.abs((parseLocalDate(row.time)?.getTime() ?? Number.POSITIVE_INFINITY) - currentMs);
+      if (distance < closestDistance) {
+        closestDistance = distance;
+        closestIndex = index;
+      }
+    });
+
+    if (closestDistance <= 90 * 60 * 1000) {
+      const row = rows[closestIndex];
+      rows[closestIndex] = {
+        ...row,
+        score: 0,
+        label: 'Poor',
+        summary: currentHasPrecipitation
+          ? 'Rain or other precipitation limits observing'
+          : 'Overcast skies block observing',
+        cloudTotal: currentCloudTotal ?? row.cloudTotal,
+        precipitationMm: currentPrecipitationMm ?? row.precipitationMm,
+        weatherCode: currentWeatherCode ?? row.weatherCode,
+      };
+    }
+  }
 
   const tonightHours = rows.filter((h) => h.isNight);
   const best = pickBestWindow(tonightHours);
@@ -895,6 +957,9 @@ async function fetchLocationAstroForecast(args: {
     lon: payload.lon,
     timezone: payload.timezone,
     generatedAt: payload.fetchedAt,
+    currentCloudTotal,
+    currentPrecipitationMm,
+    currentWeatherCode,
 
     sunset: payload.sun?.todaySunset ?? undefined,
     sunrise: payload.sun?.tomorrowSunrise ?? payload.sun?.todaySunrise ?? undefined,

@@ -1,19 +1,10 @@
 package com.anonymous.weatherapp.widget
 
-import android.content.Context
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
-import org.json.JSONObject
-
-private const val WIDGET_STATE_PREFS = "omniwx_widget_data"
-private const val ACTIVE_PLACE_JSON = "activePlaceJson"
-
-@Suppress("DEPRECATION")
-private fun widgetPrefs(context: Context) =
-  context.getSharedPreferences(WIDGET_STATE_PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
 
 // Small native bridge so launcher widgets and Android Auto can read the current
 // OMNIwx place from normal Android preferences instead of depending only on the
@@ -32,20 +23,18 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         return
       }
 
-      val payload = JSONObject()
-        .put("name", if (place.hasKey("name")) place.getString("name") ?: "OMNIwx location" else "OMNIwx location")
-        .put("lat", lat)
-        .put("lon", lon)
-        .put("source", if (place.hasKey("source")) place.getString("source") ?: "app" else "app")
-        .put("savedAtMs", System.currentTimeMillis())
+      val source = if (place.hasKey("source")) place.getString("source") ?: "app" else "app"
+      OmniwxWidgetData.saveActivePlace(
+        reactContext,
+        WidgetPlace(
+          name = if (place.hasKey("name")) place.getString("name") ?: "OMNIwx location" else "OMNIwx location",
+          lat = lat,
+          lon = lon,
+        ),
+        source,
+      )
 
-      val saved = widgetPrefs(reactContext)
-        .edit()
-        .putString(ACTIVE_PLACE_JSON, payload.toString())
-        .commit()
-      OmniwxWidgetStateStore.writeString(reactContext, ACTIVE_PLACE_JSON, payload.toString())
-
-      promise.resolve(saved)
+      promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("E_WIDGET_PLACE", e)
     }
@@ -84,6 +73,10 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         updatedLabel = readString(weather, "updatedLabel") ?: "App cache",
       )
 
+      // A snapshot proves the app has a usable location. Persist it as the
+      // active widget place too, so launcher refreshes cannot arrive before
+      // PlaceContext's independent mirror effect.
+      OmniwxWidgetData.saveActivePlace(reactContext, place)
       OmniwxWidgetData.saveWeatherSnapshot(reactContext, snapshot)
       // Foreground app updates only persist the latest widget cache. Rendering
       // is intentionally deferred to Android's background widget job so

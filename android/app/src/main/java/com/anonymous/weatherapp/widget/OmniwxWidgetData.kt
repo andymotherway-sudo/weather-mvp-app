@@ -280,6 +280,7 @@ object OmniwxWidgetData {
 
   fun readPlace(context: Context): WidgetPlace? {
     readMirroredWidgetPlace(context)?.let { return it }
+    readCachedWeatherPlace(context)?.let { return it }
 
     // Prefer the active place written by PlaceContext. If the active place is
     // "Current Location", refresh it from the newest cheap background source
@@ -1332,6 +1333,37 @@ object OmniwxWidgetData {
       drawRadarChip(canvas, 556f, 24f, radarAgeLabel(frame.timestamp), accent = false)
       bitmap
     }.getOrNull()
+  }
+
+  // A foreground weather snapshot always includes its source coordinates.
+  // Use it as a recovery path when a launcher refresh races the active-place
+  // update, so a newly added or resized widget can still hydrate itself.
+  private fun readCachedWeatherPlace(context: Context): WidgetPlace? {
+    val raw = OmniwxWidgetStateStore.readString(context, LAST_WEATHER_JSON)
+      ?: widgetPrefs(context).getString(LAST_WEATHER_JSON, null)
+      ?: return null
+    return runCatching {
+      val root = JSONObject(raw)
+      val savedAtMs = root.optLong("savedAtMs", 0L)
+      if (savedAtMs > 0L && System.currentTimeMillis() - savedAtMs > 30L * 24L * 60L * 60L * 1000L) {
+        return@runCatching null
+      }
+      root.optJSONObject("place")?.let { placeFromJson(it) }
+    }.getOrNull()
+  }
+
+  fun saveActivePlace(context: Context, place: WidgetPlace, source: String = "app") {
+    val payload = JSONObject()
+      .put("name", place.name)
+      .put("lat", place.lat)
+      .put("lon", place.lon)
+      .put("source", source)
+      .put("savedAtMs", System.currentTimeMillis())
+    widgetPrefs(context)
+      .edit()
+      .putString(ACTIVE_PLACE_JSON, payload.toString())
+      .apply()
+    OmniwxWidgetStateStore.writeString(context, ACTIVE_PLACE_JSON, payload.toString())
   }
 
   private fun latestRainViewerFrame(): WidgetRadarFrame? {

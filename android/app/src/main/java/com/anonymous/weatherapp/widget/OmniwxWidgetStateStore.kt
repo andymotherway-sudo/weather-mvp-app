@@ -11,29 +11,39 @@ import java.io.File
  * and can return stale values, while this file is read fresh for each widget job.
  */
 object OmniwxWidgetStateStore {
-  private const val FILE_NAME = "omniwx-widget-state.json"
+  private const val LEGACY_FILE_NAME = "omniwx-widget-state.json"
 
   @Synchronized
-  fun readString(context: Context, key: String): String? =
-    read(context).optString(key, "").takeIf { it.isNotBlank() }
+  fun readString(context: Context, key: String): String? {
+    // Each value has its own atomic file. A single shared JSON document made
+    // writes individually safe but allowed the app and widget processes to
+    // overwrite each other's keys during a refresh.
+    read(fileFor(context, key)).optString(key, "").takeIf { it.isNotBlank() }?.let { return it }
+    return read(File(context.filesDir, LEGACY_FILE_NAME)).optString(key, "").takeIf { it.isNotBlank() }
+  }
 
   @Synchronized
   fun writeString(context: Context, key: String, value: String?) {
-    val state = read(context)
-    if (value.isNullOrBlank()) state.remove(key) else state.put(key, value)
-    write(context, state)
+    val state = JSONObject()
+    if (!value.isNullOrBlank()) state.put(key, value)
+    write(fileFor(context, key), state)
   }
 
-  private fun read(context: Context): JSONObject {
-    val file = AtomicFile(File(context.filesDir, FILE_NAME))
+  private fun fileFor(context: Context, key: String): File {
+    val safeKey = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
+    return File(context.filesDir, "omniwx-widget-state-$safeKey.json")
+  }
+
+  private fun read(target: File): JSONObject {
+    val file = AtomicFile(target)
     val input = runCatching { file.openRead() }.getOrNull() ?: return JSONObject()
     return input.use { stream ->
       runCatching { JSONObject(stream.bufferedReader().readText()) }.getOrDefault(JSONObject())
     }
   }
 
-  private fun write(context: Context, state: JSONObject) {
-    val file = AtomicFile(File(context.filesDir, FILE_NAME))
+  private fun write(target: File, state: JSONObject) {
+    val file = AtomicFile(target)
     var output: java.io.FileOutputStream? = null
     try {
       output = file.startWrite()

@@ -727,6 +727,14 @@ type AstroLocationPayload = {
     visibilityM: Array<number | null>;
     windMps: Array<number | null>;
     gustMps: Array<number | null>;
+    precipitationMm: Array<number | null>;
+    weatherCode: Array<number | null>;
+  };
+  current?: {
+    time?: string | null;
+    cloudTotal?: number | null;
+    precipitationMm?: number | null;
+    weatherCode?: number | null;
   };
   site: {
     elevationM?: number | null;
@@ -1127,8 +1135,11 @@ const USGS_WATER_STATIONS_STALE_SECONDS = 6 * 3600;
 const USGS_WATER_STATIONS_CACHE_VERSION = "usgs-water-stations-v6";
 const USGS_WATER_STATION_MAX_OBS_AGE_MS = 72 * 3600 * 1000;
 
-const ASTRO_TTL_SECONDS = 600;
-const ASTRO_STALE_SECONDS = 6 * 3600;
+// Astronomy scores are only useful when their weather inputs agree with the
+// Hourly forecast. Keep this separate enrichment response short-lived rather
+// than allowing a prior model run to survive for hours.
+const ASTRO_TTL_SECONDS = 120;
+const ASTRO_STALE_SECONDS = 10 * 60;
 
 const RADAR_TILE_TTL_SECONDS = 900;
 const RADAR_TILE_STALE_SECONDS = 24 * 3600;
@@ -5709,7 +5720,7 @@ function extractMoonPhaseDegrees(props: any): number | null {
 
 function buildAstroLocationCacheKey(reqUrl: URL, lat: number, lon: number) {
   const keyUrl = new URL(reqUrl.toString());
-  keyUrl.pathname = "/__cache__/astro/location/v7";
+  keyUrl.pathname = "/__cache__/astro/location/v10";
   keyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.02)));
   keyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.02)));
   const placeName = reqUrl.searchParams.get("placeName");
@@ -13817,6 +13828,8 @@ async function handleWorkerRequest(
             "visibility",
             "wind_speed_10m",
             "wind_gusts_10m",
+            "precipitation",
+            "weather_code",
           ].join(",");
 
           const daily = ["sunrise", "sunset"].join(",");
@@ -13827,6 +13840,7 @@ async function handleWorkerRequest(
             `?latitude=${encodeURIComponent(String(lat))}` +
             `&longitude=${encodeURIComponent(String(lon))}` +
             `&hourly=${encodeURIComponent(hourly)}` +
+            `&current=${encodeURIComponent("cloud_cover,precipitation,weather_code")}` +
             `&daily=${encodeURIComponent(daily)}` +
             `&forecast_days=${astroForecastDays}` +
             `&wind_speed_unit=ms` +
@@ -13947,6 +13961,14 @@ async function handleWorkerRequest(
               visibilityM: Array.isArray(hourlyData.visibility) ? hourlyData.visibility : [],
               windMps: Array.isArray(hourlyData.wind_speed_10m) ? hourlyData.wind_speed_10m : [],
               gustMps: Array.isArray(hourlyData.wind_gusts_10m) ? hourlyData.wind_gusts_10m : [],
+              precipitationMm: Array.isArray(hourlyData.precipitation) ? hourlyData.precipitation : [],
+              weatherCode: Array.isArray(hourlyData.weather_code) ? hourlyData.weather_code : [],
+            },
+            current: {
+              time: typeof forecastJson?.current?.time === "string" ? forecastJson.current.time : null,
+              cloudTotal: typeof forecastJson?.current?.cloud_cover === "number" ? forecastJson.current.cloud_cover : null,
+              precipitationMm: typeof forecastJson?.current?.precipitation === "number" ? forecastJson.current.precipitation : null,
+              weatherCode: typeof forecastJson?.current?.weather_code === "number" ? forecastJson.current.weather_code : null,
             },
             site: {
               elevationM: siteLookup.elevationM,

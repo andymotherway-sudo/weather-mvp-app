@@ -31,6 +31,7 @@ import { OmniStatusCard } from '../../components/common/OmniStatusCard';
 import { usePlace } from '../context/PlaceContext';
 import { typography } from '../../styles/typography';
 import { toLocalLabel, useLocationAstroForecast } from '../lib/astro/locationAstro';
+import { hasPrecipitationSignal } from '../lib/astro/skyScore';
 import { writeSkyScoreWidgetCache } from '../lib/astro/skyScoreCache';
 import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 import {
@@ -478,8 +479,20 @@ export default function SolarScreen() {
       chartHours.find((hour) => hour.score === peakScore) ??
       astro?.tonightHours?.[0] ??
       chartHours[0];
-    const cloudProfileTime = cloudHour?.timeLabel ? `${cloudHour.timeLabel} profile` : 'Best-window profile';
+    const cloudProfileTime = cloudHour?.timeLabel ? `${cloudHour.timeLabel} forecast` : 'Best-window forecast';
     const cloudTotal = formatCloudPct(cloudHour?.cloudTotal);
+    const precipitationNow = astro
+      ? hasPrecipitationSignal({
+          precipitationMm: astro.currentPrecipitationMm,
+          weatherCode: astro.currentWeatherCode,
+        })
+      : false;
+    const cloudyNow = (astro?.currentCloudTotal ?? 0) >= 85;
+    const currentConditionNotice = precipitationNow
+      ? 'Precipitation reported now'
+      : cloudyNow
+        ? `Overcast now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
+        : null;
     const kpValue = data?.kp != null && Number.isFinite(data.kp) ? data.kp.toFixed(1) : '--';
     const auroraValue = data?.kp != null && Number.isFinite(data.kp) ? `${auroraChancePct(data.kp).toFixed(0)}%` : '--';
     const skyGlow = astro?.site?.bortleClass != null
@@ -522,9 +535,18 @@ export default function SolarScreen() {
           </View>
         </View>
 
+        {currentConditionNotice ? (
+          <View style={styles.spacePrecipitationNotice}>
+            <Text style={styles.spacePrecipitationTitle}>{currentConditionNotice}</Text>
+            <Text style={styles.spacePrecipitationText}>
+              Current observing is not recommended. The viewing window and cloud profile below describe the next forecast opportunity.
+            </Text>
+          </View>
+        ) : null}
+
         <View style={styles.spaceCloudPanel}>
           <View style={styles.spaceCloudHeader}>
-            <Text style={styles.spaceCloudTitle}>Cloud layer profile</Text>
+            <Text style={styles.spaceCloudTitle}>Forecast cloud profile</Text>
             <Text style={styles.spaceCloudMeta}>{cloudProfileTime} · Total {cloudTotal}</Text>
           </View>
           <View style={styles.spaceCloudGrid}>
@@ -1884,6 +1906,31 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     fontWeight: '700',
     marginTop: 7,
+  },
+
+  spacePrecipitationNotice: {
+    marginTop: 12,
+    borderRadius: 14,
+    padding: 12,
+    backgroundColor: 'rgba(251,146,60,0.13)',
+    borderWidth: 1,
+    borderColor: 'rgba(251,146,60,0.5)',
+  },
+
+  spacePrecipitationTitle: {
+    color: '#FDBA74',
+    fontSize: 12,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+    letterSpacing: 0.45,
+  },
+
+  spacePrecipitationText: {
+    color: '#FEF3C7',
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '700',
+    marginTop: 5,
   },
 
   spaceCloudPanel: {

@@ -39,6 +39,33 @@ test('Sky Score reports insufficient quality when cloud data is absent', () => {
   assert.match(skyScore.skyScoreSummary({ score: result.score, dataQuality: result.quality }), /Cloud forecast unavailable/);
 });
 
+test('Sky Score treats precipitation as an observing blocker even with clear cloud layers', () => {
+  const result = skyScore.computeSkyScorePoint({
+    input: { ...clearInput, precipitationMm: 0.4, weatherCode: 61 },
+  });
+  assert.equal(result.score < 10, true);
+  assert.match(
+    skyScore.skyScoreSummary({
+      score: result.score,
+      precipitationMm: 0.4,
+      weatherCode: 61,
+      dataQuality: result.quality,
+    }),
+    /precipitation limits observing/i,
+  );
+});
+
+test('Sky Score treats overcast cloud cover as an observing blocker', () => {
+  const result = skyScore.computeSkyScorePoint({
+    input: { ...clearInput, cloudTotal: 100 },
+  });
+  assert.equal(result.score < 10, true);
+  assert.match(
+    skyScore.skyScoreSummary({ score: result.score, cloudTotal: 100, dataQuality: result.quality }),
+    /overcast skies block observing/i,
+  );
+});
+
 test('Sky Score selects the advertised window over a tied rounded peak', () => {
   const hours = [
     { time: '2026-11-29T20:00:00-07:00', score: 82, cloudLow: 10 },
