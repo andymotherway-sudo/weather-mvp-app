@@ -57,6 +57,9 @@ tmp/
 .codex/**/*.log
 .codex/skills/omniwx-sentry/agents/weather-snob.yaml
 
+# Local brand source retained outside version control.
+assets/brand/Nordhavn-52-34.jpg
+
 # Private/local documentation notes
 docs/private/
 docs/local/

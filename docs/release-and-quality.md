@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.323` |
-| Android version code | `10341` |
-| Scope | Maps preserve the existing camera while changing layers, opening Extremes or Aviation context, and using zoom controls; only Locate may recenter. Widget picker previews better represent each widget, and Android Auto radar reconnects through the production service. No billing, entitlement, or subscription change. |
+| App version | `1.1.324` |
+| Android version code | `10342` |
+| Scope | Explore OMNIwx replaces the screenshot tour with a searchable wxLearn handbook. Maps retain user camera control after selected Extremes and button zoom; widget sizing and picker previews improve. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.323-10341.aab` |
-| Built | 2026-12-05 08:28 MST |
-| Size | 171,715,035 bytes |
-| SHA-256 | `812ED37A49696DB99D4A50F8840234E756B0C4853B0A48036916B5AAE2BB2FE0` |
+| Handoff copy | `builds/omniwx-alpha-1.1.324-10342.aab` |
+| Built | 2026-12-05 11:10 MST |
+| Size | 171,715,061 bytes |
+| SHA-256 | `6B6822C953E9102440CA853E30A2D56AB8AA2F420F4ADEEC07D1768D6506D06A` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,26 +20,27 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Maps now preserve the camera while switching layers, opening Extremes or
-Aviation views, and zooming; only Locate recenters. Widget previews better
-represent each widget, and Android Auto radar reconnects through production.
+Explore OMNIwx is now a searchable in-app handbook with direct links to app
+screens and wxLearn explanations. Maps preserve your chosen camera after
+selected Extremes and zoom controls. Widget sizing and picker previews improve.
 No billing or subscription changes.
 
-### Store-Facing Notes (238 characters)
+### Store-Facing Notes (246 characters)
 
-Maps preserve the camera while switching layers, opening Extremes or Aviation
-views, and zooming; only Locate recenters. Widget previews better represent
-each widget, and Android Auto radar reconnects through production.
+Explore OMNIwx adds a searchable in-app handbook with links to relevant weather
+screens and wxLearn topics. Maps retain your chosen camera after selected
+Extremes and zoom controls. Widget sizing and picker previews improve.
 
 ### Internal Test Focus
 
-1. Pan and zoom the map, then switch layers, open an Extreme or Aviation item,
-   and return. The camera must remain exactly where it was; only Locate may
-   recenter.
-2. Refresh and resize the radar widget through supported launcher sizes. It
+1. Open Explore OMNIwx from wxLearn. Search, expand every chapter, follow a
+   related topic, and use each available Open action on a small Android device.
+2. Pan and zoom the map, then select an Extreme. The map may move to the
+   selected item once, then the next pan or pinch must remain under user control.
+3. Refresh and resize the radar widget through supported launcher sizes. It
    must show live imagery or a recent cached snapshot, never Android's generic
    "Widget unavailable" state.
-3. Confirm picker previews visibly distinguish the widget catalog, and Android
+4. Confirm picker previews visibly distinguish the widget catalog, and Android
    Auto radar refreshes without entering an app-refresh loop.
 
 ### Scope Notes

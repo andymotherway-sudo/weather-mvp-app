@@ -46,15 +46,26 @@ function pushBuoyToMarineMap(router: ReturnType<typeof useRouter>, b: BuoyDetail
     params: {
       view: 'mariner',
       buoyId: b.id,
+      // A buoy tap is an explicit request to inspect its real-world position.
+      // The map consumes this token once and remains free to pan afterward.
+      focusBuoy: String(Date.now()),
     },
   });
 }
 
-function pushLandExtremeToMap(router: ReturnType<typeof useRouter>) {
+function pushLandExtremeToMap(
+  router: ReturnType<typeof useRouter>,
+  target: { lat: number; lon: number; name: string },
+) {
   router.push({
     pathname: '/maps',
     params: {
       view: 'radar',
+      lat: String(target.lat),
+      lon: String(target.lon),
+      label: target.name,
+      // Like a buoy selection, this is a deliberate one-time inspection move.
+      focusLocation: String(Date.now()),
     },
   });
 }
@@ -721,7 +732,7 @@ function LandSection({ title, subtitle, items }: { title: string; subtitle: stri
         items.map((x, idx) => (
           <Pressable
             key={x.id}
-            onPress={() => pushLandExtremeToMap(router)}
+            onPress={() => pushLandExtremeToMap(router, x)}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#020617' }]}
           >
             <View style={styles.rankCircle}>
@@ -810,7 +821,7 @@ function SavedPlacesExtremeSection({
         rows.map((item, idx) => (
           <Pressable
             key={`${item.label}-${item.id}`}
-            onPress={() => pushLandExtremeToMap(router)}
+            onPress={() => pushLandExtremeToMap(router, item)}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#020617' }]}
           >
             {isComparingSavedPlaces ? (

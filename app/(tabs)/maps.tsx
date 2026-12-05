@@ -1420,6 +1420,8 @@ export default function MapsScreen() {
     source?: string;
     targetType?: string;
     buoyId?: string;
+    focusBuoy?: string;
+    focusLocation?: string;
   }>();
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -1530,6 +1532,8 @@ export default function MapsScreen() {
   const [astroHourOffset, setAstroHourOffset] = useState(0);
 
   const mapCameraRef = useRef<any>(null);
+  const consumedBuoyFocusRef = useRef<string | null>(null);
+  const consumedLocationFocusRef = useRef<string | null>(null);
   const locateSeedRegionRef = useRef<Region | null>(null);
   const aviationModeWasActiveRef = useRef(false);
   const aviationTimeAutoSelectedRef = useRef(false);
@@ -3637,7 +3641,49 @@ export default function MapsScreen() {
     if (!match) return;
 
     setSelectedMarineFeature({ kind: 'buoy', id: match.id });
-  }, [marineBuoys, params?.buoyId]);
+
+    const focusToken = params?.focusBuoy ? String(params.focusBuoy) : '';
+    const focusKey = focusToken ? `${focusToken}:${match.id}` : '';
+    if (
+      !focusKey ||
+      focusKey === consumedBuoyFocusRef.current ||
+      !Number.isFinite(match.lat) ||
+      !Number.isFinite(match.lon)
+    ) {
+      return;
+    }
+
+    consumedBuoyFocusRef.current = focusKey;
+    setCameraDebugLabel(`buoy-focus:${match.id}`);
+    // This is a one-time response to an explicit Extreme-card tap. It is not a
+    // follow mode: subsequent pans, zooms, layer changes, and selections retain
+    // the viewport the user chooses.
+    mapCameraRef.current?.setCamera?.({
+      centerCoordinate: [match.lon, match.lat],
+      zoomLevel: 6,
+      animationDuration: 360,
+    });
+  }, [marineBuoys, params?.buoyId, params?.focusBuoy, setSelectedMarineFeature]);
+
+  useEffect(() => {
+    const focusToken = params?.focusLocation ? String(params.focusLocation) : '';
+    const lat = Number(params?.lat);
+    const lon = Number(params?.lon);
+    if (!focusToken || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+
+    const focusKey = `${focusToken}:${lat.toFixed(5)}:${lon.toFixed(5)}`;
+    if (focusKey === consumedLocationFocusRef.current) return;
+
+    consumedLocationFocusRef.current = focusKey;
+    setCameraDebugLabel(`extreme-focus:${params?.label ?? 'selected'}`);
+    // A card tap gets one inspection move only. It never enables follow mode,
+    // so the next pan or pinch immediately owns the camera.
+    mapCameraRef.current?.setCamera?.({
+      centerCoordinate: [lon, lat],
+      zoomLevel: 7,
+      animationDuration: 360,
+    });
+  }, [params?.focusLocation, params?.label, params?.lat, params?.lon]);
 
   const skyOverlayAnchor = useMemo(() => {
     if (activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon)) {
@@ -3893,12 +3939,10 @@ export default function MapsScreen() {
     updateMapZoom(nextZoom);
     setRadarBehaviorZoom(nextZoom);
     setCameraDebugLabel(`zoom-camera:${nextZoom.toFixed(2)}`);
-    // A zoom control must never become a recenter control. Omitting the center
-    // keeps MapLibre anchored to its live viewport, including immediately after
-    // a user pan. Do not use zoomTo here: this package implements it as flyTo,
-    // whose delayed completion can override a pinch that starts immediately
-    // after a button press.
-    mapCameraRef.current?.setCamera?.({ zoomLevel: nextZoom, animationDuration: 0 });
+    // Use MapLibre's dedicated, immediate zoom command. A generic setCamera
+    // transition can retain native gesture ownership on Android and suppress
+    // the next pinch. zoomTo without a duration releases it immediately.
+    mapCameraRef.current?.zoomTo?.(nextZoom);
   }, [region, stableInitialRegion, updateMapZoom]);
 
   const currentViewTitle = activeLayerSummary.hasActiveLayers

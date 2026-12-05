@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LEARN_CATEGORIES, LEARN_TOPICS, getLearnCategoryForTopic } from '../../app/lib/learn/topics';
+import { ExploreOmniwxHandbook } from '../learn/ExploreOmniwxHandbook';
 
 type LearnSection = {
   title?: string;
@@ -49,6 +51,7 @@ export function LearnMoreModal({
   initialTopicId?: string;
 }) {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const topics = useMemo(() => asTopicArray(LEARN_TOPICS), []);
   const [q, setQ] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -257,6 +260,21 @@ export function LearnMoreModal({
               </View>
             </ScrollView>
           </>
+        ) : selected?.id === 'omniwx-tutorial' ? (
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
+            <ExploreOmniwxHandbook
+              topics={topics}
+              onOpenTopic={onPick}
+              onNavigate={(pathname) => {
+                onClose();
+                router.push(pathname as any);
+              }}
+            />
+          </ScrollView>
         ) : selected ? (
           <ScrollView
             style={{ flex: 1 }}

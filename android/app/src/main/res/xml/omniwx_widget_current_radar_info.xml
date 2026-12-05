@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:description="@string/widget_current_radar_description"
-  android:initialLayout="@layout/omniwx_widget_current_radar_compact"
-  android:minWidth="146dp"
+  android:initialLayout="@layout/omniwx_widget_current_radar_wide"
+  android:minWidth="292dp"
   android:minHeight="110dp"
-  android:previewLayout="@layout/omniwx_widget_current_radar_compact"
+  android:previewLayout="@layout/omniwx_widget_current_radar_wide"
   android:resizeMode="horizontal|vertical"
-  android:targetCellWidth="2"
+  android:targetCellWidth="4"
   android:targetCellHeight="2"
   android:updatePeriodMillis="0"
   android:widgetCategory="home_screen" />
