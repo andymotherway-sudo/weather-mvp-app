@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.322` |
-| Android version code | `10340` |
-| Scope | Widgets retain their selected place across app/widget process races and recover safely after launcher resize. Space Weather scores active precipitation and overcast conditions as blockers, labels later cloud values as forecasts, and refreshes its weather enrichment promptly to prevent divergent stale sky claims. No billing, entitlement, or subscription change. |
+| App version | `1.1.323` |
+| Android version code | `10341` |
+| Scope | Maps preserve the existing camera while changing layers, opening Extremes or Aviation context, and using zoom controls; only Locate may recenter. Widget picker previews better represent each widget, and Android Auto radar reconnects through the production service. No billing, entitlement, or subscription change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.322-10340.aab` |
-| Built | 2026-12-04 19:23 MST |
-| Size | 171,715,468 bytes |
-| SHA-256 | `2D808874F9D88FB7759552BA37E2A38BAD16179892C3C4C21B7C7C5FD4C9D3DE` |
+| Handoff copy | `builds/omniwx-alpha-1.1.323-10341.aab` |
+| Built | Pending fresh production build |
+| Size | Pending fresh production build |
+| SHA-256 | Pending fresh production build |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,28 +20,27 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Widgets now recover more reliably after refresh and resize. Space Weather
-correctly treats overcast skies and precipitation as observing blockers and
-labels later cloud values as forecasts. No billing or subscription changes.
+Maps now preserve the camera while switching layers, opening Extremes or
+Aviation views, and zooming; only Locate recenters. Widget previews better
+represent each widget, and Android Auto radar reconnects through production.
+No billing or subscription changes.
 
-### Store-Facing Notes (226 characters)
+### Store-Facing Notes (238 characters)
 
-Widgets recover more reliably after refresh and resize. Space Weather now
-handles overcast skies and precipitation correctly and clearly labels later
-cloud values as forecasts. No billing or subscription changes.
+Maps preserve the camera while switching layers, opening Extremes or Aviation
+views, and zooming; only Locate recenters. Widget previews better represent
+each widget, and Android Auto radar reconnects through production.
 
 ### Internal Test Focus
 
-1. Refresh and resize the radar widget through supported launcher sizes. It
-   must display direct live imagery or its recent cached snapshot, never
-   Android's generic "Widget unavailable" state.
-2. In Space Weather, compare the same hour against Hourly. During overcast or
-   precipitation, the current observing slot must be poor and the dashboard
-   must state that later cloud values are forecasts.
-3. Confirm the Space Weather widget opens the Space tab rather than Expo
-   Router's unmatched-route page.
-4. Check the large Almanac widget in late-year dates. Its Today marker and
-   label must remain fully within the chart bounds.
+1. Pan and zoom the map, then switch layers, open an Extreme or Aviation item,
+   and return. The camera must remain exactly where it was; only Locate may
+   recenter.
+2. Refresh and resize the radar widget through supported launcher sizes. It
+   must show live imagery or a recent cached snapshot, never Android's generic
+   "Widget unavailable" state.
+3. Confirm picker previews visibly distinguish the widget catalog, and Android
+   Auto radar refreshes without entering an app-refresh loop.
 
 ### Scope Notes
 
