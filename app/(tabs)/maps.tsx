@@ -1531,12 +1531,6 @@ export default function MapsScreen() {
 
   const mapCameraRef = useRef<any>(null);
   const locateSeedRegionRef = useRef<Region | null>(null);
-  const routeFocusSeedRegionRef = useRef<Region | null>(null);
-  const radarStationSeedRegionRef = useRef<Region | null>(null);
-  const lastCenteredRadarSiteRef = useRef<string | null>(null);
-  const initialPlaceSeedAppliedRef = useRef(
-    !!activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon),
-  );
   const aviationModeWasActiveRef = useRef(false);
   const aviationTimeAutoSelectedRef = useRef(false);
   const mapPressHandlerRef = useRef<(e: any) => void | Promise<void>>(() => {});
@@ -1768,7 +1762,6 @@ export default function MapsScreen() {
   // RainViewer animation to frame 0.
   useEffect(() => {
     setManualRadarSiteId3(null);
-    lastCenteredRadarSiteRef.current = null;
   }, [radarAnchorKey]);
 
   const handleMapPress = useCallback((e: any) => mapPressHandlerRef.current(e), []);
@@ -2862,7 +2855,6 @@ export default function MapsScreen() {
           setManualRadarSiteId3(id3);
           setStormScopeSourceMode('local');
           setStormScopeConsoleOpen(false);
-          lastCenteredRadarSiteRef.current = null;
         },
       };
     });
@@ -2893,8 +2885,6 @@ export default function MapsScreen() {
     setStormScopeSourceMode('auto');
     setManualRadarSiteId3(null);
     setPendingStationProduct(null);
-    lastCenteredRadarSiteRef.current = null;
-    radarStationSeedRegionRef.current = null;
 
     if (state.viewId !== 'radar') {
       dispatch({ type: 'SET_VIEW', viewId: 'radar' });
@@ -2914,8 +2904,6 @@ export default function MapsScreen() {
     setStormScopeSourceMode('auto');
     setManualRadarSiteId3(null);
     setPendingStationProduct(null);
-    lastCenteredRadarSiteRef.current = null;
-    radarStationSeedRegionRef.current = null;
 
     dispatch({ type: 'SET_RADAR_STORM_MODE', stormMode: false });
     dispatch({ type: 'SET_LAYER_ENABLED', layerId: 'radar.reflectivity', enabled: true });
@@ -3520,38 +3508,6 @@ export default function MapsScreen() {
     return overlays.filter((overlay) => !satellitePrefixes.some((prefix) => overlay.id.startsWith(prefix)));
   }, [animationCompositorKind, bufferedSatelliteKind, bufferedSatelliteReady, overlays]);
 
-  const [consumedRouteFocusKey, setConsumedRouteFocusKey] = useState<string | null>(null);
-
-  const routeFocusTarget = useMemo(() => {
-    const lat = params?.lat != null ? Number(params.lat) : Number.NaN;
-    const lon = params?.lon != null ? Number(params.lon) : Number.NaN;
-    const focus = String(params?.focus ?? '');
-
-    if (focus !== 'once') return null;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-
-    const key = [
-      focus,
-      Number(lat).toFixed(4),
-      Number(lon).toFixed(4),
-      String(params?.label ?? ''),
-      String(params?.source ?? ''),
-      String(params?.targetType ?? ''),
-    ].join('|');
-
-    if (consumedRouteFocusKey === key) return null;
-
-    return { lat, lon, key };
-  }, [
-    params?.lat,
-    params?.lon,
-    params?.focus,
-    params?.label,
-    params?.source,
-    params?.targetType,
-    consumedRouteFocusKey,
-  ]);
-
   const [stableInitialRegion] = useState<Region>(() => {
     if (activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon)) {
       return {
@@ -3569,75 +3525,6 @@ export default function MapsScreen() {
       longitudeDelta: 4,
     };
   });
-
-  useEffect(() => {
-    // PlaceContext hydrates after the tab can mount. Seed the map exactly once
-    // when that location arrives, instead of leaving a GPS user at the generic
-    // central-US fallback. Later GPS refreshes and user pans must not recenter.
-    if (initialPlaceSeedAppliedRef.current || routeFocusTarget) return;
-    const initialPlace = activePlace && Number.isFinite(activePlace.lat) && Number.isFinite(activePlace.lon)
-      ? activePlace
-      : loc.state.currentCoords && Number.isFinite(loc.state.currentCoords.lat) && Number.isFinite(loc.state.currentCoords.lon)
-        ? loc.state.currentCoords
-        : null;
-    if (!initialPlace) return;
-
-    const nextRegion: Region = {
-      latitude: initialPlace.lat,
-      longitude: initialPlace.lon,
-      latitudeDelta: 2.5,
-      longitudeDelta: 2.5,
-      zoom: approxZoomFromLongitudeDelta(2.5),
-    };
-    initialPlaceSeedAppliedRef.current = true;
-    locateSeedRegionRef.current = nextRegion;
-    setRegion(nextRegion);
-    updateMapZoom(nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta));
-    setRadarBehaviorZoom(nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta));
-    setMapResetKey((value) => value + 1);
-
-    requestAnimationFrame(() => {
-      locateSeedRegionRef.current = null;
-    });
-  }, [
-    activePlace,
-    loc.state.currentCoords,
-    routeFocusTarget,
-    updateMapZoom,
-  ]);
-
-  useEffect(() => {
-    if (!routeFocusTarget) return;
-
-    const nextRegion: Region = {
-      latitude: routeFocusTarget.lat,
-      longitude: routeFocusTarget.lon,
-      latitudeDelta: 2,
-      longitudeDelta: 2,
-      zoom: approxZoomFromLongitudeDelta(2),
-    };
-
-    setCameraDebugLabel(`route-focus:${routeFocusTarget.lat.toFixed(2)},${routeFocusTarget.lon.toFixed(2)}`);
-    routeFocusSeedRegionRef.current = nextRegion;
-    setRegion(nextRegion);
-    const nextZoom = nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta);
-    updateMapZoom(nextZoom);
-    setRadarBehaviorZoom(nextZoom);
-    setMapResetKey((value) => value + 1);
-    setConsumedRouteFocusKey(routeFocusTarget.key);
-
-    requestAnimationFrame(() => {
-      routeFocusSeedRegionRef.current = null;
-      router.setParams({
-        focus: 'consumed',
-        lat: '',
-        lon: '',
-        label: '',
-        source: '',
-        targetType: '',
-      });
-    });
-  }, [routeFocusTarget, router, updateMapZoom]);
 
   const effectiveRegion = region ?? stableInitialRegion;
 
@@ -3826,36 +3713,6 @@ export default function MapsScreen() {
     [loc, mapFavoriteLocations, router, setPlaceActive],
   );
 
-  useEffect(() => {
-    if (!manualStationRadarMode || !selectedRadarSite || !selectedRadarId3) return;
-    if (lastCenteredRadarSiteRef.current === selectedRadarId3) return;
-
-    const nextRegion: Region = {
-      latitude: selectedRadarSite.lat,
-      longitude: selectedRadarSite.lon,
-      latitudeDelta: 2.2,
-      longitudeDelta: 2.2,
-      zoom: approxZoomFromLongitudeDelta(2.2),
-    };
-
-    lastCenteredRadarSiteRef.current = selectedRadarId3;
-    radarStationSeedRegionRef.current = nextRegion;
-    setCameraDebugLabel(`radar-station:${getStationDisplayId(selectedRadarSite)}`);
-    setRegion(nextRegion);
-    const nextZoom = nextRegion.zoom ?? approxZoomFromLongitudeDelta(nextRegion.longitudeDelta);
-    updateMapZoom(nextZoom);
-    setRadarBehaviorZoom(nextZoom);
-    setMapResetKey((value) => value + 1);
-
-    requestAnimationFrame(() => {
-      radarStationSeedRegionRef.current = null;
-    });
-  }, [manualStationRadarMode, selectedRadarId3, selectedRadarSite, updateMapZoom]);
-
-  useEffect(() => {
-    if (!manualStationRadarMode) lastCenteredRadarSiteRef.current = null;
-  }, [manualStationRadarMode]);
-
   const warningsOverlayEnabled = alertsEnabled;
   const {
     alertsData,
@@ -3982,7 +3839,6 @@ export default function MapsScreen() {
 
     setStationAnchor({ lat, lon });
     setManualRadarSiteId3(null);
-    lastCenteredRadarSiteRef.current = null;
   }, [effectiveRegion, region]);
 
   const recenterToGps = () => {
@@ -3992,7 +3848,6 @@ export default function MapsScreen() {
       if (manualStationRadarMode) {
         setStationAnchor({ lat: cachedCoords.lat, lon: cachedCoords.lon });
         setManualRadarSiteId3(null);
-        lastCenteredRadarSiteRef.current = null;
       }
       const longitudeDelta =
         region?.longitudeDelta && Number.isFinite(region.longitudeDelta) ? region.longitudeDelta : stableInitialRegion.longitudeDelta;
@@ -4895,9 +4750,7 @@ export default function MapsScreen() {
             engine="maplibre"
             regionEventMode="settled"
             initialRegion={
-              routeFocusSeedRegionRef.current ??
               locateSeedRegionRef.current ??
-              radarStationSeedRegionRef.current ??
               stableInitialRegion
             }
             mapStyle={baseMapStyle}

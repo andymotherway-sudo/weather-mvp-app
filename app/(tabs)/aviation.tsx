@@ -864,15 +864,6 @@ export default function AviationScreen() {
       : 'Route scans, corridor hazards, and aviation-focused map context';
 
   const openMap = () => {
-    if (mode === 'station' && station) {
-      router.push({ pathname: '/maps', params: { view: 'aviation', focus: 'once', lat: String(station.station.lat), lon: String(station.station.lon), label: station.station.code ?? station.station.label } });
-      return;
-    }
-    if (mode === 'flight' && flight) {
-      const c = region(flight.samples);
-      router.push({ pathname: '/maps', params: { view: 'aviation', focus: 'once', lat: String(c.latitude), lon: String(c.longitude), label: `${flight.origin.code ?? flight.origin.label} to ${flight.destination.code ?? flight.destination.label}` } });
-      return;
-    }
     router.push({ pathname: '/maps', params: { view: 'aviation' } });
   };
 
