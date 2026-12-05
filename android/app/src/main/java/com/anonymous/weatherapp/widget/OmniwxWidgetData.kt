@@ -21,6 +21,7 @@ import com.anonymous.weatherapp.MainActivity
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import java.net.UnknownHostException
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -2170,6 +2171,9 @@ fun Double.roundLabel(): String {
 
 fun Throwable.shortWidgetMessage(): String {
   val root = generateSequence(this) { it.cause }.last()
+  if (root is UnknownHostException || root.message.orEmpty().contains("EAI_NODATA", ignoreCase = true)) {
+    return "Network unavailable; keeping the last weather"
+  }
   val raw = root.message?.takeIf { it.isNotBlank() } ?: root.javaClass.simpleName
   return raw
     .replace('\n', ' ')

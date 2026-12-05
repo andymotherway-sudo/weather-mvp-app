@@ -4,8 +4,8 @@
   <FrameLayout android:layout_width="76dp" android:layout_height="76dp" android:layout_marginTop="2dp">
     <ImageView android:id="@+id/widget_score_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">
-      <TextView android:id="@+id/widget_primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="--" android:textColor="#ffffff" android:textSize="27sp" android:textStyle="bold" />
-      <TextView android:id="@+id/widget_secondary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="SKY SCORE" android:textColor="#a7f3d0" android:textSize="8sp" android:textStyle="bold" />
+      <TextView android:id="@+id/widget_primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:includeFontPadding="false" android:text="72" android:textColor="#ffffff" android:textSize="27sp" android:textStyle="bold" />
+      <TextView android:id="@+id/widget_secondary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:text="GOOD SKY" android:textColor="#a7f3d0" android:textSize="8sp" android:textStyle="bold" />
     </LinearLayout>
   </FrameLayout>
   <TextView android:id="@+id/widget_chip" android:layout_width="1dp" android:layout_height="1dp" android:visibility="gone" />

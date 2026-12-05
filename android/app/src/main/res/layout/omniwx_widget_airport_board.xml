@@ -33,7 +33,7 @@
         android:layout_marginTop="2dp"
         android:ellipsize="end"
         android:maxLines="1"
-        android:text="K---"
+        android:text="KIWA"
         android:textColor="#ffffff"
         android:textSize="26sp"
         android:textStyle="bold" />
@@ -44,7 +44,7 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:background="@drawable/omniwx_widget_chip"
-      android:text="--"
+      android:text="VFR"
       android:textColor="#ffffff"
       android:textSize="18sp"
       android:textStyle="bold" />
@@ -57,7 +57,7 @@
     android:layout_marginTop="3dp"
     android:ellipsize="end"
     android:maxLines="1"
-    android:text="Airport name"
+    android:text="Phoenix-Mesa Gateway"
     android:textColor="#a1a1aa"
     android:textSize="13sp"
     android:textStyle="bold" />
@@ -86,7 +86,7 @@
       android:layout_marginTop="4dp"
       android:ellipsize="end"
       android:maxLines="2"
-      android:text="Current METAR summary"
+    android:text="Clear with light winds"
       android:textColor="#dbeafe"
       android:textSize="12sp"
       android:textStyle="bold" />
@@ -108,7 +108,7 @@
       android:layout_columnWeight="1"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="WIND\n--"
+      android:text="WIND\nNW 7 kt"
       android:textColor="#f8fafc"
       android:textSize="12sp"
       android:textStyle="bold" />
@@ -121,7 +121,7 @@
       android:layout_marginStart="8dp"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="VIS\n--"
+      android:text="VIS\n10+ mi"
       android:textColor="#f8fafc"
       android:textSize="12sp"
       android:textStyle="bold" />
@@ -134,7 +134,7 @@
       android:layout_marginTop="8dp"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="CEILING\n--"
+      android:text="CEILING\n10,000 ft"
       android:textColor="#f8fafc"
       android:textSize="12sp"
       android:textStyle="bold" />

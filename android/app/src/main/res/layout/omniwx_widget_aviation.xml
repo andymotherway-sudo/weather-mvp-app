@@ -28,7 +28,7 @@
       android:layout_weight="1"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="Flight weather"
+      android:text="KIWA"
       android:textColor="#f8fafc"
       android:textSize="14sp"
       android:textStyle="bold" />
@@ -38,7 +38,7 @@
       android:layout_width="wrap_content"
       android:layout_height="wrap_content"
       android:background="@drawable/omniwx_widget_chip"
-      android:text="--"
+      android:text="VFR"
       android:textColor="#ffffff"
       android:textSize="13sp"
       android:textStyle="bold" />
@@ -74,7 +74,7 @@
         android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:text="Wind --"
+        android:text="NW 7 kt"
         android:textColor="#e0f2fe"
         android:textSize="13sp"
         android:textStyle="bold" />
@@ -103,7 +103,7 @@
         android:layout_marginTop="5dp"
         android:ellipsize="end"
         android:maxLines="2"
-        android:text="Ceiling --"
+        android:text="10,000 ft"
         android:textColor="#e0f2fe"
         android:textSize="13sp"
         android:textStyle="bold" />

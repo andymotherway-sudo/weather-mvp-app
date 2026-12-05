@@ -526,7 +526,6 @@ private class OmniWeatherMapScreen(carContext: CarContext, repository: CarWeathe
           radarRenderer.requestRefresh()
           invalidate()
         }
-        radarRenderer.requestRefresh()
         invalidate()
       }
       .build()

@@ -46,7 +46,7 @@
       android:background="@drawable/omniwx_widget_chip"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="--"
+      android:text="LOW"
       android:textColor="#ffffff"
       android:textSize="11sp"
       android:textStyle="bold" />
@@ -59,7 +59,7 @@
     android:layout_marginTop="3dp"
     android:ellipsize="end"
     android:maxLines="1"
-    android:text="Altitude / depart"
+    android:text="Mesa to Flagstaff • 8,500 ft"
     android:textColor="#a1a1aa"
     android:textSize="12sp"
     android:textStyle="bold" />
@@ -71,7 +71,7 @@
     android:layout_marginTop="9dp"
     android:ellipsize="end"
     android:maxLines="2"
-    android:text="Analyze a route to scan corridor weather."
+    android:text="Mostly smooth route conditions"
     android:textColor="#f8fafc"
     android:textSize="12sp"
     android:textStyle="bold" />
@@ -92,7 +92,7 @@
       android:layout_columnWeight="1"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="TURB\n--"
+      android:text="TURB\nLOW"
       android:textColor="#f8fafc"
       android:textSize="11sp"
       android:textStyle="bold" />
@@ -105,7 +105,7 @@
       android:layout_marginStart="7dp"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="ICE\n--"
+      android:text="ICE\nNONE"
       android:textColor="#f8fafc"
       android:textSize="11sp"
       android:textStyle="bold" />
@@ -118,7 +118,7 @@
       android:layout_marginStart="7dp"
       android:layout_rowWeight="1"
       android:background="@drawable/omniwx_widget_panel"
-      android:text="CAT\n--"
+      android:text="CAT\nVFR"
       android:textColor="#f8fafc"
       android:textSize="11sp"
       android:textStyle="bold" />

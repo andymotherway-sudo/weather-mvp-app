@@ -80,7 +80,7 @@
       android:background="@drawable/omniwx_widget_panel"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="Normals --"
+      android:text="Normal 45° / 65°"
       android:textColor="#e2e8f0"
       android:textSize="11sp"
       android:textStyle="bold" />
@@ -94,7 +94,7 @@
       android:background="@drawable/omniwx_widget_panel"
       android:ellipsize="end"
       android:maxLines="1"
-      android:text="Seasonal spread --"
+      android:text="Seasonal spread 60°"
       android:textColor="#bae6fd"
       android:textSize="11sp"
       android:textStyle="bold" />
@@ -107,7 +107,7 @@
     android:layout_marginTop="7dp"
     android:ellipsize="end"
     android:maxLines="1"
-    android:text="Records --"
+    android:text="Daily records and normals"
     android:textColor="#f8fafc"
     android:textSize="11sp"
     android:textStyle="bold" />
