@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.324` |
-| Android version code | `10342` |
-| Scope | Explore OMNIwx replaces the screenshot tour with a searchable wxLearn handbook. Maps retain user camera control after selected Extremes and button zoom; widget sizing and picker previews improve. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.325` |
+| Android version code | `10343` |
+| Scope | Maps no longer recenter or force zoom after navigation or selection. The optional first-launch Explore OMNIwx prompt is available. Storm reports are honest about sparse source records, and widget add/resize lifecycle handling is more resilient. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.324-10342.aab` |
-| Built | 2026-12-05 11:10 MST |
-| Size | 171,715,061 bytes |
-| SHA-256 | `6B6822C953E9102440CA853E30A2D56AB8AA2F420F4ADEEC07D1768D6506D06A` |
+| Handoff copy | `builds/omniwx-alpha-1.1.325-10343.aab` |
+| Built | `2026-12-07 18:13:58 MST` |
+| Size | `171,718,794 bytes` |
+| SHA-256 | `213CD12ADE07D3F0EE0365819A017F035D626826A364DBFA6BD5CBC9A8D4D4B6` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,28 +20,27 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Explore OMNIwx is now a searchable in-app handbook with direct links to app
-screens and wxLearn explanations. Maps preserve your chosen camera after
-selected Extremes and zoom controls. Widget sizing and picker previews improve.
-No billing or subscription changes.
+Maps no longer recenter or force zoom after navigation or selection. Storm
+reports now distinguish sparse source records, and widgets add or resize more
+reliably. New users can optionally open the Explore OMNIwx guide on first
+launch. No billing or subscription changes.
 
-### Store-Facing Notes (246 characters)
+### Store-Facing Notes (233 characters)
 
-Explore OMNIwx adds a searchable in-app handbook with links to relevant weather
-screens and wxLearn topics. Maps retain your chosen camera after selected
-Extremes and zoom controls. Widget sizing and picker previews improve.
+Maps no longer recenter or force zoom after navigation or selection. Storm
+reports clearly distinguish sparse source records, widgets add and resize more
+reliably, and new users can optionally open the Explore OMNIwx guide at launch.
 
 ### Internal Test Focus
 
-1. Open Explore OMNIwx from wxLearn. Search, expand every chapter, follow a
-   related topic, and use each available Open action on a small Android device.
-2. Pan and zoom the map, then select an Extreme. The map may move to the
-   selected item once, then the next pan or pinch must remain under user control.
-3. Refresh and resize the radar widget through supported launcher sizes. It
-   must show live imagery or a recent cached snapshot, never Android's generic
-   "Widget unavailable" state.
-4. Confirm picker previews visibly distinguish the widget catalog, and Android
-   Auto radar refreshes without entering an app-refresh loop.
+1. On first launch, verify the optional Explore OMNIwx prompt opens the handbook
+   and that declining it does not block normal app use.
+2. Pan and zoom Maps, then open an Extreme, buoy, cluster, and Astro context.
+   None may recenter or change zoom; only Locate and explicit zoom controls may.
+3. Inspect storm reports that contain both full and sparse NWS records. Sparse
+   records must say when no location, magnitude, or narrative was published.
+4. Add and resize Space Weather and other widgets while OMNIwx is foregrounded.
+   The launcher must receive a valid placeholder rather than "Couldn't add widget".
 
 ### Scope Notes
 

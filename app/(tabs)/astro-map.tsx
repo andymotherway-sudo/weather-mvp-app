@@ -1515,8 +1515,6 @@ export default function AstroMapScreen() {
     setViewRegion(initialRegion);
   }, [screenKey, initialRegion]);
 
-  const cameraRef = useRef<any>(null);
-
   const [showSkyScore, setShowSkyScore] = useState(true);
   const [showAuroraProb, setShowAuroraProb] = useState(true);
   const [showAuroraOval, setShowAuroraOval] = useState(true);
@@ -2084,20 +2082,8 @@ export default function AstroMapScreen() {
       setViewRegion(nextRegion);
 
       clearSkyState(false);
-
-        try {
-          cameraRef.current?.setCamera?.({
-            centerCoordinate: [activePlace.lon, activePlace.lat],
-            zoomLevel: clamp(
-              approxZoomFromLongitudeDelta(nextRegion.longitudeDelta),
-              3,
-            10
-          ),
-          animationDuration: 500,
-        });
-      } catch {
-        // no-op
-      }
+      // The active place determines the data refresh target, not the map
+      // viewport. Keep the camera where the user last left it.
 
       let astroForGrid: AstroLocationPayload | null = null;
 
@@ -2355,7 +2341,6 @@ useEffect(() => {
             initialRegion={initialRegionRef.current ?? initialRegion}
             mapStyle={baseMapStyle}
             regionEventMode="settled"
-            cameraRef={cameraRef}
             onRegionChangeComplete={(r: Region) => {
               if (
                 !isFiniteNum(r.latitude) ||

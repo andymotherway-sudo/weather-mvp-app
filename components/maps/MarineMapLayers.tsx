@@ -5,22 +5,12 @@ import MapLibreGL from '@maplibre/maplibre-react-native';
 import type { MarineLayerBudget } from '../../app/lib/maps/layerBudgets';
 import type { SelectedMarineFeature } from '../../app/lib/maps/useMarineMapLayer';
 
-type MapCameraRef = React.RefObject<{
-  setCamera?: (config: { centerCoordinate: [number, number]; zoomLevel: number; animationDuration: number }) => void;
-} | null>;
-
-function clampNumber(n: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, n));
-}
-
 type Props = {
   globalMarineAreasFc: any;
   marineBuoysFc: any;
   marineConditionsEnabled: boolean;
   marineConditionsOpacity: number;
   marineZonesFc: any;
-  mapCameraRef: MapCameraRef;
-  mapZoom: number;
   selectedGlobalMarineArea: any;
   selectedGlobalMarineAreaFc: any;
   selectedMarineZone: any;
@@ -39,8 +29,6 @@ export function MarineMapLayers({
   marineConditionsEnabled,
   marineConditionsOpacity,
   marineZonesFc,
-  mapCameraRef,
-  mapZoom,
   selectedGlobalMarineArea,
   selectedGlobalMarineAreaFc,
   selectedMarineZone,
@@ -62,16 +50,6 @@ export function MarineMapLayers({
     const timer = setInterval(() => setExtremePulseOn((value) => !value), 650);
     return () => clearInterval(timer);
   }, [marineConditionsEnabled]);
-
-  const zoomIntoCluster = (feature: any) => {
-    const coords = feature?.geometry?.coordinates;
-    if (!Array.isArray(coords) || coords.length < 2) return;
-    mapCameraRef.current?.setCamera?.({
-      centerCoordinate: [Number(coords[0]), Number(coords[1])],
-      zoomLevel: clampNumber((mapZoom ?? 5) + 2, 1, 20),
-      animationDuration: 450,
-    });
-  };
 
   return (
     <>
@@ -211,7 +189,8 @@ export function MarineMapLayers({
               const id = String(props.id ?? feature?.id ?? '');
 
               if (props?.cluster) {
-                zoomIntoCluster(feature);
+                // A cluster is an informational aggregate. Do not steal the
+                // viewport; users can freely pinch or use the zoom controls.
                 return;
               }
 
@@ -314,12 +293,13 @@ export function MarineMapLayers({
           onPress={(e: any) => {
             const feature = e?.features?.[0];
             const props = feature?.properties ?? {};
-            const id = String(props.siteId ?? props.id ?? feature?.id ?? '');
+              const id = String(props.siteId ?? props.id ?? feature?.id ?? '');
 
-            if (props?.cluster) {
-              zoomIntoCluster(feature);
-              return;
-            }
+              if (props?.cluster) {
+                // Keep cluster taps camera-neutral for the same reason as
+                // buoy clusters above.
+                return;
+              }
 
             if (!id) return;
             setSelectedMarineFeature(null);

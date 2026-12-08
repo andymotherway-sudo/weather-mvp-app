@@ -3569,7 +3569,17 @@ function NwsDeskCard({
   const updated = desk?.updatedAt ? formatUpdatedTime(desk.updatedAt) : null;
   const office = desk?.office?.id ? `WFO ${desk.office.id}` : 'NWS office';
   const hasDesk = !!desk;
-  const timingText = desk?.timing?.trim() || 'No standout timing called out';
+  const timingText = desk?.timing?.trim() || null;
+  const compactBriefingText = (value: string | null | undefined) =>
+    String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const normalizedTiming = compactBriefingText(timingText);
+  const normalizedSummary = compactBriefingText(desk?.summary);
+  const showTiming = Boolean(
+    normalizedTiming &&
+      normalizedTiming !== normalizedSummary &&
+      !normalizedSummary.includes(normalizedTiming) &&
+      !normalizedTiming.includes(normalizedSummary),
+  );
   const confidenceText = desk?.confidence?.trim() || 'Not specified';
 
   return (
@@ -3616,10 +3626,12 @@ function NwsDeskCard({
           ) : null}
 
           <View style={nwd.briefingStack}>
-            <Pressable style={[nwd.fact, nwd.factFull]} onPress={() => onOpenLearnTopic('hazardous-weather-outlook')}>
-              <Text style={nwd.factLabel}>Timing</Text>
-              <Text style={nwd.factValue}>{timingText}</Text>
-            </Pressable>
+            {showTiming ? (
+              <Pressable style={[nwd.fact, nwd.factFull]} onPress={() => onOpenLearnTopic('hazardous-weather-outlook')}>
+                <Text style={nwd.factLabel}>Timing called out</Text>
+                <Text style={nwd.factValue}>{timingText}</Text>
+              </Pressable>
+            ) : null}
             <View style={nwd.factGrid}>
               <Pressable style={[nwd.fact, nwd.factCompact]} onPress={() => onOpenLearnTopic('forecast-confidence')}>
                 <Text style={nwd.factLabel}>Confidence</Text>
@@ -3927,6 +3939,23 @@ function describeStormReport(report: NwsStormReport) {
   ].filter(Boolean).join(' • ');
 }
 
+function stormReportTitle(report: NwsStormReport | null | undefined) {
+  const event = report?.event?.trim();
+  return event && !/^storm report$/i.test(event) ? event : 'NWS local storm report';
+}
+
+function hasStormReportDetail(report: NwsStormReport | null | undefined) {
+  if (!report) return false;
+  const magnitude = report.magnitude?.trim();
+  const remarks = report.remarks?.trim();
+  return Boolean(
+    report.location?.trim() ||
+      report.countyState?.trim() ||
+      (magnitude && magnitude !== '0') ||
+      (remarks && remarks.length > 2),
+  );
+}
+
 function StormRecapCard({
   reports,
   loading,
@@ -3946,6 +3975,7 @@ function StormRecapCard({
   const office = reports?.office?.id ? `WFO ${reports.office.id}` : 'NWS office';
   const allReports = reports?.reports ?? [];
   const latest = reports?.summary.latest ?? allReports[0] ?? null;
+  const latestHasDetail = hasStormReportDetail(latest);
   const reportButtonLabel = count > 0 ? `View ${count}` : 'Details';
   const openReport = (report: NwsStormReport | null | undefined) => {
     if (!reports) return;
@@ -3995,21 +4025,29 @@ function StormRecapCard({
 
           {count > 0 ? (
             <>
-              <Text style={nwd.headline}>{count} official storm {count === 1 ? 'report' : 'reports'}</Text>
-              <Pressable
-                style={nwd.stormReportPreview}
-                onPress={() => openReport(latest)}
-                accessibilityRole="button"
-                accessibilityLabel={`Open latest ${latest?.event ?? 'local storm'} report`}
-              >
-                <View style={nwd.stormReportPreviewTop}>
-                  <Text style={nwd.factLabel}>Latest report</Text>
-                  <Text style={nwd.stormReportPreviewAction}>Open report <Ionicons name="chevron-forward" size={14} /></Text>
+              <Text style={nwd.headline}>{count} recent NWS {count === 1 ? 'report' : 'reports'}</Text>
+              {latestHasDetail ? (
+                <Pressable
+                  style={nwd.stormReportPreview}
+                  onPress={() => openReport(latest)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open latest ${stormReportTitle(latest)}`}
+                >
+                  <View style={nwd.stormReportPreviewTop}>
+                    <Text style={nwd.factLabel}>Latest report</Text>
+                    <Text style={nwd.stormReportPreviewAction}>Read record <Ionicons name="chevron-forward" size={14} /></Text>
+                  </View>
+                  <Text style={nwd.stormReportPreviewTitle}>{stormReportTitle(latest)}</Text>
+                  <Text style={nwd.stormReportPreviewDetail} numberOfLines={2}>{latest ? describeStormReport(latest) : null}</Text>
+                  {latest?.remarks ? <Text style={nwd.stormReportPreviewRemarks} numberOfLines={2}>{latest.remarks}</Text> : null}
+                </Pressable>
+              ) : (
+                <View style={nwd.reportSparseNotice}>
+                  <Text style={nwd.factLabel}>Latest NWS record</Text>
+                  <Text style={nwd.reportSparseTitle}>{stormReportTitle(latest)}</Text>
+                  <Text style={nwd.reportSparseCopy}>Published without a location, magnitude, or narrative. Open the record to review the exact source fields.</Text>
                 </View>
-                <Text style={nwd.stormReportPreviewTitle}>{latest?.event ?? 'Official local storm report'}</Text>
-                <Text style={nwd.stormReportPreviewDetail} numberOfLines={2}>{latest ? describeStormReport(latest) : null}</Text>
-                {latest?.remarks ? <Text style={nwd.stormReportPreviewRemarks} numberOfLines={2}>{latest.remarks}</Text> : null}
-              </Pressable>
+              )}
               <Pressable style={nwd.stormReportListAction} onPress={() => openReport(latest)} accessibilityRole="button">
                 <Ionicons name="list-outline" size={18} color="rgba(186,230,253,0.9)" />
                 <Text style={nwd.stormReportListActionText}>Browse all {count} reports</Text>
@@ -4057,6 +4095,9 @@ function StormReportDetailsModal({
     ? reports.reports.findIndex((report) => report === selected || (!!selected.id && selected.id === report.id))
     : -1;
   const selectedPosition = selectedIndex >= 0 ? `${selectedIndex + 1} of ${reports.reports.length}` : null;
+  const selectedHasDetail = hasStormReportDetail(selected);
+  const selectedDescription = selected ? describeStormReport(selected) : '';
+  const selectedMagnitude = selected?.magnitude?.trim();
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -4082,54 +4123,66 @@ function StormReportDetailsModal({
               {selected ? (
                 <View style={nwd.reportDetailCard}>
                   <View style={nwd.reportDetailTop}>
-                    <Text style={nwd.reportDetailEvent}>{selected.event}</Text>
+                    <Text style={nwd.reportDetailEvent}>{stormReportTitle(selected)}</Text>
                     <View style={nwd.reportDetailBadges}>
                       {selectedPosition ? <Text style={nwd.reportCountBadge}>{selectedPosition}</Text> : null}
                       {selectedTime ? <Text style={nwd.reportTime}>{selectedTime}</Text> : null}
                     </View>
                   </View>
-                  <Text style={nwd.reportDetailLine}>{describeStormReport(selected) || 'Official NWS report'}</Text>
-                  <View style={nwd.reportDetailFactRow}>
-                    <View style={nwd.reportDetailFact}>
-                      <Text style={nwd.reportStatusLabel}>Magnitude</Text>
-                      <Text style={nwd.reportStatusValue}>{selected.magnitude && selected.magnitude !== '0' ? selected.magnitude : 'Not listed'}</Text>
-                    </View>
-                    <View style={nwd.reportDetailFact}>
-                      <Text style={nwd.reportStatusLabel}>Source</Text>
-                      <Text style={nwd.reportStatusValue}>{selected.source ?? 'NWS report'}</Text>
-                    </View>
-                  </View>
-                  <Text style={nwd.reportRemarksLabel}>Official remarks</Text>
-                  {selected.remarks ? <Text style={nwd.reportFullRemarks}>{selected.remarks}</Text> : <Text style={nwd.muted}>No remarks were included with this report.</Text>}
+                  {selectedDescription ? <Text style={nwd.reportDetailLine}>{selectedDescription}</Text> : null}
+                  {selectedHasDetail ? (
+                    <>
+                      <View style={nwd.reportDetailFactRow}>
+                        {selectedMagnitude && selectedMagnitude !== '0' ? (
+                          <View style={nwd.reportDetailFact}>
+                            <Text style={nwd.reportStatusLabel}>Magnitude</Text>
+                            <Text style={nwd.reportStatusValue}>{selectedMagnitude}</Text>
+                          </View>
+                        ) : null}
+                        <View style={nwd.reportDetailFact}>
+                          <Text style={nwd.reportStatusLabel}>Source</Text>
+                          <Text style={nwd.reportStatusValue}>{selected.source ?? 'NWS record'}</Text>
+                        </View>
+                      </View>
+                      {selected.remarks ? (
+                        <>
+                          <Text style={nwd.reportRemarksLabel}>Official remarks</Text>
+                          <Text style={nwd.reportFullRemarks}>{selected.remarks}</Text>
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Text style={nwd.reportSparseCopy}>This NWS record contains no published location, magnitude, or narrative beyond its timestamp and source{selected?.source ? ` (${selected.source})` : ''}.</Text>
+                  )}
                 </View>
               ) : null}
 
               <View style={nwd.reportModalListHeader}>
-                <Text style={nwd.rawTitle}>{reports.reports.length ? 'Other reports' : 'No report rows'}</Text>
+                <Text style={nwd.rawTitle}>{reports.reports.length ? 'Available reports' : 'No report rows'}</Text>
                 <Pressable onPress={onOpenLearn} style={nwd.reportLearnLink}>
                   <Text style={nwd.reportLearnText}>What is an LSR?</Text>
                 </Pressable>
               </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={nwd.reportPickerStrip}>
+              <View style={nwd.reportPickerList}>
                 {reports.reports.map((report, index) => {
                   const isSelected = selected === report || (!!selected?.id && selected.id === report.id);
                   const issued = formatStormReportTime(report.issuedAt);
                   return (
                     <Pressable
                       key={`${report.id ?? index}-${report.event}`}
-                      style={[nwd.reportPickerChip, isSelected && nwd.reportPickerChipActive]}
+                      style={[nwd.reportPickerRow, isSelected && nwd.reportPickerChipActive]}
                       onPress={() => onSelectReport(report)}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
                       accessibilityLabel={`Read ${report.event} storm report`}
                     >
                       <Text style={nwd.reportPickerChipIndex}>Report {index + 1}</Text>
-                      <Text style={nwd.reportPickerChipEvent} numberOfLines={2}>{report.event}</Text>
+                      <Text style={nwd.reportPickerChipEvent} numberOfLines={2}>{stormReportTitle(report)}</Text>
                       <Text style={nwd.reportPickerChipTime} numberOfLines={1}>{issued ?? 'Time unavailable'}</Text>
                     </Pressable>
                   );
                 })}
-              </ScrollView>
+              </View>
             </ScrollView>
           </View>
         </SafeAreaView>
@@ -4259,6 +4312,26 @@ const nwd = StyleSheet.create({
     lineHeight: 17,
     fontWeight: '700',
     color: 'rgba(186,230,253,0.76)',
+  },
+  reportSparseNotice: {
+    borderRadius: 18,
+    padding: 14,
+    gap: 6,
+    backgroundColor: 'rgba(148,163,184,0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(203,213,225,0.18)',
+  },
+  reportSparseTitle: {
+    fontSize: 16,
+    lineHeight: 21,
+    fontWeight: '900',
+    color: 'rgba(255,255,255,0.92)',
+  },
+  reportSparseCopy: {
+    fontSize: 12,
+    lineHeight: 18,
+    fontWeight: '700',
+    color: 'rgba(226,232,240,0.72)',
   },
   stormReportListAction: {
     minHeight: 46,
@@ -4774,6 +4847,9 @@ const nwd = StyleSheet.create({
   reportModalListContent: {
     gap: 10,
     paddingBottom: 8,
+  },
+  reportPickerList: {
+    gap: 8,
   },
   reportPickerStrip: {
     gap: 10,

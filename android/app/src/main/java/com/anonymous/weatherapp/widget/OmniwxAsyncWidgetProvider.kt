@@ -12,10 +12,11 @@ import android.content.Intent
  */
 abstract class OmniwxAsyncWidgetProvider : AppWidgetProvider() {
   protected fun deferWhileAppVisible(context: Context): Boolean {
-    if (!OmniwxWidgetRuntime.isAppVisible(context)) return false
-    OmniwxWidgetExecutor.cancelPendingWork()
-    OmniwxWidgetScheduler.schedule(context)
-    return true
+    // AppWidgetProvider.onUpdate is also used by launcher add and resize
+    // events. Never suppress it while OMNIwx is visible or the launcher can
+    // be left without a RemoteViews tree. Individual providers may still use
+    // cache-first rendering before their background refresh completes.
+    return false
   }
 
   override fun onReceive(context: Context, intent: Intent) {
@@ -26,7 +27,11 @@ abstract class OmniwxAsyncWidgetProvider : AppWidgetProvider() {
     val mustPublishLayout =
       intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
         intent.action == AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED
-    if (!mustPublishLayout && deferWhileAppVisible(context)) return
+    if (!mustPublishLayout && OmniwxWidgetRuntime.isAppVisible(context)) {
+      OmniwxWidgetExecutor.cancelPendingWork()
+      OmniwxWidgetScheduler.schedule(context)
+      return
+    }
     val pendingResult = goAsync()
     OmniwxWidgetExecutor.execute(
       task = { super.onReceive(context, intent) },

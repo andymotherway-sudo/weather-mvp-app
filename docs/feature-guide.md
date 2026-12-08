@@ -69,9 +69,9 @@ kept available without becoming the primary workflow.
 - Pan and pinch to explore freely.
 - `+` and `-` change only the current zoom; they do not recenter the map.
 - **Locate** is the only control that recenters on the current location.
-- Selecting a buoy or a Land Extreme makes one deliberate move to that item.
-  It does not create a follow mode: the next pan, pinch, zoom, layer change, or
-  inspection action keeps the viewport chosen by the user.
+- Selecting an Extreme opens its relevant map context without changing the
+  camera position or zoom. Pan, pinch, Locate, and the map controls remain
+  entirely under the user's control.
 - Camera position, active layers, radar selection, and timeline context are
   retained while panels open and close.
 
@@ -172,3 +172,7 @@ It links users to the relevant app surface and to focused wxLearn explanations
 without duplicating the scientific knowledge library. When a meaningful
 user-facing feature changes, update the typed chapter content, route target,
 related-topic references, and this guide together.
+
+On first launch, OMNIwx offers to open Explore OMNIwx. Choosing **Not now**
+keeps the app usable immediately; the handbook remains available through
+wxLearn.

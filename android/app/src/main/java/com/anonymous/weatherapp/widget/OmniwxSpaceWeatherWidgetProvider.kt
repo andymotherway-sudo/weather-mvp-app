@@ -9,8 +9,11 @@ import com.anonymous.weatherapp.R
 /** Supplemental NOAA SWPC summary; values are never synthesized when the feed is unavailable. */
 class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-    if (deferWhileAppVisible(context)) return
+    // Publish a valid tree before scheduling work. Launchers can otherwise
+    // reject a newly added or resized widget while the app is foregrounded.
+    ids.forEach { id -> manager.updateAppWidget(id, views(context, null)) }
     OmniwxWidgetScheduler.schedule(context)
+    if (deferWhileAppVisible(context)) return
     OmniwxWidgetExecutor.execute {
       val summary = OmniwxWidgetData.fetchSpaceWeather()
       if (OmniwxWidgetExecutor.isCancellationRequested()) return@execute
@@ -19,6 +22,15 @@ class OmniwxSpaceWeatherWidgetProvider : OmniwxAsyncWidgetProvider() {
         manager.updateAppWidget(id, views(context, summary))
       }
     }
+  }
+
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    manager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: android.os.Bundle,
+  ) {
+    onUpdate(context, manager, intArrayOf(appWidgetId))
   }
 
   private fun views(context: Context, summary: WidgetSpaceWeather?): RemoteViews =

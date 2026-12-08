@@ -2,8 +2,8 @@
 
 OMNIwx is an Android-first weather workstation that brings daily forecasts, radar and satellite maps, marine weather, aviation weather, space weather, climatology, and educational wxLearn topics into one app.
 
-Current internal-testing candidate: **OMNIwx 1.1.317**
-Current Android version code: **10335**
+Current internal-testing candidate: **OMNIwx 1.1.325**
+Current Android version code: **10343**
 
 The production-targeted source and fresh AAB are prepared through the documented
 release path. Play upload and physical-device acceptance remain separate release
