@@ -28,7 +28,6 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         ),
       )
     }
-    if (OmniwxWidgetRuntime.isAppVisible(context)) return
     refreshWidgets(context, appWidgetManager, appWidgetIds)
   }
 
@@ -122,7 +121,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         "H${weather.highF.roundLabel()}°  L${weather.lowF.roundLabel()}°  ${windDirectionLabel(weather.windDirectionDeg)}${weather.windMph.roundLabel()}"
       )
       setTextViewText(R.id.widget_footer, "Updated ${weather.updatedLabel}")
-      setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode))
+      setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode, weather.isDay))
       setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, weather.place, weather))
     }
   }

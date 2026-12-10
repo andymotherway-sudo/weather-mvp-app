@@ -5779,6 +5779,7 @@ function LandWeatherWithCoords({
   })();
 
   const weatherCode = weatherCodeFromCurrent ?? weatherCodeFromHourly;
+  const isDay = typeof wx.isDay === 'boolean' ? wx.isDay : null;
 
   // Prefer the same canonical code used by the current-condition icon. A
   // provider's free-form text can otherwise disagree with that code or with a
@@ -5837,6 +5838,7 @@ function LandWeatherWithCoords({
       humidityPct,
       cloudPct: cloudCoverPct,
       weatherCode,
+      isDay,
       updatedLabel: updatedTimeLabel ? `Updated ${updatedTimeLabel}` : 'App cache',
     };
     const mirrorKey = JSON.stringify({
@@ -5851,6 +5853,7 @@ function LandWeatherWithCoords({
       humidity: snapshot.humidityPct == null ? null : Math.round(snapshot.humidityPct),
       clouds: snapshot.cloudPct == null ? null : Math.round(snapshot.cloudPct),
       code: snapshot.weatherCode ?? null,
+      isDay: snapshot.isDay,
     });
     if (lastNativeWidgetMirrorRef.current === mirrorKey) return;
     lastNativeWidgetMirrorRef.current = mirrorKey;
@@ -5873,6 +5876,7 @@ function LandWeatherWithCoords({
     updatedTimeLabel,
     visibilityMi,
     weatherCode,
+    isDay,
     windDirDeg,
     windMph,
   ]);

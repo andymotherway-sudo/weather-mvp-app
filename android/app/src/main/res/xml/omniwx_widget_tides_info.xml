@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-  android:description="@string/widget_aviation_description"
-  android:initialLayout="@layout/omniwx_widget_aviation"
-  android:minWidth="146dp"
+  android:description="@string/widget_tides_description"
+  android:initialLayout="@layout/omniwx_widget_tides"
+  android:minWidth="250dp"
   android:minHeight="110dp"
-  android:previewLayout="@layout/omniwx_widget_aviation"
+  android:previewLayout="@layout/omniwx_widget_tides"
   android:resizeMode="horizontal|vertical"
-  android:targetCellWidth="2"
+  android:targetCellWidth="4"
   android:targetCellHeight="2"
   android:updatePeriodMillis="0"
   android:widgetCategory="home_screen" />

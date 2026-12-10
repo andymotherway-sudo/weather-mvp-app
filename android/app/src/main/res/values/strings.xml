@@ -3,7 +3,7 @@
   <string name="widget_current_description">OMNIwx current conditions</string>
   <string name="widget_current_radar_description">OMNIwx current conditions and radar snapshot</string>
   <string name="widget_sky_score_description">OMNIwx SkyScore</string>
-  <string name="widget_aviation_description">OMNIwx aviation weather</string>
+  <string name="widget_tides_description">OMNIwx official tide predictions for the selected Nautical station</string>
   <string name="widget_airport_board_description">OMNIwx airport METAR board</string>
   <string name="widget_route_briefing_description">OMNIwx saved route briefing</string>
   <string name="widget_climatology_description">OMNIwx climatology normals</string>

@@ -64,6 +64,7 @@ function normalizeCurrentFromForecastJson(json: any, units: 'imperial' | 'metric
   const directWindDir = safeNum(json?.windDir);
   const directPressure = safeNum(json?.pressureMb);
   const directWeatherCode = safeNum(json?.weatherCode);
+  const directIsDay = typeof json?.isDay === 'boolean' ? json.isDay : null;
 
   if (
     directTemp != null ||
@@ -92,6 +93,7 @@ function normalizeCurrentFromForecastJson(json: any, units: 'imperial' | 'metric
       windDir: directWindDir,
       pressureMb: directPressure,
       weatherCode: directWeatherCode,
+      isDay: directIsDay,
     };
   }
 
@@ -144,6 +146,7 @@ function normalizeCurrentFromForecastJson(json: any, units: 'imperial' | 'metric
   const weatherCode =
     safeNum(current?.weather_code) ??
     safeNum(at(hourly?.weather_code, idx));
+  const isDay = typeof current?.is_day === 'number' ? current.is_day === 1 : null;
 
   return {
     ok: true,
@@ -160,6 +163,7 @@ function normalizeCurrentFromForecastJson(json: any, units: 'imperial' | 'metric
     windDir,
     pressureMb,
     weatherCode,
+    isDay,
   };
 }
 

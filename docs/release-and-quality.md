@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.326` |
-| Android version code | `10344` |
-| Scope | Removes the unused Data Sync foreground-service permission. User-initiated weather-animation MP4 export retains the Media Processing foreground service and its visible progress notification. Adds NOAA credential health and recovery requirements to the release plan. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.327` |
+| Android version code | `10345` |
+| Scope | Refreshes the Android widget catalog with Tides and representative previews, durable independent Aviation field and route pins, better radar/widget recovery, a smoother Almanac graph, and night-aware condition glyphs. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.326-10344.aab` |
-| Built | `2026-12-09 20:56:25 MST` |
-| Size | `171,718,797 bytes` |
-| SHA-256 | `49E9ECD3EABB2C13F08E54573E4B2A0AF0E6E59B24797E16769DD7580C3D9000` |
+| Handoff copy | `builds/omniwx-alpha-1.1.327-10345.aab` |
+| Built | 2026-12-10 06:00:49 MST |
+| Size | 171,723,522 bytes |
+| SHA-256 | `57DB4A51B2F8518996E0C1A94464155404F3112BBEFAA3449F5F9B2F559E14AF` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,26 +20,30 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Android foreground-service declarations now match the user-initiated weather
-animation export. NOAA daily-record credential monitoring and recovery are part
-of the release plan. No billing or subscription changes.
+Widgets now include Tides, more representative launcher previews, durable
+Airport Board and Route Briefing pins, and more resilient refresh behavior.
+Current-condition widgets use moon glyphs at night. No billing or subscription
+changes.
 
-### Store-Facing Notes (146 characters)
+### Store-Facing Notes (250 characters)
 
-Improved Android compatibility for user-initiated weather animation exports and
-strengthened operational checks protecting Almanac climate records.
+Improved Android widgets with tide predictions, durable aviation favorites,
+more reliable refresh behavior, clearer previews, smoother climate graphs, and
+night-aware weather icons.
 
 ### Internal Test Focus
 
-1. Verify the release manifest declares `FOREGROUND_SERVICE_MEDIA_PROCESSING`
-   but not `FOREGROUND_SERVICE_DATA_SYNC`.
-2. Start a user-requested weather animation export, background the app, and
-   confirm the visible progress notification remains until it succeeds, fails,
-   or is cancelled.
-3. Confirm normal widget refresh and Android Auto behavior without a Data Sync
-   foreground service.
-4. Verify the authenticated production NCEI probe succeeds, then retry Almanac
-   daily records on a device.
+1. Add Tides, Airport Board, Route Briefing, Current, and Current + Radar
+   widgets from the launcher picker. Verify each preview and supported resize
+   state stays valid.
+2. Save a favorite airport and route in Aviation, then browse other fields and
+   routes. Their widgets must retain their independent pins after reopening the
+   app and after a launcher refresh.
+3. At night, confirm a clear or partly cloudy Current widget shows a moon-based
+   glyph rather than a sun. Confirm daytime refresh changes it back.
+4. Refresh the Current + Radar widget during an outage and after recovery. It
+   must retain useful cached weather or show an explicit recovery state rather
+   than Android's generic unavailable placeholder.
 
 ### Scope Notes
 

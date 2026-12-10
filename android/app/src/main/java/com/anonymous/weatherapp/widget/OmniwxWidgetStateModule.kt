@@ -70,6 +70,7 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         humidityPct = readDouble(weather, "humidityPct"),
         cloudPct = readDouble(weather, "cloudPct"),
         weatherCode = readDouble(weather, "weatherCode").takeIf { it.isFinite() }?.toInt() ?: -1,
+        isDay = readBoolean(weather, "isDay"),
         updatedLabel = readString(weather, "updatedLabel") ?: "App cache",
       )
 
@@ -87,6 +88,72 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
     }
   }
 
+  @ReactMethod
+  fun updateMarineTideStation(station: ReadableMap, promise: Promise) {
+    try {
+      val id = readString(station, "id")?.trim().orEmpty()
+      val name = readString(station, "name") ?: "Selected tide station"
+      val enabled = !station.hasKey("enabled") || station.getBoolean("enabled")
+      if (enabled && id.isBlank()) {
+        promise.reject("E_INVALID_TIDE_STATION", "A tide station id is required when tides are enabled.")
+        return
+      }
+      OmniwxWidgetData.saveTideStation(reactContext, id, name, enabled)
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_WIDGET_TIDES", e)
+    }
+  }
+
+  @ReactMethod
+  fun updateAviationAirport(airport: ReadableMap, promise: Promise) {
+    try {
+      val station = readString(airport, "station")?.trim()?.uppercase().orEmpty()
+      if (station.isBlank()) {
+        promise.reject("E_INVALID_AIRPORT", "An airport station is required for the widget.")
+        return
+      }
+      OmniwxWidgetData.saveAviationAirportTarget(
+        reactContext,
+        station = station,
+        name = readString(airport, "name") ?: station,
+        lat = readDouble(airport, "lat"),
+        lon = readDouble(airport, "lon"),
+        savedAtMs = readDouble(airport, "savedAt").takeIf { it.isFinite() }?.toLong(),
+      )
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_WIDGET_AIRPORT", e)
+    }
+  }
+
+  @ReactMethod
+  fun updateAviationRoute(route: ReadableMap, promise: Promise) {
+    try {
+      val title = readString(route, "title") ?: "Route Briefing"
+      val counts = if (route.hasKey("counts") && !route.isNull("counts")) route.getMap("counts") else null
+      OmniwxWidgetData.saveAviationRouteTarget(
+        reactContext,
+        title = title,
+        category = readString(route, "category") ?: "--",
+        summary = readString(route, "summary") ?: "Saved route",
+        hazards = readString(route, "hazards") ?: "No matched route advisories",
+        altitudeFt = readDouble(route, "altitudeFt"),
+        departureIso = readString(route, "departureIso"),
+        flightCategory = readString(route, "flightCategory"),
+        turbulence = counts?.let { readCount(it, "turbulence") } ?: 0,
+        icing = counts?.let { readCount(it, "icing") } ?: 0,
+        sigmet = counts?.let { readCount(it, "sigmet") } ?: 0,
+        cwa = counts?.let { readCount(it, "cwa") } ?: 0,
+        pirep = counts?.let { readCount(it, "pirep") } ?: 0,
+        savedAtMs = readDouble(route, "savedAt").takeIf { it.isFinite() }?.toLong(),
+      )
+      promise.resolve(true)
+    } catch (e: Exception) {
+      promise.reject("E_WIDGET_ROUTE", e)
+    }
+  }
+
   private fun readDouble(map: ReadableMap, key: String): Double {
     return if (map.hasKey(key) && !map.isNull(key)) {
       runCatching { map.getDouble(key) }.getOrDefault(Double.NaN)
@@ -101,5 +168,13 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
     } else {
       null
     }
+  }
+
+  private fun readCount(map: ReadableMap, key: String): Int {
+    return readDouble(map, key).takeIf { it.isFinite() }?.toInt()?.coerceAtLeast(0) ?: 0
+  }
+
+  private fun readBoolean(map: ReadableMap, key: String): Boolean? {
+    return if (map.hasKey(key) && !map.isNull(key)) runCatching { map.getBoolean(key) }.getOrNull() else null
   }
 }

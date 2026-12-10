@@ -38,7 +38,7 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       OmniwxCurrentWidgetProvider::class.java,
       OmniwxCurrentRadarWidgetProvider::class.java,
       OmniwxSkyScoreWidgetProvider::class.java,
-      OmniwxAviationWidgetProvider::class.java,
+      OmniwxTidesWidgetProvider::class.java,
       OmniwxAirportBoardWidgetProvider::class.java,
       OmniwxRouteBriefingWidgetProvider::class.java,
       OmniwxClimatologyWidgetProvider::class.java,

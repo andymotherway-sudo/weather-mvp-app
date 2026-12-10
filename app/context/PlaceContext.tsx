@@ -50,6 +50,7 @@ export type NativeWidgetWeatherSnapshot = {
   humidityPct?: number | null;
   cloudPct?: number | null;
   weatherCode?: number | null;
+  isDay?: boolean | null;
   updatedLabel?: string | null;
 };
 
@@ -187,6 +188,7 @@ export function syncNativeWidgetWeather(snapshot: NativeWidgetWeatherSnapshot | 
     humidityPct: finiteOrNull(snapshot.humidityPct),
     cloudPct: finiteOrNull(snapshot.cloudPct),
     weatherCode: finiteOrNull(snapshot.weatherCode),
+    isDay: typeof snapshot.isDay === 'boolean' ? snapshot.isDay : null,
     updatedLabel: typeof snapshot.updatedLabel === 'string' && snapshot.updatedLabel.trim() ? snapshot.updatedLabel.trim() : null,
   };
   nativeWidgetState?.updateWeather?.(weather).catch(() => {});

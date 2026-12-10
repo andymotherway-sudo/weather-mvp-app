@@ -55,6 +55,9 @@ private const val WIDGET_DATA_PREFS = "omniwx_widget_data"
 private const val LAST_WEATHER_JSON = "lastWeatherJson"
 private const val LAST_WEATHER_ERROR = "lastWeatherError"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
+private const val ACTIVE_TIDE_STATION_JSON = "activeTideStationJson"
+private const val ACTIVE_AVIATION_AIRPORT_JSON = "activeAviationAirportJson"
+private const val ACTIVE_AVIATION_ROUTE_JSON = "activeAviationRouteJson"
 private const val WIDGET_RADAR_CACHE_TTL_MS = 10L * 60L * 1000L
 private const val WIDGET_RADAR_DISK_CACHE_TTL_MS = 2L * 60L * 60L * 1000L
 private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
@@ -104,8 +107,10 @@ data class WidgetWeather(
   val humidityPct: Double,
   val cloudPct: Double,
   val weatherCode: Int,
+  val isDay: Boolean? = null,
   val updatedLabel: String,
   val hourlyTemperaturesF: List<Double> = emptyList(),
+  val hourlyTimes: List<String> = emptyList(),
 )
 
 data class WidgetSpaceWeather(
@@ -137,6 +142,23 @@ data class WidgetSkyScore(
 private data class TilePoint(
   val x: Double,
   val y: Double,
+)
+
+data class WidgetTideStation(
+  val id: String,
+  val name: String,
+  val enabled: Boolean,
+)
+
+data class WidgetTideEvent(
+  val time: String,
+  val type: String,
+  val heightFt: Double,
+)
+
+data class WidgetTides(
+  val station: WidgetTideStation,
+  val events: List<WidgetTideEvent>,
 )
 
 private data class WidgetRadarFrame(
@@ -171,14 +193,6 @@ private data class AirportCandidate(
   val id: String,
   val lat: Double,
   val lon: Double,
-)
-
-data class WidgetAviationBriefing(
-  val title: String,
-  val category: String,
-  val secondary: String,
-  val tertiary: String,
-  val footer: String,
 )
 
 data class WidgetAirportBoard(
@@ -243,6 +257,7 @@ object OmniwxWidgetData {
   const val REFRESH_REASON_MANUAL = "manual"
 
   private var weatherCache: CachedWidgetWeather? = null
+  private var tideCache: Pair<Long, WidgetTides>? = null
   private var radarSnapshotCache: CachedRadarSnapshot? = null
   private val radarBasemapTileCache = mutableMapOf<String, CachedRadarBasemapTile>()
 
@@ -405,8 +420,10 @@ object OmniwxWidgetData {
       humidityPct = root.optDouble("humidityPct", Double.NaN),
       cloudPct = root.optDouble("cloudCoverPct", Double.NaN),
       weatherCode = root.optInt("weatherCode", -1),
+      isDay = root.optNullableBoolean("isDay"),
       updatedLabel = root.optString("time", "").takeIf { it.isNotBlank() } ?: nowLabel(),
       hourlyTemperaturesF = root.optJSONArray("hourlyTemperatures").widgetDoubles(limit = 6),
+      hourlyTimes = root.optJSONArray("hourlyTimes").widgetStrings(limit = 6),
     )
   }
 
@@ -427,8 +444,10 @@ object OmniwxWidgetData {
       .put("humidityPct", weather.humidityPct)
       .put("cloudPct", weather.cloudPct)
       .put("weatherCode", weather.weatherCode)
+      .put("isDay", weather.isDay)
       .put("updatedLabel", weather.updatedLabel)
       .put("hourlyTemperaturesF", JSONArray(weather.hourlyTemperaturesF))
+      .put("hourlyTimes", JSONArray(weather.hourlyTimes))
 
     widgetPrefs(context)
       .edit()
@@ -485,8 +504,10 @@ object OmniwxWidgetData {
         humidityPct = root.optDouble("humidityPct", Double.NaN),
         cloudPct = root.optDouble("cloudPct", Double.NaN),
         weatherCode = root.optInt("weatherCode", -1),
+        isDay = root.optNullableBoolean("isDay"),
         updatedLabel = root.optString("updatedLabel", "recent cache"),
         hourlyTemperaturesF = root.optJSONArray("hourlyTemperaturesF").widgetDoubles(limit = 6),
+        hourlyTimes = root.optJSONArray("hourlyTimes").widgetStrings(limit = 6),
       )
     }.getOrNull()
   }
@@ -520,70 +541,38 @@ object OmniwxWidgetData {
     return null
   }
 
-  fun fetchAviationBriefing(context: Context): WidgetAviationBriefing? {
-    // Legacy/general aviation widget: show either the saved route snapshot or a
-    // nearby/selected airport. The newer dedicated widgets below split airport
-    // board and route briefing into separate surfaces.
-    val selection = readAsyncStorageValue(context, AVIATION_WIDGET_SELECTION_KEY)?.let { raw ->
-      runCatching { JSONObject(raw) }.getOrNull()
-    }
-
-    if (selection?.optString("type") == "route") {
-      val ageMs = System.currentTimeMillis() - selection.optLong("savedAt", 0L)
-      if (ageMs in 0..(6L * 60L * 60L * 1000L)) {
-        return WidgetAviationBriefing(
-          title = selection.optString("title", "Route Briefing").ifBlank { "Route Briefing" },
-          category = selection.optString("category", "--").ifBlank { "--" },
-          secondary = selection.optString("summary", "Route weather snapshot").ifBlank { "Route weather snapshot" },
-          tertiary = selection.optString("hazards", "No matched route advisories").ifBlank { "No matched route advisories" },
-          footer = "Saved ${nowLabel()}. Situational awareness only.",
-        )
-      }
-    }
-
-    val selectedStation = selection
-      ?.takeIf { it.optString("type") == "airport" }
-      ?.optString("station", "")
-      ?.trim()
-      ?.uppercase(Locale.US)
-      ?.takeIf { it.isNotBlank() }
-
-    val metar = selectedStation
-      ?.let { runCatching { fetchMetarForStation(it) }.getOrNull() }
-      ?: readPlace(context)?.let { runCatching { fetchNearestMetar(it) }.getOrNull() }
-      ?: readPlace(context)?.let { runCatching { fetchNearestCandidateMetar(it) }.getOrNull() }
-      ?: return null
-
-    return WidgetAviationBriefing(
-      title = metar.station,
-      category = metar.category,
-      secondary = "${metar.wind} / ${metar.visibility}",
-      tertiary = metar.ceiling,
-      footer = "${metar.hazards}. ${metar.updatedLabel}",
-    )
-  }
-
   fun fetchAirportBoard(context: Context): WidgetAirportBoard? {
-    // Airport Board widget answers: "What is my selected/home field doing now?"
-    // It prefers the explicitly selected airport, then falls back to nearby
-    // METAR discovery for the active OMNIwx place.
-    val selection = readAviationSelection(context)
-    val selectedStation = selection
-      ?.takeIf { it.optString("type") == "airport" }
-      ?.optString("station", "")
+    // A pinned airport is an explicit user choice. Never replace it with a
+    // nearby field just because a launcher refresh or METAR request fails.
+    val selected = readAviationAirportTarget(context)
+    val selectedStation = selected?.optString("station", "")
       ?.trim()
       ?.uppercase(Locale.US)
       ?.takeIf { it.isNotBlank() }
-    val selectedName = selection
-      ?.takeIf { it.optString("type") == "airport" }
-      ?.optString("name", "")
-      ?.ifBlank { null }
+    val selectedName = selected?.optString("name", "")?.ifBlank { null }
 
-    val metar = selectedStation
-      ?.let { runCatching { fetchMetarForStation(it) }.getOrNull() }
-      ?: readPlace(context)?.let { runCatching { fetchNearestMetar(it) }.getOrNull() }
-      ?: readPlace(context)?.let { runCatching { fetchNearestCandidateMetar(it) }.getOrNull() }
-      ?: return null
+    val metar = if (selectedStation != null) {
+      runCatching { fetchMetarForStation(selectedStation) }.getOrNull()
+    } else {
+      readPlace(context)?.let { runCatching { fetchNearestMetar(it) }.getOrNull() }
+        ?: readPlace(context)?.let { runCatching { fetchNearestCandidateMetar(it) }.getOrNull() }
+    }
+    if (metar == null && selectedStation != null) {
+      return WidgetAirportBoard(
+        station = selectedStation,
+        stationName = selectedName ?: selectedStation,
+        category = "--",
+        statusTitle = "METAR unavailable",
+        statusSummary = "Keeping your saved field. Open Aviation or refresh to try again.",
+        wind = "--",
+        visibility = "--",
+        ceiling = "--",
+        altimeter = "--",
+        tafTrend = "No current TAF",
+        footer = "Saved field. Situational awareness only.",
+      )
+    }
+    if (metar == null) return null
 
     val taf = runCatching { fetchTafText(metar.station) }.getOrNull()
     val statusTitle = airportStatusTitle(metar.category, metar.hazards)
@@ -603,17 +592,32 @@ object OmniwxWidgetData {
   }
 
   fun fetchRouteBriefing(context: Context): WidgetRouteBriefing? {
-    // Route widget is intentionally cache-based. Full route analysis is a phone
-    // app workflow; the widget shows the last saved route snapshot if it is
-    // recent enough to be meaningful.
-    val selection = readAviationSelection(context)?.takeIf { it.optString("type") == "route" } ?: return null
+    // Full route analysis is a phone workflow, but the saved route itself is a
+    // durable user preference. Keep the route visible after its analysis ages
+    // out; only the time-sensitive hazard counts are withheld when stale.
+    val selection = readAviationRouteTarget(context) ?: return null
     val ageMs = System.currentTimeMillis() - selection.optLong("savedAt", 0L)
-    if (ageMs !in 0..(6L * 60L * 60L * 1000L)) return null
+    val isFresh = ageMs in 0..(6L * 60L * 60L * 1000L)
     val counts = selection.optJSONObject("counts")
     val hazardText = selection.optString("hazards", "").ifBlank { "No matched route advisories" }
     val altitude = selection.optNullableDouble("altitudeFt")?.let { formatAltitudeFt(it) }
     val depart = selection.optString("departureIso", "").ifBlank { null }?.let { utcShortLabel(it) }
     val detail = listOfNotNull(altitude, depart?.let { "depart $it" }).joinToString(" / ").ifBlank { "Saved route" }
+    if (!isFresh) {
+      return WidgetRouteBriefing(
+        title = selection.optString("title", "Route Briefing").ifBlank { "Route Briefing" },
+        category = "Refresh",
+        detail = detail,
+        concern = "Saved route retained. Open Aviation and analyze it again for current corridor weather.",
+        turbulence = "--",
+        icing = "--",
+        flightCategory = "--",
+        sigmet = "--",
+        cwa = "--",
+        pirep = "--",
+        footer = "Route pin saved ${savedAtLabel(selection.optLong("savedAt", 0L))}. Situational awareness only.",
+      )
+    }
     return WidgetRouteBriefing(
       title = selection.optString("title", "Route Briefing").ifBlank { "Route Briefing" },
       category = selection.optString("category", "--").ifBlank { "--" },
@@ -621,11 +625,11 @@ object OmniwxWidgetData {
       concern = selection.optString("summary", "").ifBlank { hazardText },
       turbulence = countLabel(counts, "turbulence", hazardText, "turbulence"),
       icing = countLabel(counts, "icing", hazardText, "icing"),
-      flightCategory = selection.optString("flightCategory", "").ifBlank { "VFR" },
+      flightCategory = selection.optString("flightCategory", "").ifBlank { "--" },
       sigmet = countLabel(counts, "sigmet", hazardText, "SIGMET"),
       cwa = countLabel(counts, "cwa", hazardText, "CWA"),
       pirep = countLabel(counts, "pirep", hazardText, "PIREP"),
-      footer = "Saved ${nowLabel()}. Situational awareness only.",
+      footer = "Analyzed ${savedAtLabel(selection.optLong("savedAt", 0L))}. Situational awareness only.",
     )
   }
 
@@ -732,7 +736,7 @@ object OmniwxWidgetData {
     return climoFromJson(place, root)?.withRecords(records)
   }
 
-  fun weatherIconBitmap(code: Int): Bitmap {
+  fun weatherIconBitmap(code: Int, isDay: Boolean? = null): Bitmap {
     // RemoteViews cannot use React Native/SVG weather icons, so we draw simple
     // native bitmap equivalents that match the dark-glass widget style.
     val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
@@ -752,10 +756,11 @@ object OmniwxWidgetData {
       strokeCap = Paint.Cap.ROUND
     }
 
+    val night = isDay == false
     when (code) {
-      0 -> drawSun(canvas, 64f, 64f, 22f, accentPaint, linePaint)
+      0 -> if (night) drawMoon(canvas, 64f, 64f, 24f, accentPaint) else drawSun(canvas, 64f, 64f, 22f, accentPaint, linePaint)
       1, 2 -> {
-        drawSun(canvas, 49f, 47f, 18f, accentPaint, linePaint)
+        if (night) drawMoon(canvas, 49f, 47f, 19f, accentPaint) else drawSun(canvas, 49f, 47f, 18f, accentPaint, linePaint)
         drawCloud(canvas, cloudPaint, 0f)
       }
       3 -> drawCloud(canvas, cloudPaint, 0f)
@@ -939,16 +944,22 @@ object OmniwxWidgetData {
       canvas.drawCircle(x, y, 5.5f, point)
       canvas.drawText("${value.roundToInt()}°", x, (y - 10f).coerceAtLeast(19f), temperatureText)
     }
-    val calendar = Calendar.getInstance()
-    calendar.set(Calendar.MINUTE, 0)
-    calendar.set(Calendar.SECOND, 0)
-    calendar.set(Calendar.MILLISECOND, 0)
     temperatures.indices.forEach { index ->
-      if (index > 0) calendar.add(Calendar.HOUR_OF_DAY, 1)
       val x = 18f + (index.toFloat() / (temperatures.size - 1).toFloat()) * 604f
-      canvas.drawText(SimpleDateFormat("ha", Locale.US).format(calendar.time).lowercase(Locale.US), x, 132f, hourText)
+      canvas.drawText(hourlyLabel(weather?.hourlyTimes?.getOrNull(index)), x, 132f, hourText)
     }
     return bitmap
+  }
+
+  private fun hourlyLabel(raw: String?): String {
+    if (raw.isNullOrBlank()) return "--"
+    return runCatching {
+      // Open-Meteo supplies the timestamp in the forecast location's local
+      // clock. Preserve that clock so labels remain attached to their values.
+      val date = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).parse(raw.take(16))
+        ?: return@runCatching "--"
+      SimpleDateFormat("ha", Locale.US).format(date).lowercase(Locale.US)
+    }.getOrDefault("--")
   }
 
   fun climateArchBitmap(climo: WidgetClimatology?): Bitmap {
@@ -1001,19 +1012,24 @@ object OmniwxWidgetData {
       return (88f - pct * 68f).toFloat()
     }
 
-    val highPath = android.graphics.Path()
-    val lowPath = android.graphics.Path()
+    val highPoints = mutableListOf<Pair<Float, Float>>()
+    val lowPoints = mutableListOf<Pair<Float, Float>>()
     for (idx in 0 until 12) {
       val hi = highs.getOrNull(idx)
       val lo = lows.getOrNull(idx)
       if (hi != null && hi.isFinite()) {
-        if (idx == 0) highPath.moveTo(x(idx), y(hi)) else highPath.lineTo(x(idx), y(hi))
+        highPoints += x(idx) to y(hi)
       }
       if (lo != null && lo.isFinite()) {
-        if (idx == 0) lowPath.moveTo(x(idx), y(lo)) else lowPath.lineTo(x(idx), y(lo))
+        lowPoints += x(idx) to y(lo)
       }
     }
-    val bandPath = android.graphics.Path(highPath).apply {
+    val highPath = smoothClimatePath(highPoints)
+    val lowPath = smoothClimatePath(lowPoints)
+    val bandPath = android.graphics.Path().apply {
+      highPoints.forEachIndexed { index, point ->
+        if (index == 0) moveTo(point.first, point.second) else lineTo(point.first, point.second)
+      }
       for (idx in 11 downTo 0) {
         val lo = lows.getOrNull(idx)
         if (lo != null && lo.isFinite()) lineTo(x(idx), y(lo))
@@ -1102,19 +1118,24 @@ object OmniwxWidgetData {
       canvas.drawText(value.roundToInt().toString(), 28f, yy + 8f, mutedText)
     }
 
-    val highPath = android.graphics.Path()
-    val lowPath = android.graphics.Path()
+    val highPoints = mutableListOf<Pair<Float, Float>>()
+    val lowPoints = mutableListOf<Pair<Float, Float>>()
     for (idx in 0 until 12) {
       val hi = highs.getOrNull(idx)
       val lo = lows.getOrNull(idx)
       if (hi != null && hi.isFinite()) {
-        if (idx == 0) highPath.moveTo(x(idx), y(hi)) else highPath.lineTo(x(idx), y(hi))
+        highPoints += x(idx) to y(hi)
       }
       if (lo != null && lo.isFinite()) {
-        if (idx == 0) lowPath.moveTo(x(idx), y(lo)) else lowPath.lineTo(x(idx), y(lo))
+        lowPoints += x(idx) to y(lo)
       }
     }
-    val bandPath = android.graphics.Path(highPath).apply {
+    val highPath = smoothClimatePath(highPoints)
+    val lowPath = smoothClimatePath(lowPoints)
+    val bandPath = android.graphics.Path().apply {
+      highPoints.forEachIndexed { index, point ->
+        if (index == 0) moveTo(point.first, point.second) else lineTo(point.first, point.second)
+      }
       for (idx in 11 downTo 0) {
         val lo = lows.getOrNull(idx)
         if (lo != null && lo.isFinite()) lineTo(x(idx), y(lo))
@@ -1255,6 +1276,24 @@ object OmniwxWidgetData {
     return bitmap
   }
 
+  private fun smoothClimatePath(points: List<Pair<Float, Float>>): android.graphics.Path {
+    val path = android.graphics.Path()
+    if (points.isEmpty()) return path
+    path.moveTo(points.first().first, points.first().second)
+    if (points.size == 1) return path
+    for (index in 1 until points.lastIndex) {
+      val previous = points[index - 1]
+      val current = points[index]
+      val midpointX = (previous.first + current.first) / 2f
+      val midpointY = (previous.second + current.second) / 2f
+      path.quadTo(previous.first, previous.second, midpointX, midpointY)
+    }
+    val penultimate = points[points.lastIndex - 1]
+    val last = points.last()
+    path.quadTo(penultimate.first, penultimate.second, last.first, last.second)
+    return path
+  }
+
   private fun fetchRadarTileComposite(place: WidgetPlace, weather: WidgetWeather?): Bitmap? {
     // Native mini-map renderer for the current+radar widget. Keep this tiny:
     // one RainViewer frame and only the three horizontal tiles needed for this
@@ -1365,6 +1404,112 @@ object OmniwxWidgetData {
       .putString(ACTIVE_PLACE_JSON, payload.toString())
       .apply()
     OmniwxWidgetStateStore.writeString(context, ACTIVE_PLACE_JSON, payload.toString())
+  }
+
+  fun saveTideStation(context: Context, id: String, name: String, enabled: Boolean) {
+    val payload = JSONObject()
+      .put("id", id.trim())
+      .put("name", name.trim().ifBlank { "Selected tide station" })
+      .put("enabled", enabled)
+      .put("savedAtMs", System.currentTimeMillis())
+    widgetPrefs(context).edit().putString(ACTIVE_TIDE_STATION_JSON, payload.toString()).apply()
+    OmniwxWidgetStateStore.writeString(context, ACTIVE_TIDE_STATION_JSON, payload.toString())
+    tideCache = null
+  }
+
+  fun saveAviationAirportTarget(
+    context: Context,
+    station: String,
+    name: String,
+    lat: Double,
+    lon: Double,
+    savedAtMs: Long?,
+  ) {
+    val payload = JSONObject()
+      .put("station", station.trim().uppercase(Locale.US))
+      .put("name", name.trim().ifBlank { station.trim().uppercase(Locale.US) })
+      .put("savedAt", savedAtMs ?: System.currentTimeMillis())
+    if (lat.isFinite()) payload.put("lat", lat)
+    if (lon.isFinite()) payload.put("lon", lon)
+    saveWidgetTarget(context, ACTIVE_AVIATION_AIRPORT_JSON, payload)
+  }
+
+  fun saveAviationRouteTarget(
+    context: Context,
+    title: String,
+    category: String,
+    summary: String,
+    hazards: String,
+    altitudeFt: Double,
+    departureIso: String?,
+    flightCategory: String?,
+    turbulence: Int,
+    icing: Int,
+    sigmet: Int,
+    cwa: Int,
+    pirep: Int,
+    savedAtMs: Long?,
+  ) {
+    val payload = JSONObject()
+      .put("title", title.trim().ifBlank { "Route Briefing" })
+      .put("category", category.trim().ifBlank { "--" })
+      .put("summary", summary.trim().ifBlank { "Saved route" })
+      .put("hazards", hazards.trim().ifBlank { "No matched route advisories" })
+      .put("savedAt", savedAtMs ?: System.currentTimeMillis())
+      .put("counts", JSONObject()
+        .put("turbulence", turbulence.coerceAtLeast(0))
+        .put("icing", icing.coerceAtLeast(0))
+        .put("sigmet", sigmet.coerceAtLeast(0))
+        .put("cwa", cwa.coerceAtLeast(0))
+        .put("pirep", pirep.coerceAtLeast(0)))
+    if (altitudeFt.isFinite()) payload.put("altitudeFt", altitudeFt)
+    departureIso?.trim()?.takeIf { it.isNotBlank() }?.let { payload.put("departureIso", it) }
+    flightCategory?.trim()?.takeIf { it.isNotBlank() }?.let { payload.put("flightCategory", it) }
+    saveWidgetTarget(context, ACTIVE_AVIATION_ROUTE_JSON, payload)
+  }
+
+  fun fetchTides(context: Context): WidgetTides? {
+    val station = readTideStation(context) ?: return null
+    if (!station.enabled || station.id.isBlank()) return null
+    val now = System.currentTimeMillis()
+    tideCache?.takeIf { now - it.first in 0..(30L * 60L * 1000L) }?.let { return it.second }
+
+    val calendar = Calendar.getInstance()
+    val begin = SimpleDateFormat("yyyyMMdd", Locale.US).format(calendar.time)
+    calendar.add(Calendar.DAY_OF_YEAR, 1)
+    val end = SimpleDateFormat("yyyyMMdd", Locale.US).format(calendar.time)
+    val url = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter" +
+      "?product=predictions&application=OMNIWX&begin_date=$begin&end_date=$end" +
+      "&datum=MLLW&station=${Uri.encode(station.id)}&time_zone=lst_ldt&units=english&interval=hilo&format=json"
+    val root = fetchJsonObject(url, "OMNIwx Android Widget")
+    val events = root.optJSONArray("predictions")?.let { predictions ->
+      (0 until predictions.length()).mapNotNull { index ->
+        predictions.optJSONObject(index)?.let { item ->
+          val time = item.optString("t", "").trim()
+          val type = item.optString("type", "").trim().uppercase(Locale.US)
+          val height = item.optDouble("v", Double.NaN)
+          if (time.isBlank() || !height.isFinite() || (type != "H" && type != "L")) null
+          else WidgetTideEvent(time, type, height)
+        }
+      }
+    }.orEmpty()
+    return WidgetTides(station, events).also { tideCache = now to it }
+  }
+
+  private fun readTideStation(context: Context): WidgetTideStation? {
+    val raw = OmniwxWidgetStateStore.readString(context, ACTIVE_TIDE_STATION_JSON)
+      ?: widgetPrefs(context).getString(ACTIVE_TIDE_STATION_JSON, null)
+      ?: return null
+    return runCatching {
+      val root = JSONObject(raw)
+      val id = root.optString("id", "").trim()
+      if (id.isBlank()) return@runCatching null
+      WidgetTideStation(
+        id = id,
+        name = root.optString("name", "Selected tide station").trim().ifBlank { "Selected tide station" },
+        enabled = root.optBoolean("enabled", true),
+      )
+    }.getOrNull()
   }
 
   private fun latestRainViewerFrame(): WidgetRadarFrame? {
@@ -1697,6 +1842,37 @@ private fun readAviationSelection(context: Context): JSONObject? {
   return readAsyncStorageValue(context, AVIATION_WIDGET_SELECTION_KEY)?.let { raw ->
     runCatching { JSONObject(raw) }.getOrNull()
   }
+}
+
+private fun saveWidgetTarget(context: Context, key: String, payload: JSONObject) {
+  widgetPrefs(context).edit().putString(key, payload.toString()).apply()
+  OmniwxWidgetStateStore.writeString(context, key, payload.toString())
+}
+
+private fun readAviationAirportTarget(context: Context): JSONObject? {
+  val nativeTarget = OmniwxWidgetStateStore.readString(context, ACTIVE_AVIATION_AIRPORT_JSON)
+    ?: widgetPrefs(context).getString(ACTIVE_AVIATION_AIRPORT_JSON, null)
+  nativeTarget?.let { raw ->
+    runCatching { JSONObject(raw) }.getOrNull()?.let { return it }
+  }
+
+  // One-time compatibility path for users updating from the single shared
+  // selection key. New app writes keep airport and route pins independent.
+  return readAviationSelection(context)?.takeIf { it.optString("type") == "airport" }
+}
+
+private fun readAviationRouteTarget(context: Context): JSONObject? {
+  val nativeTarget = OmniwxWidgetStateStore.readString(context, ACTIVE_AVIATION_ROUTE_JSON)
+    ?: widgetPrefs(context).getString(ACTIVE_AVIATION_ROUTE_JSON, null)
+  nativeTarget?.let { raw ->
+    runCatching { JSONObject(raw) }.getOrNull()?.let { return it }
+  }
+  return readAviationSelection(context)?.takeIf { it.optString("type") == "route" }
+}
+
+private fun savedAtLabel(savedAtMs: Long): String {
+  if (savedAtMs <= 0L) return "previously"
+  return SimpleDateFormat("MMM d, h:mm a", Locale.US).format(Date(savedAtMs))
 }
 
 private fun readAsyncStorageValue(context: Context, key: String): String? {
@@ -2111,6 +2287,25 @@ private fun JSONArray?.widgetDoubles(start: Int = 0, limit: Int): List<Double> {
   return (start.coerceIn(0, length()) until min(length(), start.coerceAtLeast(0) + limit)).mapNotNull { index ->
     optDouble(index, Double.NaN).takeIf(Double::isFinite)
   }
+}
+
+private fun JSONArray?.widgetStrings(limit: Int): List<String> {
+  if (this == null) return emptyList()
+  return (0 until min(length(), limit)).mapNotNull { index ->
+    optString(index, "").trim().takeIf { it.isNotBlank() }
+  }
+}
+
+private fun JSONObject.optNullableBoolean(key: String): Boolean? {
+  return if (has(key) && !isNull(key)) runCatching { getBoolean(key) }.getOrNull() else null
+}
+
+private fun drawMoon(canvas: Canvas, cx: Float, cy: Float, radius: Float, fill: Paint) {
+  // A crescent remains legible at launcher sizes and avoids presenting a sun
+  // when the provider's local forecast explicitly reports nighttime.
+  canvas.drawCircle(cx, cy, radius, fill)
+  val cutout = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(7, 22, 44) }
+  canvas.drawCircle(cx + radius * 0.48f, cy - radius * 0.28f, radius * 0.92f, cutout)
 }
 
 private fun drawCloud(canvas: Canvas, paint: Paint, yOffset: Float) {

@@ -25,6 +25,7 @@ import { useAviationMapData } from '../lib/maps/useAviationMapData';
 import { apiUrl } from '../lib/net/apiBase';
 import { fetchWithTimeout } from '../lib/net/fetchWithTimeout';
 import { fetchHourlyForecastBatch, nearestTimeIndex } from '../lib/weather/batch';
+import { syncNativeAviationAirport, syncNativeAviationRoute } from '../lib/widgets/aviationFavorites';
 
 type Mode = 'station' | 'flight';
 type ReportView = 'decoded' | 'raw';
@@ -668,15 +669,19 @@ function routeDecision(samples: Sample[] | undefined) {
 async function saveAviationWidgetStation(stop: Stop) {
   const code = stop.code ?? stop.raw.trim().toUpperCase();
   if (!code) return;
+  const payload = {
+    type: 'airport',
+    station: code,
+    name: stop.label,
+    lat: stop.lat,
+    lon: stop.lon,
+    savedAt: Date.now(),
+  };
+  syncNativeAviationAirport(payload);
   try {
-    await AsyncStorage.setItem(AVIATION_WIDGET_SELECTION_KEY, JSON.stringify({
-      type: 'airport',
-      station: code,
-      name: stop.label,
-      lat: stop.lat,
-      lon: stop.lon,
-      savedAt: Date.now(),
-    }));
+    // Keep the legacy key during migration so older installed binaries retain
+    // their configured field until they receive the native widget-state update.
+    await AsyncStorage.setItem(AVIATION_WIDGET_SELECTION_KEY, JSON.stringify(payload));
   } catch {}
 }
 
@@ -692,29 +697,31 @@ async function saveAviationWidgetRoute(flight: Flight) {
     flight.counts.cwa ? `${flight.counts.cwa} CWA` : null,
     flight.counts.pirep ? `${flight.counts.pirep} PIREP` : null,
   ].filter(Boolean).join(' / ');
+  const payload = {
+    type: 'route',
+    title: `${origin} to ${destination}`,
+    category: decision.label,
+    summary: worst ? `${worst.label}: ${worst.severity}` : decision.summary,
+    hazards: hazards || 'No matched route advisories',
+    altitudeFt: flight.cruiseAltitudeFt,
+    departureIso: flight.departureIso,
+    counts: flight.counts,
+    worstSegment: worst
+      ? {
+          label: worst.label,
+          distanceMi: worst.distanceMi,
+          etaIso: worst.etaIso,
+          severity: worst.severity,
+          concern: worst.advisories[0]
+            ? `${worst.advisories[0].product} ${worst.advisories[0].hazard} ${worst.advisories[0].altitude}`
+            : `Airport/weather risk ${worst.severity}`,
+        }
+      : null,
+    savedAt: Date.now(),
+  };
+  syncNativeAviationRoute(payload);
   try {
-    await AsyncStorage.setItem(AVIATION_WIDGET_SELECTION_KEY, JSON.stringify({
-      type: 'route',
-      title: `${origin} to ${destination}`,
-      category: decision.label,
-      summary: worst ? `${worst.label}: ${worst.severity}` : decision.summary,
-      hazards: hazards || 'No matched route advisories',
-      altitudeFt: flight.cruiseAltitudeFt,
-      departureIso: flight.departureIso,
-      counts: flight.counts,
-      worstSegment: worst
-        ? {
-            label: worst.label,
-            distanceMi: worst.distanceMi,
-            etaIso: worst.etaIso,
-            severity: worst.severity,
-            concern: worst.advisories[0]
-              ? `${worst.advisories[0].product} ${worst.advisories[0].hazard} ${worst.advisories[0].altitude}`
-              : `Airport/weather risk ${worst.severity}`,
-          }
-        : null,
-      savedAt: Date.now(),
-    }));
+    await AsyncStorage.setItem(AVIATION_WIDGET_SELECTION_KEY, JSON.stringify(payload));
   } catch {}
 }
 
@@ -886,7 +893,6 @@ export default function AviationScreen() {
             : current
         );
       });
-      await saveAviationWidgetStation(s);
       setFlight(null);
       setMapRegion({ latitude: s.lat, longitude: s.lon, latitudeDelta: 3, longitudeDelta: 3, zoom: 6 });
     } catch (err: any) {
@@ -1062,7 +1068,6 @@ export default function AviationScreen() {
         },
       };
       setFlight(nextFlight);
-      await saveAviationWidgetRoute(nextFlight);
       setStation(null);
       setMapRegion(region(pts));
     } catch (err: any) {

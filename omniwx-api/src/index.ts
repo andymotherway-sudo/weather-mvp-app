@@ -274,6 +274,7 @@ type OpenMeteoCurrentSingle = {
   dew_point_2m?: number;
   relative_humidity_2m?: number;
   weather_code?: number;
+  is_day?: number;
   cloud_cover?: number;
   wind_speed_10m?: number;
   wind_gusts_10m?: number;
@@ -565,10 +566,12 @@ type CurrentResponse = {
   windDir: number | null;
   pressureMb: number | null;
   weatherCode: number | null;
+  isDay?: boolean | null;
   visibilityMeters?: number | null;
   dailyHigh?: number | null;
   dailyLow?: number | null;
   hourlyTemperatures?: Array<number | null>;
+  hourlyTimes?: Array<string | null>;
 };
 
 type CurrentBatchItem = {
@@ -1431,6 +1434,7 @@ function toOpenMeteoUrlCurrentFallback(lat: number, lon: number, units: Units) {
     "dew_point_2m",
     "relative_humidity_2m",
     "weather_code",
+    "is_day",
     "cloud_cover",
     "wind_speed_10m",
     "wind_gusts_10m",
@@ -10010,6 +10014,9 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
         const hourlyTemperatures = Array.isArray(json?.hourly?.temperature_2m)
           ? json.hourly.temperature_2m.slice(Math.max(0, hourlyStart), Math.max(0, hourlyStart) + 6)
           : [];
+        const hourlyTimes = Array.isArray(json?.hourly?.time)
+          ? json.hourly.time.slice(Math.max(0, hourlyStart), Math.max(0, hourlyStart) + 6)
+          : [];
 
         const payload: CurrentResponse = {
           ok: true,
@@ -10026,10 +10033,12 @@ async function fetchCurrentResponseForLocation(lat: number, lon: number, units: 
           windDir: cur?.wind_direction_10m ?? null,
           pressureMb: cur?.pressure_msl ?? null,
           weatherCode: cur?.weather_code ?? null,
+          isDay: typeof cur?.is_day === "number" ? cur.is_day === 1 : null,
           visibilityMeters: json?.hourly?.visibility?.[hourlyStart] ?? null,
           dailyHigh: json?.daily?.temperature_2m_max?.[0] ?? null,
           dailyLow: json?.daily?.temperature_2m_min?.[0] ?? null,
           hourlyTemperatures,
+          hourlyTimes,
         };
 
         return currentJsonResponse(payload, "open-meteo");

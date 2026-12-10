@@ -28,11 +28,16 @@ const bundlePath = path.join(androidDir, 'app', 'build', 'outputs', 'bundle', 'r
 const appConfigPath = path.join(process.cwd(), 'app.json');
 const releaseDir = path.join(process.cwd(), 'builds');
 const gradleCmd = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
+// CI and local recovery builds can reuse verified task outputs when a full
+// forced rebuild is impractical. The artifact freshness check below still
+// requires Gradle to write a new AAB for this release.
+const rerunTasks = process.env.OMNIWX_GRADLE_RERUN_TASKS !== '0';
+const gradleArgs = ['bundleRelease', ...(rerunTasks ? ['--rerun-tasks'] : []), '--console=plain'];
 const gradleInvocation = process.platform === 'win32'
   // `cmd /c` does not wait for a batch file unless it is invoked via `call`.
   // Without this, Node can exit while Gradle is still packaging the AAB.
-  ? { command: 'cmd.exe', args: ['/d', '/s', '/c', `call ${gradleCmd} bundleRelease --rerun-tasks --console=plain`] }
-  : { command: gradleCmd, args: ['bundleRelease', '--rerun-tasks', '--console=plain'] };
+  ? { command: 'cmd.exe', args: ['/d', '/s', '/c', `call ${gradleCmd} ${gradleArgs.join(' ')}`] }
+  : { command: gradleCmd, args: gradleArgs };
 const javaToolOptions = process.env.JAVA_TOOL_OPTIONS || '';
 // Windows desktop app hosts can break Java's Unix-domain selector pipe.
 // NUL cannot hold socket files, so Java falls back to local TCP for this build.

@@ -50,6 +50,7 @@ import {
   type NauticalStation,
 } from '../lib/nautical/stations';
 import { geocodePlaces, type GeocodeResult } from '../lib/locations/geocode';
+import { syncNativeMarineTideStation } from '../lib/widgets/marineTides';
 
 // Build the wxLab model from the same live nautical inputs used by Simple mode.
 import { buildNerdyData } from '../lib/nautical/buildNerdyData';
@@ -680,6 +681,14 @@ export default function NauticalScreen() {
     DEFAULT_NAUTICAL_STATION;
 
   const [station, setStation] = useState<NauticalStation>(initialStation);
+
+  useEffect(() => {
+    syncNativeMarineTideStation({
+      id: station.id,
+      name: station.name,
+      enabled: supportsTides,
+    });
+  }, [station.id, station.name, supportsTides]);
 
   // Search + selected buoy for sea state source
   const [search, setSearch] = useState('');

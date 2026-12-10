@@ -97,9 +97,14 @@ and available official marine forecast context.
 Aviation has two workflows.
 
 - **Airport Briefing** loads a selected airport's decoded METAR/TAF context
-  while preserving the raw reports where available.
+    while preserving the raw reports where available.
 - **Route Briefing** analyzes a saved route against loaded advisory products and
-  can save that route for the Route Briefing widget.
+    can save that route for the Route Briefing widget.
+- Saving a favorite field or route, or choosing **Use on Widget**, pins it for
+  its corresponding widget independently. Browsing another airport or route
+  does not replace an existing widget pin. Airport widgets retain their field
+  when a refresh fails; route widgets retain the route but request a new
+  analysis once time-sensitive corridor data becomes stale.
 - The Aviation Map filters G-AIRMET, SIGMET, Convective SIGMET, CWA, and PIREP
   products by hazard, flight level, and validity time when those fields exist.
 
@@ -138,17 +143,21 @@ opens Maps at that selected location once.
 ## Widgets And Android Auto
 
 Android widgets include current conditions, current-plus-radar, Almanac,
-climate arch, Sky Score, Space Weather, Airport Briefing, Route Briefing, and
-airport-board variants. The Android launcher picker uses representative previews
-for each widget rather than a single generic layout.
+the large climate graph, Sky Score, Space Weather, Tides, Airport Board, and
+Route Briefing. The Android launcher picker uses representative previews for
+each widget rather than a single generic layout.
 
 - Widgets use cached shared weather data and periodic refresh work to remain
   useful when the foreground app is closed.
 - A resize or transient network failure should retain recent data or show an
   explicit unavailable state instead of the launcher’s generic unavailable
   placeholder.
-- Widget actions open the relevant OMNIwx feature. Some widgets require a saved
-  airport or route configured in Aviation.
+- Widget actions open the relevant OMNIwx feature. Tides follow the station
+  selected in Nautical; Airport Board and Route Briefing require their
+  corresponding Aviation setup. Their saved pins persist independently of the
+  active land-weather location and of each other.
+- Tide heights and times are NOAA station predictions, not live water-level
+  observations; weather, surge, currents, and local conditions can differ.
 - Android Auto offers weather and radar context designed for in-car templates;
   it is not a driver-distraction-safe substitute for official alerts or route
   planning.
