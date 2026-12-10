@@ -232,6 +232,8 @@ data class WidgetClimatology(
   val annualPrecipIn: Double?,
   val monthlyHighsF: List<Double?> = emptyList(),
   val monthlyLowsF: List<Double?> = emptyList(),
+  val lastYearHighsF: List<Double?> = emptyList(),
+  val lastYearLowsF: List<Double?> = emptyList(),
   val recordHighF: Double?,
   val recordHighYear: Int?,
   val recordLowF: Double?,
@@ -1069,20 +1071,23 @@ object OmniwxWidgetData {
       alpha = 115
       style = Paint.Style.FILL
     }
-    val highPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    val normalHighPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(203, 213, 225)
+      alpha = 132
+      style = Paint.Style.STROKE
+      strokeWidth = 3f
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    val normalLowPaint = Paint(normalHighPaint).apply { alpha = 102 }
+    val priorHighPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(251, 113, 133)
       style = Paint.Style.STROKE
-      strokeWidth = 7f
+      strokeWidth = 5f
       strokeCap = Paint.Cap.ROUND
       strokeJoin = Paint.Join.ROUND
     }
-    val lowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.rgb(96, 165, 250)
-      style = Paint.Style.STROKE
-      strokeWidth = 7f
-      strokeCap = Paint.Cap.ROUND
-      strokeJoin = Paint.Join.ROUND
-    }
+    val priorLowPaint = Paint(priorHighPaint).apply { color = Color.rgb(96, 165, 250) }
     val todayPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
       color = Color.rgb(125, 211, 252)
       alpha = 185
@@ -1097,7 +1102,9 @@ object OmniwxWidgetData {
     canvas.drawRoundRect(RectF(8f, 8f, 952f, 512f), 30f, 30f, grid)
     val highs = climo?.monthlyHighsF?.takeIf { it.size >= 12 } ?: emptyList()
     val lows = climo?.monthlyLowsF?.takeIf { it.size >= 12 } ?: emptyList()
-    val values = (highs + lows).mapNotNull { it?.takeIf { value -> value.isFinite() } }
+    val priorHighs = climo?.lastYearHighsF.orEmpty()
+    val priorLows = climo?.lastYearLowsF.orEmpty()
+    val values = (highs + lows + priorHighs + priorLows).mapNotNull { it?.takeIf { value -> value.isFinite() } }
     if (values.size < 4) {
       canvas.drawText("Open OMNIwx to load climate normals", 84f, 250f, text)
       return bitmap
@@ -1105,7 +1112,7 @@ object OmniwxWidgetData {
 
     val minValue = ((values.minOrNull() ?: 0.0) - 8.0).coerceAtMost(20.0)
     val maxValue = ((values.maxOrNull() ?: 100.0) + 8.0).coerceAtLeast(100.0)
-    fun x(index: Int) = plot.left + (plot.width() / 11f) * index
+    fun xForDoy(dayOfYear: Int) = plot.left + ((dayOfYear.coerceIn(1, 365) - 1f) / 364f) * plot.width()
     fun y(value: Double): Float {
       val pct = ((value - minValue) / (maxValue - minValue)).coerceIn(0.0, 1.0)
       return (plot.bottom - pct * plot.height()).toFloat()
@@ -1118,44 +1125,81 @@ object OmniwxWidgetData {
       canvas.drawText(value.roundToInt().toString(), 28f, yy + 8f, mutedText)
     }
 
-    val highPoints = mutableListOf<Pair<Float, Float>>()
-    val lowPoints = mutableListOf<Pair<Float, Float>>()
-    for (idx in 0 until 12) {
-      val hi = highs.getOrNull(idx)
-      val lo = lows.getOrNull(idx)
-      if (hi != null && hi.isFinite()) {
-        highPoints += x(idx) to y(hi)
-      }
-      if (lo != null && lo.isFinite()) {
-        lowPoints += x(idx) to y(lo)
-      }
+    val monthMidpoints = intArrayOf(15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349)
+    fun normalAt(monthly: List<Double?>, dayOfYear: Int): Double? {
+      if (monthly.size < 12) return null
+      val before = monthMidpoints.indexOfLast { it <= dayOfYear }
+      val leftIndex = if (before < 0) 11 else before
+      val rightIndex = (leftIndex + 1) % 12
+      val leftDay = if (leftIndex == 11 && before < 0) monthMidpoints[11] - 365 else monthMidpoints[leftIndex]
+      val rightDay = if (rightIndex == 0) monthMidpoints[0] + 365 else monthMidpoints[rightIndex]
+      // January is bracketed by the prior December anchor (-16) and the
+      // current January anchor (15); December is bracketed by 349 and 380.
+      val adjustedDay = dayOfYear
+      val left = monthly[leftIndex]?.takeIf(Double::isFinite) ?: return null
+      val right = monthly[rightIndex]?.takeIf(Double::isFinite) ?: return null
+      return left + (right - left) * ((adjustedDay - leftDay).toDouble() / (rightDay - leftDay).toDouble())
     }
-    val highPath = smoothClimatePath(highPoints)
-    val lowPath = smoothClimatePath(lowPoints)
-    val bandPath = android.graphics.Path().apply {
-      highPoints.forEachIndexed { index, point ->
-        if (index == 0) moveTo(point.first, point.second) else lineTo(point.first, point.second)
+    fun normalPath(monthly: List<Double?>): android.graphics.Path {
+      val path = android.graphics.Path()
+      var open = false
+      for (dayOfYear in 1..365) {
+        val value = normalAt(monthly, dayOfYear)
+        if (value == null) {
+          open = false
+        } else if (open) {
+          path.lineTo(xForDoy(dayOfYear), y(value))
+        } else {
+          path.moveTo(xForDoy(dayOfYear), y(value))
+          open = true
+        }
       }
-      for (idx in 11 downTo 0) {
-        val lo = lows.getOrNull(idx)
-        if (lo != null && lo.isFinite()) lineTo(x(idx), y(lo))
+      return path
+    }
+    fun observedPath(series: List<Double?>): android.graphics.Path {
+      val path = android.graphics.Path()
+      var open = false
+      series.take(365).forEachIndexed { index, value ->
+        val usable = value?.takeIf(Double::isFinite)
+        if (usable == null) {
+          open = false
+        } else if (open) {
+          path.lineTo(xForDoy(index + 1), y(usable))
+        } else {
+          path.moveTo(xForDoy(index + 1), y(usable))
+          open = true
+        }
+      }
+      return path
+    }
+    val highPath = normalPath(highs)
+    val lowPath = normalPath(lows)
+    val bandPath = android.graphics.Path().apply {
+      for (dayOfYear in 1..365) {
+        normalAt(highs, dayOfYear)?.let { value ->
+          if (dayOfYear == 1) moveTo(xForDoy(dayOfYear), y(value)) else lineTo(xForDoy(dayOfYear), y(value))
+        }
+      }
+      for (dayOfYear in 365 downTo 1) {
+        normalAt(lows, dayOfYear)?.let { value -> lineTo(xForDoy(dayOfYear), y(value)) }
       }
       close()
     }
     canvas.drawPath(bandPath, bandPaint)
-    canvas.drawPath(highPath, highPaint)
-    canvas.drawPath(lowPath, lowPaint)
+    canvas.drawPath(highPath, normalHighPaint)
+    canvas.drawPath(lowPath, normalLowPaint)
+    if (priorHighs.size >= 30 && priorLows.size >= 30) {
+      canvas.drawPath(observedPath(priorHighs), priorHighPaint)
+      canvas.drawPath(observedPath(priorLows), priorLowPaint)
+    }
 
     val monthLabels = listOf("J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D")
     monthLabels.forEachIndexed { idx, label ->
-      canvas.drawText(label, x(idx) - 7f, 480f, mutedText)
+      canvas.drawText(label, xForDoy(intArrayOf(1, 32, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335)[idx]) - 7f, 480f, mutedText)
     }
 
     val cal = Calendar.getInstance()
-    val month = cal.get(Calendar.MONTH)
-    val day = cal.get(Calendar.DAY_OF_MONTH)
-    val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH).coerceAtLeast(1)
-    val todayX = x(month.coerceIn(0, 11)) + ((day - 1).toFloat() / maxDay.toFloat()) * (plot.width() / 11f)
+    val todayX = xForDoy(cal.get(Calendar.DAY_OF_YEAR).coerceAtMost(365))
     canvas.drawLine(todayX, plot.top, todayX, plot.bottom, todayPaint)
     canvas.drawCircle(todayX, plot.top + 28f, 10f, todayDot)
     // December's marker sits next to the right plot edge. Align its label
@@ -1216,7 +1260,9 @@ object OmniwxWidgetData {
 
   private fun radarSnapshotFile(context: Context, key: String): File {
     val safeKey = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
-    return File(File(context.cacheDir, "omniwx-widget-radar"), "$safeKey.png")
+    // Launcher widgets need their last valid snapshot after a process restart
+    // or cache eviction. Keep it outside cacheDir, but out of device backups.
+    return File(File(context.noBackupFilesDir, "omniwx-widget-radar"), "$safeKey.png")
   }
 
   private fun cachedRadarSnapshotBitmap(context: Context, key: String): Bitmap? {
@@ -1336,14 +1382,6 @@ object OmniwxWidgetData {
       // The tile remains geographically centered on the saved location.
       canvas.drawBitmap(centerRadarTile, null, RectF(0f, 0f, 720f, 360f), radarPaint)
 
-      val markerGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.rgb(56, 189, 248)
-        alpha = 58
-        style = Paint.Style.FILL
-      }
-      canvas.drawCircle(360f, 180f, 29f, markerGlow)
-      markerGlow.alpha = 96
-      canvas.drawCircle(360f, 180f, 20f, markerGlow)
       val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(125, 211, 252)
         style = Paint.Style.FILL
@@ -1515,17 +1553,8 @@ object OmniwxWidgetData {
   private fun latestRainViewerFrame(): WidgetRadarFrame? {
     if (OmniwxWidgetExecutor.isCancellationRequested()) return null
     return runCatching {
-      // RainViewer's public index is the shortest path to the same tile and
-      // avoids making the widget dependent on our proxy being reachable.
-      val root = fetchJsonObject("https://api.rainviewer.com/public/weather-maps.json", "OMNIwx Android Widget")
-      val frames = root.optJSONObject("radar")?.optJSONArray("past") ?: return@runCatching null
-      frames.optJSONObject(frames.length() - 1)?.let { frame ->
-        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
-          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
-        }
-      }
-    }.getOrNull() ?: runCatching {
-      // Keep the worker as a fallback for a transient public-index outage.
+      // The worker is the preferred widget boundary: it can serve a cached
+      // frame when the launcher process cannot reach RainViewer directly.
       val root = fetchJsonObject(
         "$OMNIWX_API_BASE/v1/radar/rainviewer/frames?includeNowcast=0&maxFrames=1",
         "OMNIwx Android Widget",
@@ -1536,21 +1565,38 @@ object OmniwxWidgetData {
           WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
         }
       }
+    }.getOrNull() ?: runCatching {
+      // A direct public index is only a recovery path when the worker itself
+      // is unavailable. It must never be the launcher widget's sole source.
+      val root = fetchJsonObject("https://api.rainviewer.com/public/weather-maps.json", "OMNIwx Android Widget")
+      val frames = root.optJSONObject("radar")?.optJSONArray("past") ?: return@runCatching null
+      frames.optJSONObject(frames.length() - 1)?.let { frame ->
+        frame.optLong("time", 0L).takeIf { it > 0L }?.let { timestamp ->
+          WidgetRadarFrame(timestamp, frame.optString("path", "").takeIf { it.isNotBlank() })
+        }
+      }
     }.getOrNull()
   }
 
   private fun fetchRadarTile(frame: WidgetRadarFrame, zoom: Int, tileX: Int, tileY: Int): Bitmap? {
+    // Preserve the provider frame path. Without it, timestamp-only fallback
+    // can resolve to a retired RainViewer frame and leave the widget stuck on
+    // "Radar reconnecting" even when the timeline response was valid.
+    val query = buildString {
+      append("ts=${frame.timestamp}&size=512&color=2&smooth=1&snow=1")
+      frame.path?.takeIf { Regex("^/v2/radar/[A-Za-z0-9_-]+$").matches(it) }?.let { path ->
+        append("&path=${Uri.encode(path)}")
+      }
+    }
+    val workerUrl = "$OMNIWX_API_BASE/v1/radar/rainviewer/tiles/$zoom/$tileX/$tileY.png?$query"
+    fetchBitmap(workerUrl, timeoutMs = 5000)?.let { return it }
+
     val path = frame.path?.takeIf { Regex("^/v2/radar/[A-Za-z0-9_-]+$").matches(it) }
     if (path != null) {
       val directUrl = "https://tilecache.rainviewer.com$path/512/$zoom/$tileX/$tileY/2/1_1.png"
-      fetchBitmap(directUrl, timeoutMs = 5000)?.let { return it }
+      fetchBitmap(directUrl, timeoutMs = 3500)?.let { return it }
     }
-
-    // A valid timestamp still lets the proxy supply a tile if RainViewer is
-    // briefly unreachable from the launcher process.
-    val query = "ts=${frame.timestamp}&size=512&color=2&smooth=1&snow=1"
-    val workerUrl = "$OMNIWX_API_BASE/v1/radar/rainviewer/tiles/$zoom/$tileX/$tileY.png?$query"
-    return fetchBitmap(workerUrl, timeoutMs = 3500)
+    return null
   }
 
   private fun radarAgeLabel(timestamp: Long): String {
@@ -2115,6 +2161,7 @@ private fun climoFromJson(place: WidgetPlace, root: JSONObject): WidgetClimatolo
 
   val station = root.optJSONObject("station")
   val stationName = station?.optString("name", "")?.ifBlank { null } ?: "Nearest climate station"
+  val lastYear = root.optJSONObject("lastYear")
   return WidgetClimatology(
     place = place,
     stationName = stationName,
@@ -2124,6 +2171,8 @@ private fun climoFromJson(place: WidgetPlace, root: JSONObject): WidgetClimatolo
     annualPrecipIn = annualPrecip,
     monthlyHighsF = monthlyHighs,
     monthlyLowsF = monthlyLows,
+    lastYearHighsF = lastYear?.optNullableDoubles("tmaxF") ?: emptyList(),
+    lastYearLowsF = lastYear?.optNullableDoubles("tminF") ?: emptyList(),
     recordHighF = null,
     recordHighYear = null,
     recordLowF = null,
@@ -2287,6 +2336,11 @@ private fun JSONArray?.widgetDoubles(start: Int = 0, limit: Int): List<Double> {
   return (start.coerceIn(0, length()) until min(length(), start.coerceAtLeast(0) + limit)).mapNotNull { index ->
     optDouble(index, Double.NaN).takeIf(Double::isFinite)
   }
+}
+
+private fun JSONObject.optNullableDoubles(name: String): List<Double?> {
+  val values = optJSONArray(name) ?: return emptyList()
+  return List(values.length()) { index -> values.optNullableDouble(index) }
 }
 
 private fun JSONArray?.widgetStrings(limit: Int): List<String> {

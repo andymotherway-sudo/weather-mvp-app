@@ -47,6 +47,18 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(widgetData, /hourlyTimes: List<String>/);
   assert.match(widgetData, /hourlyLabel\(weather\?\.hourlyTimes/);
   assert.match(widgetData, /smoothClimatePath/);
+  assert.match(widgetData, /lastYearHighsF: List<Double\?>/);
+  assert.match(widgetData, /lastYearLowsF: List<Double\?>/);
+  assert.match(widgetData, /fun normalAt\(monthly: List<Double\?>, dayOfYear: Int\)/);
+  assert.match(widgetData, /if \(priorHighs\.size >= 30 && priorLows\.size >= 30\)/);
+  assert.match(widgetData, /context\.noBackupFilesDir/);
+  assert.match(widgetData, /&path=\$\{Uri\.encode\(path\)\}/);
+  assert.match(widgetData, /The worker is the preferred widget boundary/);
+  const activeRadarRenderer = widgetData.slice(
+    widgetData.indexOf('private fun fetchRadarTileComposite'),
+    widgetData.indexOf('private fun readCachedWeatherPlace'),
+  );
+  assert.doesNotMatch(activeRadarRenderer, /drawCircle\(360f, 180f, 29f/);
 });
 
 test('aviation widget pins are durable and independent of one another', async () => {

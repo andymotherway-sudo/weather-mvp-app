@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.327` |
-| Android version code | `10345` |
-| Scope | Refreshes the Android widget catalog with Tides and representative previews, durable independent Aviation field and route pins, better radar/widget recovery, a smoother Almanac graph, and night-aware condition glyphs. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.328` |
+| Android version code | `10346` |
+| Scope | Makes the Current + Radar widget use the managed radar path with durable last-valid snapshots and no decorative rings. Makes the large Almanac widget use daily-interpolated normals and real cached prior-year traces when available. Includes the product-readiness baseline reconciliation. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.327-10345.aab` |
-| Built | 2026-12-10 06:00:49 MST |
-| Size | 171,723,522 bytes |
-| SHA-256 | `57DB4A51B2F8518996E0C1A94464155404F3112BBEFAA3449F5F9B2F559E14AF` |
+| Handoff copy | `builds/omniwx-alpha-1.1.328-10346.aab` |
+| Built | 2026-12-10 07:43:52 MST |
+| Size | 171724942 bytes |
+| SHA-256 | `D822ADD696B6683EAD8F5D131EC49241A93A0AE1AD62784DF0E1A5EF46081450` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,30 +20,31 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Widgets now include Tides, more representative launcher previews, durable
-Airport Board and Route Briefing pins, and more resilient refresh behavior.
-Current-condition widgets use moon glyphs at night. No billing or subscription
-changes.
+Current + Radar now prefers the managed radar snapshot path, retains the last
+valid image after launcher cache eviction, and has no decorative radar rings.
+The large Almanac widget follows the app's daily normal curve and shows
+prior-year traces only when real cached data is available. No billing or
+subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Android widgets with tide predictions, durable aviation favorites,
-more reliable refresh behavior, clearer previews, smoother climate graphs, and
-night-aware weather icons.
+Improved Current + Radar recovery and Almanac charts. Radar widgets now retain
+the last valid snapshot, and climate charts use daily normal curves with real
+prior-year data when available.
 
 ### Internal Test Focus
 
-1. Add Tides, Airport Board, Route Briefing, Current, and Current + Radar
-   widgets from the launcher picker. Verify each preview and supported resize
-   state stays valid.
-2. Save a favorite airport and route in Aviation, then browse other fields and
-   routes. Their widgets must retain their independent pins after reopening the
-   app and after a launcher refresh.
-3. At night, confirm a clear or partly cloudy Current widget shows a moon-based
-   glyph rather than a sun. Confirm daytime refresh changes it back.
-4. Refresh the Current + Radar widget during an outage and after recovery. It
-   must retain useful cached weather or show an explicit recovery state rather
-   than Android's generic unavailable placeholder.
+1. Add Current + Radar at 4x2 and 4x4. Confirm a fresh radar snapshot loads
+   through the OMNIwx worker and contains no decorative rings.
+2. Turn off network access after a successful radar render, then resize,
+   reboot, and refresh the launcher. Confirm the last valid snapshot remains
+   visible with honest stale/recovery copy instead of Android's unavailable
+   placeholder.
+3. Add the 4x4 Almanac widget after opening Almanac once. Confirm the normal
+   range follows the app chart and that red/blue traces appear only when
+   cached prior-year data is available.
+4. Verify the December Today indicator remains fully visible and every widget
+   can be added and resized on the target launcher.
 
 ### Scope Notes
 

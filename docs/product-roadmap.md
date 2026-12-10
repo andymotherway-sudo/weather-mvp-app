@@ -11,6 +11,108 @@ The primary lenses are Land, Hourly, Almanac, Maps, Space, Nautical, Aviation,
 Extremes, and wxLearn. Native companion surfaces are Android widgets, Android
 Auto, and exported MP4 weather loops.
 
+## Phase 1 Baseline Reconciliation - December 2026
+
+This is the current product baseline at `baff033` (release 1.1.327). It
+reconciles the feature guide, architecture, radar operations, quality/release,
+and commercial/privacy documents with the shipped application, native Android
+surfaces, worker contracts, and repository regression checks. The former
+standalone audit categories are intentionally maintained through those living
+documents, not separate competing plans.
+
+"Tested" below means a repository contract or unit test exists. It does not
+mean device-validated: launcher widgets, Android Auto, map gestures, large
+font scaling, and visual radar fidelity still require the device evidence in
+`release-and-quality.md`.
+
+| Domain | Current state | Reconciled live baseline | Remaining readiness work |
+| --- | --- | --- | --- |
+| Land and Hourly | 1. Implemented and tested; 2. acceptance pending | Current conditions, daily outlook, 15-day forecast, 24-72 hour forecast, wxLab detail, saved places, units, and source/freshness states are implemented. Derived sky-data contracts are covered. | Verify live-source consistency, empty/stale states, overnight glyphs, large font scale, and current-vs-forecast wording on representative Android devices. |
+| Almanac | 2. Implemented but acceptance pending | Day selection, climate normals, nearby records, archive-grid context, forecast comparison, and explicit unavailable copy are implemented. | Validate record-token expiry/renewal behavior, source labeling, chart readability, and the widget's today indicator on devices. |
+| Maps and Storm Scope | 1. Implemented and tested; 2. acceptance pending; 5. operational specialist radar blocked | Explore, Animate, and Inspect views; layers; station/product selection; frame timelines; cached fallbacks; and non-forcing camera contracts exist. Map-camera contract tests protect against forced zoom/centering. | Prove pinch/zoom, selection, playback, and provenance on hardware. Production owned MRMS/Level III ingestion remains gated by source rights, artifacts, retention, telemetry, costs, and health checks. |
+| Marine | 3. Partially implemented | Marine observations, tides, bulletins, nautical context, and the native tide widget are present. | Replace the placeholder marine forecast hook with a licensed, normalized wind/wave/current data contract before claiming a PredictWind-style marine weather window or routing decision support. |
+| Aviation | 2. Implemented but acceptance pending | Airport and route briefing surfaces, decoded/raw METAR and TAF, advisory overlays, aviation map filters, saved airport/route widget state, and explicit supplemental-use copy are implemented. | Device-validate slow/failed airport loads, long reports, route persistence, and widget recovery. Official operational briefing, NOTAM/TFR, and flight-planning integrations are not implemented and need separate provider, safety, and commercial review. |
+| Astronomy | 2. Implemented but acceptance pending | Astronomy timeline, darkness and moon context, location-aware calculations, Astro Map, and forecast-backed observation guidance are implemented. | Validate point/time selection away from the saved location, missing/stale data, and map readability. Multi-location comparison and smoke/seeing data are not implemented. |
+| Solar and Space Weather | 1. Implemented and tested; 2. acceptance pending | Solar/space summaries, event context, Mars content, freshness states, and derived Sky Score safeguards are implemented. Sky-score contracts reject missing cloud profiles and block unsuitable precipitation/overcast conditions. | Device-validate provider failures, freshness labeling, widget recovery, and scientific copy; do not market a derived observing score as direct astronomical seeing. |
+| Extremes | 2. Implemented but acceptance pending | Land, marine, and space rankings with location/station context and map destinations are implemented. | Confirm every destination preserves the user's camera state, exposes the selected item without synthetic detail, and remains readable with sparse or stale networks. |
+| wxLearn | 1. Implemented and tested | wxLearn remains integrated; the searchable, expandable 13-chapter "Explore OMNIwx" handbook has stable IDs, related-topic links, screen links where supported, and no tutorial screenshots. | Device-validate search, deep links, first-open prompt, small screens, and large font scaling. Maintain its content whenever a user-facing feature changes. |
+| Android widgets and Android Auto | 1. Implemented and tested; 2. acceptance pending | Native current, radar, almanac/climate, sky, space, tide, airport, and route widgets share bounded cache/lifecycle infrastructure; independent aviation pins persist. Android Auto weather/radar surfaces and unavailable states are implemented. | Validate add/resize/reboot/network-recovery behavior for every widget and Auto. Remove any presentation that could make decorative radar rings appear to be observed precipitation before treating Auto radar as release-ready. |
+
+### What Is Actually Missing
+
+The following are genuine product gaps for the target of approximately 60-80%
+of common weather workflows represented by RadarScope, PredictWind, ForeFlight
+weather tools, and Astrospheric. The target is a workflow comparison, not a
+claim of operational equivalence with those products.
+
+- **Marine decision support:** a real forecast provider and normalized
+  time-series contract for wind, waves, swell, currents, source, and freshness.
+  The current marine forecast hook is explicitly a placeholder.
+- **Operational radar depth:** owned MRMS/Level III production ingestion and
+  its operating controls. Existing consumer radar/map workflows are a
+  foundation, but specialist workflow parity cannot be claimed while the
+  pipeline is gated.
+- **Aviation operational scope:** official briefing, NOTAM/TFR, and regulated
+  flight-planning integrations are not available. Current airport, route, and
+  advisory views remain supplemental weather awareness.
+- **Astronomy planning depth:** bounded saved-place comparison and a clearly
+  sourced smoke/seeing input are not available. Existing Sky Score remains a
+  single-location, derived planning aid.
+
+The following are defects or acceptance gaps, not new product initiatives:
+
+- Real-device radar resilience, cached fallback, map gesture/camera behavior,
+  widget add/resize/reboot recovery, and Android Auto behavior.
+- Airport-load latency/failure handling, stale/unavailable transparency, and
+  preservation of saved airport and route pins.
+- No synthetic visual element may look like observed radar. A visible Auto
+  radar-ring overlay is therefore a correctness issue, not a feature.
+
+The following are visual or usability improvements, not feature-gap claims:
+
+- Small-screen and large-font clipping, widget-picker preview fidelity,
+  overnight weather glyph accuracy, chart labels, and concise report summaries.
+
+The following are commercial launch requirements, not implementation work to
+silently activate:
+
+- Data rights and attribution, recurring cost budgets, health/usage telemetry,
+  credential rotation, privacy/support materials, and an explicit approval
+  before publishers, subscriptions, infrastructure limits, or production
+  migrations change.
+
+### Prioritized, Dependency-Aware Execution Checklist
+
+Each work package is intentionally small enough to test and approve on its own.
+Later packages do not authorize work in earlier packages or any production
+activation.
+
+| Order | Work package | Dependencies | Completion evidence |
+| --- | --- | --- | --- |
+| P0-A | Device acceptance baseline for Maps, Land/Hourly, Almanac, Widgets, and Auto | Current signed candidate; representative Samsung/Android Auto hardware; controlled online/offline states | Screenshots and a pass/fail matrix for zoom/pinch, camera preservation, radar freshness, text scaling, add/resize/reboot, and Auto unavailable behavior. |
+| P0-B | Correct confirmed fidelity and recovery defects | P0-A reproduction evidence; existing shared status/cache components | Regression tests for each defect plus device proof that no radar decoration appears observational, no destination forces a camera, and recovery keeps the last valid data honest. |
+| P0-C | Specialty acceptance sweep | P0-A test harness and populated/loading/stale/unavailable fixtures | Aviation long-report and airport-latency evidence; marine source/age states; Astro Map point/time choices; solar/space provider failure and widget recovery. |
+| P1-D | Marine forecast data-contract discovery | Provider rights, cost ceiling, sample payloads, scientific-field definitions | Written provider comparison, normalized contract, TTL/freshness/missing-data policy, and a prototype test fixture. Do not build a PredictWind-style surface before this is approved. |
+| P1-E | Aviation reliability and scope decision | P0-C findings; saved-pin persistence contract; provider/safety review for any new data class | Existing airport/route workflow device proof, followed by a separate approved decision on whether official briefing or NOTAM/TFR integrations are in scope. |
+| P1-F | Astronomy planning discovery | P0-C findings; bounded multi-location cache policy; any smoke-provider licensing | Single-location explanation remains correct; approved design for saved-place comparison, with smoke/seeing explicitly unavailable until sourced. |
+| P2-G | Advanced Storm Scope operational decision | P0-A/B evidence plus `radar-operations.md` gates | A go/no-go record for owned MRMS/Level III ingestion covering rights, artifacts, retention, cleanup, storage/cost ceilings, telemetry, health, and device animation evidence. |
+| P2-H | Commercial launch gate | All applicable feature packages; `commercial-and-privacy.md` preflight | Attribution, privacy/support, cost, security, and release evidence complete. Publisher, subscription, infrastructure, and migration actions remain explicit approval-only operations. |
+
+### Outdated Planning Assumptions Reconciled
+
+- The earlier roadmap wording treated map camera preservation, widgets, Auto,
+  wxLearn, and the principal specialty screens as future outcomes. Their
+  implementation now exists; their correct status is **implemented with device
+  acceptance pending**, not unbuilt.
+- The Phase 5 and Phase 6 validation lists remain current, but now serve as
+  P0-A and P0-C acceptance criteria rather than general future aspirations.
+- Platform wording that implies every 2x2 widget must exist is superseded by
+  the current product decision to keep only useful launcher surfaces. Widget
+  usefulness, data fidelity, and resize resilience take precedence over catalog
+  count.
+- Phase 7 remains discovery work. It must not be presented as shipped product
+  capability until its data contracts and operating gates are complete.
+
 ## Active Priorities
 
 | Priority | Outcome | Completion evidence |
