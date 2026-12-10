@@ -27,6 +27,14 @@ abstract class OmniwxAsyncWidgetProvider : AppWidgetProvider() {
     val mustPublishLayout =
       intent.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE ||
         intent.action == AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED
+    if (mustPublishLayout) {
+      // Launchers bind a new widget while this broadcast is active.  Deferring
+      // the framework callback makes Samsung's host reject the provider before
+      // its first RemoteViews tree arrives, resulting in "Couldn't add widget".
+      // Providers still schedule their network hydration separately.
+      super.onReceive(context, intent)
+      return
+    }
     if (!mustPublishLayout && OmniwxWidgetRuntime.isAppVisible(context)) {
       OmniwxWidgetExecutor.cancelPendingWork()
       OmniwxWidgetScheduler.schedule(context)

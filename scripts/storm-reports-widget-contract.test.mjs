@@ -22,6 +22,7 @@ test('widget lifecycle updates are never deferred while the app is foregrounded'
   ]);
 
   assert.match(baseProvider, /Never suppress it while OMNIwx is visible/);
+  assert.match(baseProvider, /if \(mustPublishLayout\) \{[\s\S]*super\.onReceive\(context, intent\)[\s\S]*return/);
   assert.match(baseProvider, /if \(!mustPublishLayout && OmniwxWidgetRuntime\.isAppVisible\(context\)\)/);
   assert.match(spaceProvider, /manager\.updateAppWidget\(id, views\(context, null\)\)/);
   assert.match(spaceProvider, /override fun onAppWidgetOptionsChanged/);
@@ -41,6 +42,8 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(manifest, /OmniwxTidesWidgetProvider/);
   assert.match(refresh, /OmniwxTidesWidgetProvider::class\.java/);
   assert.doesNotMatch(radar, /if \(OmniwxWidgetRuntime\.isAppVisible\(context\)\) return/);
+  assert.match(radar, /loading = true,[\s\S]*includeVisualBitmaps = false/);
+  assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
   assert.match(nautical, /syncNativeMarineTideStation/);

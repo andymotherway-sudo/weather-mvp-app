@@ -24,6 +24,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
           place,
           weather = null,
           loading = true,
+          includeVisualBitmaps = false,
           sizeClass = appWidgetManager.omniwxWidgetSizeClass(id),
         ),
       )
@@ -59,6 +60,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
     weather: WidgetWeather?,
     loading: Boolean,
     weatherError: String? = null,
+    includeVisualBitmaps: Boolean = true,
     sizeClass: OmniwxWidgetSizeClass = OmniwxWidgetSizeClass.STANDARD,
   ): RemoteViews {
     // A 4x2 launcher slot needs a horizontal dashboard, while the tall layout
@@ -85,10 +87,13 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         setTextViewText(R.id.widget_high, "High --")
         setTextViewText(R.id.widget_wind, "Wind --  Dew --")
         setTextViewText(R.id.widget_footer, "Radar snapshot pending")
-        setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(-1))
-        // Resize callbacks must publish immediately. Reuse a persisted image
-        // when possible and let the following refresh replace it with live data.
-        setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, place, null, allowNetwork = false))
+        // Keep the initial add/resize transaction text-only. Visual bitmaps are
+        // delivered after the host accepts this RemoteViews tree, avoiding
+        // launcher-specific binder failures during widget placement.
+        if (includeVisualBitmaps) {
+          setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(-1))
+          setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, place, null, allowNetwork = false))
+        }
         return@apply
       }
       if (weather == null) {
@@ -139,7 +144,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
     val sizeClass = appWidgetManager.omniwxWidgetSizeClass(appWidgetId)
     appWidgetManager.updateAppWidget(
       appWidgetId,
-      buildViews(context, place, weather = null, loading = true, sizeClass = sizeClass),
+      buildViews(context, place, weather = null, loading = true, includeVisualBitmaps = false, sizeClass = sizeClass),
     )
     OmniwxWidgetScheduler.schedule(context)
     refreshWidgets(context, appWidgetManager, intArrayOf(appWidgetId))
