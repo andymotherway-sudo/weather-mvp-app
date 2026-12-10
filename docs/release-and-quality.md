@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.325` |
-| Android version code | `10343` |
-| Scope | Maps no longer recenter or force zoom after navigation or selection. The optional first-launch Explore OMNIwx prompt is available. Storm reports are honest about sparse source records, and widget add/resize lifecycle handling is more resilient. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.326` |
+| Android version code | `10344` |
+| Scope | Removes the unused Data Sync foreground-service permission. User-initiated weather-animation MP4 export retains the Media Processing foreground service and its visible progress notification. Adds NOAA credential health and recovery requirements to the release plan. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.325-10343.aab` |
-| Built | `2026-12-07 18:13:58 MST` |
-| Size | `171,718,794 bytes` |
-| SHA-256 | `213CD12ADE07D3F0EE0365819A017F035D626826A364DBFA6BD5CBC9A8D4D4B6` |
+| Handoff copy | `builds/omniwx-alpha-1.1.326-10344.aab` |
+| Built | `2026-12-09 20:56:25 MST` |
+| Size | `171,718,797 bytes` |
+| SHA-256 | `49E9ECD3EABB2C13F08E54573E4B2A0AF0E6E59B24797E16769DD7580C3D9000` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,33 +20,40 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Maps no longer recenter or force zoom after navigation or selection. Storm
-reports now distinguish sparse source records, and widgets add or resize more
-reliably. New users can optionally open the Explore OMNIwx guide on first
-launch. No billing or subscription changes.
+Android foreground-service declarations now match the user-initiated weather
+animation export. NOAA daily-record credential monitoring and recovery are part
+of the release plan. No billing or subscription changes.
 
-### Store-Facing Notes (233 characters)
+### Store-Facing Notes (146 characters)
 
-Maps no longer recenter or force zoom after navigation or selection. Storm
-reports clearly distinguish sparse source records, widgets add and resize more
-reliably, and new users can optionally open the Explore OMNIwx guide at launch.
+Improved Android compatibility for user-initiated weather animation exports and
+strengthened operational checks protecting Almanac climate records.
 
 ### Internal Test Focus
 
-1. On first launch, verify the optional Explore OMNIwx prompt opens the handbook
-   and that declining it does not block normal app use.
-2. Pan and zoom Maps, then open an Extreme, buoy, cluster, and Astro context.
-   None may recenter or change zoom; only Locate and explicit zoom controls may.
-3. Inspect storm reports that contain both full and sparse NWS records. Sparse
-   records must say when no location, magnitude, or narrative was published.
-4. Add and resize Space Weather and other widgets while OMNIwx is foregrounded.
-   The launcher must receive a valid placeholder rather than "Couldn't add widget".
+1. Verify the release manifest declares `FOREGROUND_SERVICE_MEDIA_PROCESSING`
+   but not `FOREGROUND_SERVICE_DATA_SYNC`.
+2. Start a user-requested weather animation export, background the app, and
+   confirm the visible progress notification remains until it succeeds, fails,
+   or is cancelled.
+3. Confirm normal widget refresh and Android Auto behavior without a Data Sync
+   foreground service.
+4. Verify the authenticated production NCEI probe succeeds, then retry Almanac
+   daily records on a device.
 
 ### Scope Notes
 
 - MRMS and Level III scheduled writes require explicit repository flags and a
   future epoch expiry; after expiry the workflows are invoked but publish
   nothing. See `docs/radar-operations.md`.
+- NOAA CDO daily-record access depends on the production Worker secret
+  `NOAA_NCEI_TOKEN`. NOAA does not publish a fixed token-expiration interval,
+  so maintain availability with a daily authenticated production probe of a
+  small NCEI endpoint and alert on `401`, `403`, or an upstream invalid-token
+  response. Verify that the secret is configured monthly, retain access to the
+  token-owner mailbox, and perform a quarterly manual records check. On a
+  failure, request or resend the NOAA token, update the production Worker
+  secret, and rerun the production probe before declaring recovery.
 - This candidate contains no billing, entitlement, or subscription change.
 - Play upload and production promotion remain separate approval gates.
 
@@ -63,13 +70,17 @@ reliably, and new users can optionally open the Explore OMNIwx guide at launch.
    operational documentation when behavior or policy changes. Prepare the
    store-facing release notes as a separate concise summary of no more than
    400 characters.
-5. Run TypeScript, lint, and Android release compilation. Build the signed AAB
+5. For releases that affect Almanac, NOAA proxying, or Worker secrets, verify
+   the authenticated production NCEI probe before release. A `401`, `403`, or
+   invalid-token response blocks release until the Worker secret is renewed and
+   the probe succeeds.
+6. Run TypeScript, lint, and Android release compilation. Build the signed AAB
    through the production build command. It must force a fresh package, verify
    the canonical AAB timestamp, and copy the exact binary to the versioned
    `builds/` handoff path.
-6. Capture the AAB path, timestamp, size, SHA-256, version, version code, and
+7. Capture the AAB path, timestamp, size, SHA-256, version, version code, and
    the exact tests performed.
-7. Upload only after the evidence is reviewed. Install on a real device and
+8. Upload only after the evidence is reviewed. Install on a real device and
    complete the relevant acceptance checks before promoting a track.
 
 ## Device Acceptance
@@ -91,5 +102,8 @@ reliably, and new users can optionally open the Explore OMNIwx guide at launch.
   radar ingestion without explicit approval.
 - A release change must not silently change provider usage, operational cost,
   entitlement behavior, or privacy handling.
+- Do not rely on calendar-only token rotation. Provider credentials need a
+  production health probe, alerting, a recovery runbook, and an accountable
+  token-owner mailbox.
 - Keep release notes short, factual, and user-facing; keep operational evidence
   in this document.
