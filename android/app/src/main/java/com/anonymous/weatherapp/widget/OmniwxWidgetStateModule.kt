@@ -121,6 +121,7 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         lon = readDouble(airport, "lon"),
         savedAtMs = readDouble(airport, "savedAt").takeIf { it.isFinite() }?.toLong(),
       )
+      OmniwxWidgetRefreshReceiver.refreshAviationWidgets(reactContext.applicationContext)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("E_WIDGET_AIRPORT", e)
@@ -148,6 +149,7 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         pirep = counts?.let { readCount(it, "pirep") } ?: 0,
         savedAtMs = readDouble(route, "savedAt").takeIf { it.isFinite() }?.toLong(),
       )
+      OmniwxWidgetRefreshReceiver.refreshAviationWidgets(reactContext.applicationContext)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("E_WIDGET_ROUTE", e)

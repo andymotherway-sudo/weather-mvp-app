@@ -29,12 +29,20 @@ const nativeWidgetState = NativeModules.OmniwxWidgetState as NativeWidgetStateMo
 
 // Keep aviation pins in native atomic storage. Launcher widgets run in a
 // separate process and must not depend on AsyncStorage's SQLite schema.
-export function syncNativeAviationAirport(airport: NativeAviationAirport) {
-  if (Platform.OS !== 'android') return;
-  nativeWidgetState?.updateAviationAirport?.(airport).catch(() => {});
+export async function syncNativeAviationAirport(airport: NativeAviationAirport) {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return (await nativeWidgetState?.updateAviationAirport?.(airport)) ?? false;
+  } catch {
+    return false;
+  }
 }
 
-export function syncNativeAviationRoute(route: NativeAviationRoute) {
-  if (Platform.OS !== 'android') return;
-  nativeWidgetState?.updateAviationRoute?.(route).catch(() => {});
+export async function syncNativeAviationRoute(route: NativeAviationRoute) {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return (await nativeWidgetState?.updateAviationRoute?.(route)) ?? false;
+  } catch {
+    return false;
+  }
 }

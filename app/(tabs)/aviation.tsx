@@ -677,7 +677,7 @@ async function saveAviationWidgetStation(stop: Stop) {
     lon: stop.lon,
     savedAt: Date.now(),
   };
-  syncNativeAviationAirport(payload);
+  await syncNativeAviationAirport(payload);
   try {
     // Keep the legacy key during migration so older installed binaries retain
     // their configured field until they receive the native widget-state update.
@@ -719,7 +719,7 @@ async function saveAviationWidgetRoute(flight: Flight) {
       : null,
     savedAt: Date.now(),
   };
-  syncNativeAviationRoute(payload);
+  await syncNativeAviationRoute(payload);
   try {
     await AsyncStorage.setItem(AVIATION_WIDGET_SELECTION_KEY, JSON.stringify(payload));
   } catch {}
@@ -1366,10 +1366,10 @@ function CompactRouteForm(props: {
           <TextInput value={departureLabel(props.departureOffsetMin)} editable={false} style={[s.input, s.lockedInput]} />
         </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.chipRow}>
+      <View style={s.segmentRow}>
         {CRUISE_LEVELS.map((level) => <Seg key={level.feet} onPress={() => props.onCruiseChange(level.feet)} active={props.cruiseAltitudeFt === level.feet} label={level.label} />)}
-      </ScrollView>
-      <View style={s.learnRow}>
+      </View>
+      <View style={s.segmentRow}>
         {DEPARTURE_OFFSETS.map((option) => <Seg key={option.minutes} onPress={() => props.onDepartureChange(option.minutes)} active={props.departureOffsetMin === option.minutes} label={option.label} />)}
       </View>
       <View style={s.actions}><Primary onPress={props.onAnalyze} label="Analyze Route" loading={props.loading} /><Secondary onPress={props.onOpenMap} label="Open Map" /></View>
@@ -1592,6 +1592,7 @@ const s = StyleSheet.create({
   secondary: { minHeight: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.05)', paddingHorizontal: 14 },
   secondaryText: { color: 'white', fontWeight: '800', fontSize: 13 },
   chipRow: { flexDirection: 'row', gap: 8, paddingRight: 8 },
+  segmentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   learnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   learn: { paddingVertical: 7, paddingHorizontal: 10, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)', backgroundColor: 'rgba(255,255,255,0.06)' },
   learnText: { color: 'rgba(255,255,255,0.82)', fontWeight: '800', fontSize: 12 },

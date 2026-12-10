@@ -73,12 +73,15 @@ test('aviation widget pins are durable and independent of one another', async ()
 
   assert.match(aviation, /syncNativeAviationAirport/);
   assert.match(aviation, /syncNativeAviationRoute/);
+  assert.match(aviation, /await syncNativeAviationRoute\(payload\)/);
+  assert.match(aviation, /<View style=\{s\.segmentRow\}>/);
   const loadStation = aviation.slice(aviation.indexOf('const loadStation'), aviation.indexOf('useEffect(() =>', aviation.indexOf('const loadStation')));
   const analyzeFlight = aviation.slice(aviation.indexOf('const analyzeFlight'), aviation.indexOf('const routeLine', aviation.indexOf('const analyzeFlight')));
   assert.doesNotMatch(loadStation, /saveAviationWidgetStation/);
   assert.doesNotMatch(analyzeFlight, /saveAviationWidgetRoute/);
   assert.match(bridge, /fun updateAviationAirport/);
   assert.match(bridge, /fun updateAviationRoute/);
+  assert.match(bridge, /OmniwxWidgetRefreshReceiver\.refreshAviationWidgets/);
   assert.match(widgetData, /ACTIVE_AVIATION_AIRPORT_JSON/);
   assert.match(widgetData, /ACTIVE_AVIATION_ROUTE_JSON/);
   assert.match(widgetData, /if \(selectedStation != null\)/);

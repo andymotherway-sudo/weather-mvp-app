@@ -97,6 +97,20 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       return hasInstalledWidgets(context, manager)
     }
 
+    // Native state updates happen while the app is visible, when the normal
+    // background fan-out intentionally defers work. Refresh aviation widgets
+    // directly so a user-confirmed airport or route pin is visible at once.
+    fun refreshAviationWidgets(context: Context) {
+      val manager = AppWidgetManager.getInstance(context)
+      listOf(
+        OmniwxAirportBoardWidgetProvider::class.java,
+        OmniwxRouteBriefingWidgetProvider::class.java,
+      ).forEach { providerClass ->
+        val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
+        if (ids.isNotEmpty()) providerClass.getDeclaredConstructor().newInstance().onUpdate(context, manager, ids)
+      }
+    }
+
     private fun hasInstalledWidgets(context: Context, manager: AppWidgetManager): Boolean {
       return providers.any { providerClass ->
         manager.getAppWidgetIds(ComponentName(context, providerClass)).isNotEmpty()
