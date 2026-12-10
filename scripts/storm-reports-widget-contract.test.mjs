@@ -46,6 +46,7 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
+  assert.match(refresh, /fun refreshTidesWidget/);
   assert.match(nautical, /syncNativeMarineTideStation/);
   assert.match(widgetData, /hourlyTimes: List<String>/);
   assert.match(widgetData, /hourlyLabel\(weather\?\.hourlyTimes/);
@@ -82,6 +83,7 @@ test('aviation widget pins are durable and independent of one another', async ()
   assert.match(bridge, /fun updateAviationAirport/);
   assert.match(bridge, /fun updateAviationRoute/);
   assert.match(bridge, /OmniwxWidgetRefreshReceiver\.refreshAviationWidgets/);
+  assert.match(bridge, /OmniwxWidgetRefreshReceiver\.refreshTidesWidget/);
   assert.match(widgetData, /ACTIVE_AVIATION_AIRPORT_JSON/);
   assert.match(widgetData, /ACTIVE_AVIATION_ROUTE_JSON/);
   assert.match(widgetData, /if \(selectedStation != null\)/);

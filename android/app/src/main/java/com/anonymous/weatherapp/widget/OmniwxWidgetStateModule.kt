@@ -99,6 +99,7 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         return
       }
       OmniwxWidgetData.saveTideStation(reactContext, id, name, enabled)
+      OmniwxWidgetRefreshReceiver.refreshTidesWidget(reactContext.applicationContext)
       promise.resolve(true)
     } catch (e: Exception) {
       promise.reject("E_WIDGET_TIDES", e)

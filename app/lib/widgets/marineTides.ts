@@ -14,7 +14,11 @@ const nativeWidgetState = NativeModules.OmniwxWidgetState as NativeWidgetStateMo
 
 // Widgets run outside React Native, so mirror the user-selected tide station
 // when Nautical changes rather than guessing from the land-weather location.
-export function syncNativeMarineTideStation(station: NativeTideStation) {
-  if (Platform.OS !== 'android') return;
-  nativeWidgetState?.updateMarineTideStation?.(station).catch(() => {});
+export async function syncNativeMarineTideStation(station: NativeTideStation) {
+  if (Platform.OS !== 'android') return false;
+  try {
+    return (await nativeWidgetState?.updateMarineTideStation?.(station)) ?? false;
+  } catch {
+    return false;
+  }
 }

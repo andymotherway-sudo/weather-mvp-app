@@ -111,6 +111,12 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       }
     }
 
+    fun refreshTidesWidget(context: Context) {
+      val manager = AppWidgetManager.getInstance(context)
+      val ids = manager.getAppWidgetIds(ComponentName(context, OmniwxTidesWidgetProvider::class.java))
+      if (ids.isNotEmpty()) OmniwxTidesWidgetProvider().onUpdate(context, manager, ids)
+    }
+
     private fun hasInstalledWidgets(context: Context, manager: AppWidgetManager): Boolean {
       return providers.any { providerClass ->
         manager.getAppWidgetIds(ComponentName(context, providerClass)).isNotEmpty()
