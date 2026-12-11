@@ -90,12 +90,15 @@ test('aviation widget pins are durable and independent of one another', async ()
   assert.match(widgetData, /Saved route retained\. Open Aviation and analyze it again/);
 });
 
-test('current widgets use the forecast day-night signal for weather glyphs', async () => {
-  const [worker, widgetData, currentWidget, radarWidget] = await Promise.all([
+test('current widgets use the forecast day-night signal and graph-capable hourly data', async () => {
+  const [worker, widgetData, currentWidget, radarWidget, currentInfo, land, widgetBridge] = await Promise.all([
     readSource('omniwx-api/src/index.ts'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxWidgetData.kt'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxCurrentWidgetProvider.kt'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxCurrentRadarWidgetProvider.kt'),
+    readSource('android/app/src/main/res/xml/omniwx_widget_current_info.xml'),
+    readSource('app/(tabs)/index.tsx'),
+    readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxWidgetStateModule.kt'),
   ]);
 
   assert.match(worker, /"is_day"/);
@@ -104,4 +107,12 @@ test('current widgets use the forecast day-night signal for weather glyphs', asy
   assert.match(widgetData, /if \(night\) drawMoon/);
   assert.match(currentWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay\)/);
   assert.match(radarWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay\)/);
+  assert.match(currentInfo, /android:minWidth="292dp"/);
+  assert.match(currentInfo, /android:targetCellWidth="4"/);
+  assert.match(widgetData, /fun hasHourlyTrend\(weather: WidgetWeather\?\): Boolean/);
+  assert.match(widgetData, /\.takeIf\(::hasHourlyTrend\)/);
+  assert.match(currentWidget, /val hasHourlyTrend = !compact && OmniwxWidgetData\.hasHourlyTrend\(weather\)/);
+  assert.match(currentWidget, /setViewVisibility\(R\.id\.widget_trend, if \(hasHourlyTrend\)/);
+  assert.match(land, /hourlyTemperaturesF: widgetHourlyTrend\.map/);
+  assert.match(widgetBridge, /hourlyTemperaturesF = readDoubleArray/);
 });

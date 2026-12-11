@@ -51,10 +51,12 @@ class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
       setOnClickPendingIntent(R.id.widget_brand, OmniwxWidgetData.refreshIntent(context))
       val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
       val expanded = sizeClass == OmniwxWidgetSizeClass.EXPANDED
+      val hasHourlyTrend = !compact && OmniwxWidgetData.hasHourlyTrend(weather)
       setViewVisibility(R.id.widget_high, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_low, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_metrics, if (compact) View.GONE else View.VISIBLE)
-      setViewVisibility(R.id.widget_trend, if (compact) View.GONE else View.VISIBLE)
+      // Never render a chart frame without its verified hourly series.
+      setViewVisibility(R.id.widget_trend, if (hasHourlyTrend) View.VISIBLE else View.GONE)
       setViewVisibility(R.id.widget_detail_metrics, if (expanded) View.VISIBLE else View.GONE)
       setViewVisibility(R.id.widget_divider, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_tertiary, if (compact) View.GONE else View.VISIBLE)

@@ -354,13 +354,22 @@ object OmniwxWidgetData {
     val cacheKey = weatherCacheKey(place)
     val now = System.currentTimeMillis()
     weatherCache
-      ?.takeIf { it.key == cacheKey && now - it.savedAtMs in 0..WIDGET_WEATHER_CACHE_TTL_MS }
+      // A foreground app snapshot can have current conditions before its
+      // hourly forecast arrives. Do not let that partial snapshot suppress a
+      // worker refresh for the graph-capable Current widget.
+      ?.takeIf {
+        it.key == cacheKey &&
+          now - it.savedAtMs in 0..WIDGET_WEATHER_CACHE_TTL_MS &&
+          hasHourlyTrend(it.weather)
+      }
       ?.let { return it.weather }
 
     // Launcher callbacks can outlive the app process. Reuse a fresh persisted
     // snapshot as well, so adding/resizing several widgets after a process
     // restart does not create a second upstream weather request.
-    readCachedWidgetWeather(context, place, WIDGET_WEATHER_CACHE_TTL_MS)?.let { cached ->
+    readCachedWidgetWeather(context, place, WIDGET_WEATHER_CACHE_TTL_MS)
+      ?.takeIf(::hasHourlyTrend)
+      ?.let { cached ->
       weatherCache = CachedWidgetWeather(cacheKey, now, cached)
       return cached
     }
@@ -382,6 +391,9 @@ object OmniwxWidgetData {
     weatherCache = CachedWidgetWeather(cacheKey, now, weather)
     return weather
   }
+
+  fun hasHourlyTrend(weather: WidgetWeather?): Boolean =
+    weather?.hourlyTemperaturesF?.count(Double::isFinite)?.let { it >= 2 } == true
 
   fun lastWeatherError(context: Context): String? {
     return (OmniwxWidgetStateStore.readString(context, LAST_WEATHER_ERROR)

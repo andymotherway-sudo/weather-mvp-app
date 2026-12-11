@@ -5634,6 +5634,15 @@ function LandWeatherWithCoords({
     });
   }, [hourlyRaw]);
 
+  const widgetHourlyTrend = useMemo(() => {
+    const points = hourly.flatMap((hour: any) => {
+      const temperatureF = safeNum(hour.tempF ?? hour.temperatureF ?? hour.temperature_2m ?? hour.temperature ?? hour.temp);
+      const time = typeof hour.time === 'string' ? hour.time : typeof hour.timestamp === 'string' ? hour.timestamp : null;
+      return temperatureF != null && time ? [{ temperatureF, time }] : [];
+    });
+    return points.slice(0, 6);
+  }, [hourly]);
+
   const nearestHourly = useMemo(() => findClosestHour(hourly, Date.now(), forecastTimeZone), [hourly, forecastTimeZone]);
   const modelForecastNow = useMemo(
     () => ({
@@ -5840,6 +5849,8 @@ function LandWeatherWithCoords({
       weatherCode,
       isDay,
       updatedLabel: updatedTimeLabel ? `Updated ${updatedTimeLabel}` : 'App cache',
+      hourlyTemperaturesF: widgetHourlyTrend.map((point) => point.temperatureF),
+      hourlyTimes: widgetHourlyTrend.map((point) => point.time),
     };
     const mirrorKey = JSON.stringify({
       place: snapshot.place,
@@ -5854,6 +5865,7 @@ function LandWeatherWithCoords({
       clouds: snapshot.cloudPct == null ? null : Math.round(snapshot.cloudPct),
       code: snapshot.weatherCode ?? null,
       isDay: snapshot.isDay,
+      hourly: snapshot.hourlyTemperaturesF.map((value, index) => [value, snapshot.hourlyTimes[index] ?? null]),
     });
     if (lastNativeWidgetMirrorRef.current === mirrorKey) return;
     lastNativeWidgetMirrorRef.current = mirrorKey;
@@ -5869,6 +5881,7 @@ function LandWeatherWithCoords({
     feelsLikeF,
     gustMph,
     hourly.length,
+    widgetHourlyTrend,
     humidityPct,
     tempF,
     todayDaily?.tempMaxF,

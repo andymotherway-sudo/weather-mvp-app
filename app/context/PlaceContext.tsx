@@ -52,6 +52,8 @@ export type NativeWidgetWeatherSnapshot = {
   weatherCode?: number | null;
   isDay?: boolean | null;
   updatedLabel?: string | null;
+  hourlyTemperaturesF?: number[];
+  hourlyTimes?: string[];
 };
 
 function makeId(lat: number, lon: number) {
@@ -190,6 +192,12 @@ export function syncNativeWidgetWeather(snapshot: NativeWidgetWeatherSnapshot | 
     weatherCode: finiteOrNull(snapshot.weatherCode),
     isDay: typeof snapshot.isDay === 'boolean' ? snapshot.isDay : null,
     updatedLabel: typeof snapshot.updatedLabel === 'string' && snapshot.updatedLabel.trim() ? snapshot.updatedLabel.trim() : null,
+    hourlyTemperaturesF: Array.isArray(snapshot.hourlyTemperaturesF)
+      ? snapshot.hourlyTemperaturesF.filter((value) => Number.isFinite(value)).slice(0, 6)
+      : [],
+    hourlyTimes: Array.isArray(snapshot.hourlyTimes)
+      ? snapshot.hourlyTimes.filter((value) => typeof value === 'string' && value.trim()).slice(0, 6)
+      : [],
   };
   nativeWidgetState?.updateWeather?.(weather).catch(() => {});
 }

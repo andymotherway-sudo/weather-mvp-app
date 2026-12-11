@@ -1,6 +1,7 @@
 package com.anonymous.weatherapp.widget
 
 import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
@@ -72,6 +73,8 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
         weatherCode = readDouble(weather, "weatherCode").takeIf { it.isFinite() }?.toInt() ?: -1,
         isDay = readBoolean(weather, "isDay"),
         updatedLabel = readString(weather, "updatedLabel") ?: "App cache",
+        hourlyTemperaturesF = readDoubleArray(weather, "hourlyTemperaturesF"),
+        hourlyTimes = readStringArray(weather, "hourlyTimes"),
       )
 
       // A snapshot proves the app has a usable location. Persist it as the
@@ -179,5 +182,19 @@ class OmniwxWidgetStateModule(private val reactContext: ReactApplicationContext)
 
   private fun readBoolean(map: ReadableMap, key: String): Boolean? {
     return if (map.hasKey(key) && !map.isNull(key)) runCatching { map.getBoolean(key) }.getOrNull() else null
+  }
+
+  private fun readDoubleArray(map: ReadableMap, key: String): List<Double> {
+    val values: ReadableArray = if (map.hasKey(key) && !map.isNull(key)) map.getArray(key) ?: return emptyList() else return emptyList()
+    return (0 until values.size()).mapNotNull { index ->
+      runCatching { values.getDouble(index) }.getOrNull()?.takeIf(Double::isFinite)
+    }.take(6)
+  }
+
+  private fun readStringArray(map: ReadableMap, key: String): List<String> {
+    val values: ReadableArray = if (map.hasKey(key) && !map.isNull(key)) map.getArray(key) ?: return emptyList() else return emptyList()
+    return (0 until values.size()).mapNotNull { index ->
+      runCatching { values.getString(index) }.getOrNull()?.takeIf { it.isNotBlank() }
+    }.take(6)
   }
 }

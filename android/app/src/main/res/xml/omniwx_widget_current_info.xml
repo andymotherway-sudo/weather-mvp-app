@@ -2,11 +2,11 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:description="@string/widget_current_description"
   android:initialLayout="@layout/omniwx_widget_current"
-  android:minWidth="146dp"
+  android:minWidth="292dp"
   android:minHeight="110dp"
   android:previewLayout="@layout/omniwx_widget_current"
   android:resizeMode="horizontal|vertical"
-  android:targetCellWidth="2"
+  android:targetCellWidth="4"
   android:targetCellHeight="2"
   android:updatePeriodMillis="0"
   android:widgetCategory="home_screen" />
