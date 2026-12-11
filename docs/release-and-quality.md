@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.328` |
-| Android version code | `10346` |
-| Scope | Makes the Current + Radar widget use the managed radar path with durable last-valid snapshots and no decorative rings. Makes the large Almanac widget use daily-interpolated normals and real cached prior-year traces when available. Includes the product-readiness baseline reconciliation. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.329` |
+| Android version code | `10347` |
+| Scope | Restores the Current widget's real hourly temperature line by persisting verified hourly data through the app-to-widget bridge and makes its default footprint graph-capable. Adds an honest NOAA six-minute tide-prediction curve with high/low-event fallback. Includes the prior widget lifecycle fixes. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.328-10346.aab` |
-| Built | 2026-12-10 07:43:52 MST |
-| Size | 171724942 bytes |
-| SHA-256 | `D822ADD696B6683EAD8F5D131EC49241A93A0AE1AD62784DF0E1A5EF46081450` |
+| Handoff copy | `builds/omniwx-alpha-1.1.329-10347.aab` |
+| Built | 2026-12-10 6:41:30 PM MST |
+| Size | 171,729,407 bytes |
+| SHA-256 | `61A547EE7EFB10FCBD52F10EFB50DCC3DA20455DBDD271AD3CBC6BED41E80335` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,31 +20,29 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Current + Radar now prefers the managed radar snapshot path, retains the last
-valid image after launcher cache eviction, and has no decorative radar rings.
-The large Almanac widget follows the app's daily normal curve and shows
-prior-year traces only when real cached data is available. No billing or
-subscription changes.
+The Current widget now preserves its verified hourly temperature line and
+starts at a graph-capable size. Tides now renders NOAA's six-minute prediction
+curve when available and falls back to labeled high/low events when it is not.
+No billing or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Current + Radar recovery and Almanac charts. Radar widgets now retain
-the last valid snapshot, and climate charts use daily normal curves with real
-prior-year data when available.
+Improved Android widgets: Current now shows its hourly temperature line, and
+Tides now uses NOAA six-minute prediction curves with an honest event fallback.
 
 ### Internal Test Focus
 
-1. Add Current + Radar at 4x2 and 4x4. Confirm a fresh radar snapshot loads
-   through the OMNIwx worker and contains no decorative rings.
-2. Turn off network access after a successful radar render, then resize,
-   reboot, and refresh the launcher. Confirm the last valid snapshot remains
-   visible with honest stale/recovery copy instead of Android's unavailable
-   placeholder.
-3. Add the 4x4 Almanac widget after opening Almanac once. Confirm the normal
-   range follows the app chart and that red/blue traces appear only when
-   cached prior-year data is available.
-4. Verify the December Today indicator remains fully visible and every widget
-   can be added and resized on the target launcher.
+1. Add the Current widget at its default 4x2 size. Confirm the chart renders
+   six labeled hourly points after a successful refresh; shrink only if the
+   launcher supports it and confirm the compact state remains readable.
+2. Add Tides at the default 4x3 size after selecting a tide station in
+   Nautical. Confirm the curve follows NOAA predictions and the next high/low
+   labels agree with the listed station forecast.
+3. Disable network access after a successful tide render, refresh, and confirm
+   the widget either retains its cached curve or plainly falls back to high/low
+   events. It must never draw a synthetic curve.
+4. Add Current + Radar and resize it. Confirm a fresh radar snapshot loads
+   through the OMNIwx worker and the launcher does not show "Couldn't add widget."
 
 ### Scope Notes
 
