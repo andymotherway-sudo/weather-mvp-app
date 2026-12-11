@@ -46,9 +46,14 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
+  assert.match(tides, /NOAA six-minute prediction curve/);
+  assert.match(tides, /Interval predictions unavailable; showing high \/ low events/);
   assert.match(refresh, /fun refreshTidesWidget/);
   assert.match(nautical, /syncNativeMarineTideStation/);
   assert.match(widgetData, /hourlyTimes: List<String>/);
+  assert.match(widgetData, /data class WidgetTidePoint/);
+  assert.match(widgetData, /interval=6/);
+  assert.match(widgetData, /fun tideCurveBitmap\(tides: WidgetTides\)/);
   assert.match(widgetData, /hourlyLabel\(weather\?\.hourlyTimes/);
   assert.match(widgetData, /smoothClimatePath/);
   assert.match(widgetData, /lastYearHighsF: List<Double\?>/);

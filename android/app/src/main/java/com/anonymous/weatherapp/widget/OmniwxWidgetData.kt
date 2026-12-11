@@ -156,9 +156,17 @@ data class WidgetTideEvent(
   val heightFt: Double,
 )
 
+data class WidgetTidePoint(
+  val time: String,
+  val heightFt: Double,
+)
+
 data class WidgetTides(
   val station: WidgetTideStation,
   val events: List<WidgetTideEvent>,
+  // Six-minute NOAA prediction points. These are the only values used to
+  // draw the curve; high/low events remain the readable fallback.
+  val intervalPoints: List<WidgetTidePoint> = emptyList(),
 )
 
 private data class WidgetRadarFrame(
@@ -965,6 +973,59 @@ object OmniwxWidgetData {
     return bitmap
   }
 
+  /** Draws a NOAA six-minute prediction curve without inventing interpolation. */
+  fun tideCurveBitmap(tides: WidgetTides): Bitmap {
+    val bitmap = Bitmap.createBitmap(760, 168, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val points = tides.intervalPoints.take(241)
+    if (points.size < 2) return bitmap
+
+    val values = points.map { it.heightFt }
+    val minValue = values.minOrNull() ?: return bitmap
+    val maxValue = values.maxOrNull() ?: return bitmap
+    val span = (maxValue - minValue).takeIf { it >= 0.5 } ?: 0.5
+    val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(56, 189, 248)
+      alpha = 44
+      strokeWidth = 1.5f
+    }
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(14, 165, 233)
+      alpha = 46
+      style = Paint.Style.FILL
+    }
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(56, 189, 248)
+      style = Paint.Style.STROKE
+      strokeWidth = 4.5f
+      strokeCap = Paint.Cap.ROUND
+      strokeJoin = Paint.Join.ROUND
+    }
+    val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      color = Color.rgb(186, 230, 253)
+      textSize = 18f
+    }
+    listOf(24f, 76f, 128f).forEach { y -> canvas.drawLine(14f, y, 746f, y, grid) }
+
+    fun yFor(value: Double) = 132f - (((value - minValue) / span) * 104.0).toFloat()
+    val curve = android.graphics.Path()
+    points.forEachIndexed { index, point ->
+      val x = 14f + (index.toFloat() / (points.size - 1).toFloat()) * 732f
+      val y = yFor(point.heightFt)
+      if (index == 0) curve.moveTo(x, y) else curve.lineTo(x, y)
+    }
+    val area = android.graphics.Path(curve).apply {
+      lineTo(746f, 140f)
+      lineTo(14f, 140f)
+      close()
+    }
+    canvas.drawPath(area, fill)
+    canvas.drawPath(curve, line)
+    canvas.drawText(String.format(Locale.US, "%.1f ft", maxValue), 16f, 19f, label)
+    canvas.drawText(String.format(Locale.US, "%.1f ft", minValue), 16f, 158f, label)
+    return bitmap
+  }
+
   private fun hourlyLabel(raw: String?): String {
     if (raw.isNullOrBlank()) return "--"
     return runCatching {
@@ -1528,10 +1589,10 @@ object OmniwxWidgetData {
     val begin = SimpleDateFormat("yyyyMMdd", Locale.US).format(calendar.time)
     calendar.add(Calendar.DAY_OF_YEAR, 1)
     val end = SimpleDateFormat("yyyyMMdd", Locale.US).format(calendar.time)
-    val url = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter" +
+    val baseUrl = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter" +
       "?product=predictions&application=OMNIWX&begin_date=$begin&end_date=$end" +
-      "&datum=MLLW&station=${Uri.encode(station.id)}&time_zone=lst_ldt&units=english&interval=hilo&format=json"
-    val root = fetchJsonObject(url, "OMNIwx Android Widget")
+      "&datum=MLLW&station=${Uri.encode(station.id)}&time_zone=lst_ldt&units=english&format=json"
+    val root = fetchJsonObject("$baseUrl&interval=hilo", "OMNIwx Android Widget")
     val events = root.optJSONArray("predictions")?.let { predictions ->
       (0 until predictions.length()).mapNotNull { index ->
         predictions.optJSONObject(index)?.let { item ->
@@ -1543,7 +1604,22 @@ object OmniwxWidgetData {
         }
       }
     }.orEmpty()
-    return WidgetTides(station, events).also { tideCache = now to it }
+    // This endpoint can be unavailable for individual stations even while
+    // high/low predictions work. Keep the event-only widget useful in that
+    // case instead of substituting a visually plausible but false curve.
+    val intervalPoints = runCatching {
+      val intervalRoot = fetchJsonObject("$baseUrl&interval=6", "OMNIwx Android Widget")
+      intervalRoot.optJSONArray("predictions")?.let { predictions ->
+        (0 until predictions.length()).mapNotNull { index ->
+          predictions.optJSONObject(index)?.let { item ->
+            val time = item.optString("t", "").trim()
+            val height = item.optDouble("v", Double.NaN)
+            if (time.isBlank() || !height.isFinite()) null else WidgetTidePoint(time, height)
+          }
+        }
+      }.orEmpty()
+    }.getOrDefault(emptyList())
+    return WidgetTides(station, events, intervalPoints).also { tideCache = now to it }
   }
 
   private fun readTideStation(context: Context): WidgetTideStation? {

@@ -3,10 +3,10 @@
   android:description="@string/widget_tides_description"
   android:initialLayout="@layout/omniwx_widget_tides"
   android:minWidth="250dp"
-  android:minHeight="110dp"
+  android:minHeight="146dp"
   android:previewLayout="@layout/omniwx_widget_tides"
   android:resizeMode="horizontal|vertical"
   android:targetCellWidth="4"
-  android:targetCellHeight="2"
+  android:targetCellHeight="3"
   android:updatePeriodMillis="0"
   android:widgetCategory="home_screen" />
