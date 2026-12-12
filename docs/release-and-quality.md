@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.329` |
-| Android version code | `10347` |
-| Scope | Restores the Current widget's real hourly temperature line by persisting verified hourly data through the app-to-widget bridge and makes its default footprint graph-capable. Adds an honest NOAA six-minute tide-prediction curve with high/low-event fallback. Includes the prior widget lifecycle fixes. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.331` |
+| Android version code | `10349` |
+| Scope | Corrects current-widget nighttime glyphs when the weather payload omits or carries a stale daylight flag, using the saved widget location's on-device solar position. Current + Radar now uses a system-scheduled hydration broadcast rather than an in-process delayed callback, so the radar refresh survives short-lived launcher widget processes. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.329-10347.aab` |
-| Built | 2026-12-10 6:41:30 PM MST |
-| Size | 171,729,407 bytes |
-| SHA-256 | `61A547EE7EFB10FCBD52F10EFB50DCC3DA20455DBDD271AD3CBC6BED41E80335` |
+| Handoff copy | `builds/omniwx-alpha-1.1.331-10349.aab` |
+| Built | `2026-12-11 21:09:56 -07:00` |
+| Size | `171,731,015 bytes` |
+| SHA-256 | `C7B30D963A5D5644D46CBC1DFD1EF7F14EE7FEA2B8EB486582D361B906EC9CC8` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,29 +20,26 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-The Current widget now preserves its verified hourly temperature line and
-starts at a graph-capable size. Tides now renders NOAA's six-minute prediction
-curve when available and falls back to labeled high/low events when it is not.
-No billing or subscription changes.
+Current widgets now use the saved location's solar position when daylight data
+is missing, so nighttime conditions do not show a daytime icon. Current +
+Radar now waits for the launcher to accept its initial layout before fetching
+bitmap content. No billing or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Android widgets: Current now shows its hourly temperature line, and
-Tides now uses NOAA six-minute prediction curves with an honest event fallback.
+Improved Android widgets: Current now uses accurate nighttime icons, and
+Current + Radar is more reliable when first added to the home screen.
 
 ### Internal Test Focus
 
-1. Add the Current widget at its default 4x2 size. Confirm the chart renders
-   six labeled hourly points after a successful refresh; shrink only if the
-   launcher supports it and confirm the compact state remains readable.
-2. Add Tides at the default 4x3 size after selecting a tide station in
-   Nautical. Confirm the curve follows NOAA predictions and the next high/low
-   labels agree with the listed station forecast.
-3. Disable network access after a successful tide render, refresh, and confirm
-   the widget either retains its cached curve or plainly falls back to high/low
-   events. It must never draw a synthetic curve.
-4. Add Current + Radar and resize it. Confirm a fresh radar snapshot loads
-   through the OMNIwx worker and the launcher does not show "Couldn't add widget."
+1. Add the Current widget after local sunset. With a valid saved location,
+   confirm a clear nighttime condition uses a moon glyph even if the weather
+   response does not include `isDay`.
+2. Add Current + Radar at its default size, then resize it. Confirm the
+   launcher accepts the widget without "Couldn't add widget" and that a fresh
+   radar snapshot loads through the OMNIwx worker after the initial layout.
+3. Refresh both widgets with network disabled after a successful render.
+   Confirm they retain a bounded cache or show an honest unavailable state.
 
 ### Scope Notes
 

@@ -28,6 +28,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.atan2
+import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.ln
@@ -758,7 +759,11 @@ object OmniwxWidgetData {
     return climoFromJson(place, root)?.withRecords(records)
   }
 
-  fun weatherIconBitmap(code: Int, isDay: Boolean? = null): Bitmap {
+  fun weatherIconBitmap(
+    code: Int,
+    isDay: Boolean? = null,
+    place: WidgetPlace? = null,
+  ): Bitmap {
     // RemoteViews cannot use React Native/SVG weather icons, so we draw simple
     // native bitmap equivalents that match the dark-glass widget style.
     val bitmap = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
@@ -778,7 +783,14 @@ object OmniwxWidgetData {
       strokeCap = Paint.Cap.ROUND
     }
 
-    val night = isDay == false
+    // The current-weather endpoint can omit isDay. More importantly, a stale
+    // day flag must never leave a sun in the widget after local sunset. Use
+    // the on-device solar position whenever a location is available.
+    val locallyDaylight = place?.let(::isLocalDaylight)
+    val night = when {
+      locallyDaylight != null -> !locallyDaylight
+      else -> isDay == false
+    }
     when (code) {
       0 -> if (night) drawMoon(canvas, 64f, 64f, 24f, accentPaint) else drawSun(canvas, 64f, 64f, 22f, accentPaint, linePaint)
       1, 2 -> {
@@ -971,6 +983,32 @@ object OmniwxWidgetData {
       canvas.drawText(hourlyLabel(weather?.hourlyTimes?.getOrNull(index)), x, 132f, hourText)
     }
     return bitmap
+  }
+
+  private fun isLocalDaylight(place: WidgetPlace, timeMs: Long = System.currentTimeMillis()): Boolean {
+    if (!place.lat.isFinite() || !place.lon.isFinite()) return true
+    val julianDay = timeMs / 86_400_000.0 + 2_440_587.5
+    val centuries = (julianDay - 2_451_545.0) / 36_525.0
+    val meanLongitude = (280.46646 + centuries * (36_000.76983 + centuries * 0.0003032)).mod(360.0)
+    val meanAnomaly = 357.52911 + centuries * (35_999.05029 - 0.0001537 * centuries)
+    val equationOfCenter =
+      sin(Math.toRadians(meanAnomaly)) * (1.914602 - centuries * (0.004817 + 0.000014 * centuries)) +
+        sin(Math.toRadians(2 * meanAnomaly)) * (0.019993 - 0.000101 * centuries) +
+        sin(Math.toRadians(3 * meanAnomaly)) * 0.000289
+    val trueLongitude = meanLongitude + equationOfCenter
+    val apparentLongitude = trueLongitude - 0.00569 - 0.00478 * sin(Math.toRadians(125.04 - 1934.136 * centuries))
+    val obliquity = 23.0 + (26.0 + ((21.448 - centuries * (46.815 + centuries * (0.00059 - 0.001813 * centuries))) / 60.0)) / 60.0
+    val correctedObliquity = obliquity + 0.00256 * cos(Math.toRadians(125.04 - 1934.136 * centuries))
+    val declination = asin(sin(Math.toRadians(correctedObliquity)) * sin(Math.toRadians(apparentLongitude)))
+    val sidereal = (280.46061837 + 360.98564736629 * (julianDay - 2_451_545.0)).mod(360.0)
+    val hourAngle = Math.toRadians(((sidereal + place.lon - Math.toDegrees(atan2(
+      cos(Math.toRadians(correctedObliquity)) * sin(Math.toRadians(apparentLongitude)),
+      cos(Math.toRadians(apparentLongitude)),
+    ))) + 540.0).mod(360.0) - 180.0)
+    val latitude = Math.toRadians(place.lat)
+    val altitude = asin(sin(latitude) * sin(declination) + cos(latitude) * cos(declination) * cos(hourAngle))
+    // Include standard refraction and the solar disk, matching sunrise/sunset.
+    return Math.toDegrees(altitude) > -0.833
   }
 
   /** Draws a NOAA six-minute prediction curve without inventing interpolation. */

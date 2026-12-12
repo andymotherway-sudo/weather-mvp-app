@@ -2,7 +2,11 @@ package com.anonymous.weatherapp.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import com.anonymous.weatherapp.R
@@ -11,6 +15,15 @@ import com.anonymous.weatherapp.R
 // live map/radar tiles when available, with a styled fallback board when the
 // network or widget cache is not ready.
 class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
+  override fun onReceive(context: Context, intent: Intent) {
+    if (intent.action == ACTION_HYDRATE_RADAR_WIDGET) {
+      val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: return
+      refreshWidgets(context.applicationContext, AppWidgetManager.getInstance(context), ids)
+      return
+    }
+    super.onReceive(context, intent)
+  }
+
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
     OmniwxWidgetScheduler.schedule(context)
     // Publish a complete, cache-backed layout before any network activity.
@@ -29,7 +42,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         ),
       )
     }
-    refreshWidgets(context, appWidgetManager, appWidgetIds)
+    hydrateAfterHostAccepts(context, appWidgetManager, appWidgetIds)
   }
 
   private fun refreshWidgets(
@@ -52,6 +65,31 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         )
       }
     }
+  }
+
+  private fun hydrateAfterHostAccepts(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetIds: IntArray,
+  ) {
+    // The provider runs in a short-lived widget process. A Handler callback can
+    // disappear with that process, so let Android redeliver an explicit alarm
+    // after the launcher has accepted the initial RemoteViews transaction.
+    val intent = Intent(context, OmniwxCurrentRadarWidgetProvider::class.java).apply {
+      action = ACTION_HYDRATE_RADAR_WIDGET
+      putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
+    }
+    val pendingIntent = PendingIntent.getBroadcast(
+      context,
+      appWidgetIds.contentHashCode(),
+      intent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+    context.getSystemService(AlarmManager::class.java).set(
+      AlarmManager.ELAPSED_REALTIME,
+      SystemClock.elapsedRealtime() + 750L,
+      pendingIntent,
+    )
   }
 
   private fun buildViews(
@@ -126,7 +164,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         "H${weather.highF.roundLabel()}°  L${weather.lowF.roundLabel()}°  ${windDirectionLabel(weather.windDirectionDeg)}${weather.windMph.roundLabel()}"
       )
       setTextViewText(R.id.widget_footer, "Updated ${weather.updatedLabel}")
-      setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode, weather.isDay))
+      setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode, weather.isDay, weather.place))
       setImageViewBitmap(R.id.widget_radar, OmniwxWidgetData.radarSnapshotBitmap(context, weather.place, weather))
     }
   }
@@ -147,7 +185,7 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       buildViews(context, place, weather = null, loading = true, includeVisualBitmaps = false, sizeClass = sizeClass),
     )
     OmniwxWidgetScheduler.schedule(context)
-    refreshWidgets(context, appWidgetManager, intArrayOf(appWidgetId))
+    hydrateAfterHostAccepts(context, appWidgetManager, intArrayOf(appWidgetId))
   }
 
   private fun smartWeatherPhrase(weather: WidgetWeather): String {
@@ -190,5 +228,9 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       else -> "comfortable"
     }
     return "$heat • $moisture"
+  }
+
+  private companion object {
+    const val ACTION_HYDRATE_RADAR_WIDGET = "com.anonymous.weatherapp.widget.HYDRATE_CURRENT_RADAR"
   }
 }

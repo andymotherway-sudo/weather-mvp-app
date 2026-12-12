@@ -43,6 +43,9 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(refresh, /OmniwxTidesWidgetProvider::class\.java/);
   assert.doesNotMatch(radar, /if \(OmniwxWidgetRuntime\.isAppVisible\(context\)\) return/);
   assert.match(radar, /loading = true,[\s\S]*includeVisualBitmaps = false/);
+  assert.match(radar, /fun hydrateAfterHostAccepts\(/);
+  assert.match(radar, /AlarmManager\.ELAPSED_REALTIME/);
+  assert.match(radar, /ACTION_HYDRATE_RADAR_WIDGET/);
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
@@ -108,10 +111,12 @@ test('current widgets use the forecast day-night signal and graph-capable hourly
 
   assert.match(worker, /"is_day"/);
   assert.match(worker, /isDay: typeof cur\?\.is_day === "number"/);
-  assert.match(widgetData, /fun weatherIconBitmap\(code: Int, isDay: Boolean\? = null\)/);
+  assert.match(widgetData, /fun weatherIconBitmap\([\s\S]*isDay: Boolean\? = null,[\s\S]*place: WidgetPlace\? = null/);
+  assert.match(widgetData, /locallyDaylight = place\?\.let\(::isLocalDaylight\)/);
+  assert.match(widgetData, /locallyDaylight != null -> !locallyDaylight/);
   assert.match(widgetData, /if \(night\) drawMoon/);
-  assert.match(currentWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay\)/);
-  assert.match(radarWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay\)/);
+  assert.match(currentWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay, weather\.place\)/);
+  assert.match(radarWidget, /weatherIconBitmap\(weather\.weatherCode, weather\.isDay, weather\.place\)/);
   assert.match(currentInfo, /android:minWidth="292dp"/);
   assert.match(currentInfo, /android:targetCellWidth="4"/);
   assert.match(widgetData, /fun hasHourlyTrend\(weather: WidgetWeather\?\): Boolean/);

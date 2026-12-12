@@ -85,7 +85,7 @@ class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
           "Wind ${windDirectionLabel(weather.windDirectionDeg)} ${weather.windMph.roundLabel()} mph"
         )
         setTextViewText(R.id.widget_footer, weather.updatedLabel)
-        setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode, weather.isDay))
+        setImageViewBitmap(R.id.widget_icon, OmniwxWidgetData.weatherIconBitmap(weather.weatherCode, weather.isDay, weather.place))
         setImageViewBitmap(R.id.widget_trend, OmniwxWidgetData.hourlyTrendBitmap(weather))
         setTextViewText(R.id.widget_wind_metric, "${windDirectionLabel(weather.windDirectionDeg)} ${weather.windMph.roundLabel()} mph")
         setTextViewText(
