@@ -2,11 +2,8 @@ package com.anonymous.weatherapp.widget
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
-import android.app.AlarmManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.SystemClock
 import android.view.View
 import android.widget.RemoteViews
 import com.anonymous.weatherapp.R
@@ -16,22 +13,18 @@ import com.anonymous.weatherapp.R
 // network or widget cache is not ready.
 class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onReceive(context: Context, intent: Intent) {
-    if (intent.action == ACTION_HYDRATE_RADAR_WIDGET) {
-      val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: return
-      // The first radar update is deliberately delayed until the launcher has
-      // accepted its text-only layout. Keep this broadcast alive while the
-      // bitmap refresh runs; otherwise Android can reclaim the widget process
-      // before the follow-up RemoteViews update is delivered.
-      val pendingResult = goAsync()
-      OmniwxWidgetExecutor.execute(
-        task = {
-          refreshWidgets(context.applicationContext, AppWidgetManager.getInstance(context), ids)
-        },
-        done = { pendingResult.finish() },
-      )
-      return
+    val ids = when (intent.action) {
+      AppWidgetManager.ACTION_APPWIDGET_UPDATE ->
+        intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+      AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED ->
+        intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+          .takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
+          ?.let(::intArrayOf)
+      else -> null
     }
     super.onReceive(context, intent)
+    if (ids.isNullOrEmpty()) return
+    hydrateAfterHostAccepts(context.applicationContext, AppWidgetManager.getInstance(context), ids)
   }
 
   override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -52,7 +45,6 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
         ),
       )
     }
-    hydrateAfterHostAccepts(context, appWidgetManager, appWidgetIds)
   }
 
   private fun refreshWidgets(
@@ -82,23 +74,19 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
     appWidgetManager: AppWidgetManager,
     appWidgetIds: IntArray,
   ) {
-    // The provider runs in a short-lived widget process. A Handler callback can
-    // disappear with that process, so let Android redeliver an explicit alarm
-    // after the launcher has accepted the initial RemoteViews transaction.
-    val intent = Intent(context, OmniwxCurrentRadarWidgetProvider::class.java).apply {
-      action = ACTION_HYDRATE_RADAR_WIDGET
-      putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, appWidgetIds)
-    }
-    val pendingIntent = PendingIntent.getBroadcast(
-      context,
-      appWidgetIds.contentHashCode(),
-      intent,
-      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-    context.getSystemService(AlarmManager::class.java).set(
-      AlarmManager.ELAPSED_REALTIME,
-      SystemClock.elapsedRealtime() + 750L,
-      pendingIntent,
+    // The launcher gets the text-only RemoteViews synchronously in onUpdate.
+    // Keep the same add/resize broadcast alive while a short delayed hydration
+    // builds the radar bitmap; a separate relay created a second short-lived
+    // process race that Samsung could reject during widget add.
+    val pendingResult = goAsync()
+    OmniwxWidgetExecutor.execute(
+      task = {
+        Thread.sleep(500L)
+        if (!OmniwxWidgetExecutor.isCancellationRequested()) {
+          refreshWidgets(context, appWidgetManager, appWidgetIds)
+        }
+      },
+      done = { pendingResult.finish() },
     )
   }
 
@@ -195,7 +183,6 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       buildViews(context, place, weather = null, loading = true, includeVisualBitmaps = false, sizeClass = sizeClass),
     )
     OmniwxWidgetScheduler.schedule(context)
-    hydrateAfterHostAccepts(context, appWidgetManager, intArrayOf(appWidgetId))
   }
 
   private fun smartWeatherPhrase(weather: WidgetWeather): String {
@@ -240,7 +227,4 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
     return "$heat • $moisture"
   }
 
-  private companion object {
-    const val ACTION_HYDRATE_RADAR_WIDGET = "com.anonymous.weatherapp.widget.HYDRATE_CURRENT_RADAR"
-  }
 }

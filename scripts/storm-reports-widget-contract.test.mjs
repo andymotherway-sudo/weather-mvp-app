@@ -43,12 +43,13 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(refresh, /OmniwxTidesWidgetProvider::class\.java/);
   assert.doesNotMatch(radar, /if \(OmniwxWidgetRuntime\.isAppVisible\(context\)\) return/);
   assert.match(radar, /loading = true,[\s\S]*includeVisualBitmaps = false/);
+  assert.match(radar, /AppWidgetManager\.ACTION_APPWIDGET_UPDATE/);
   assert.match(radar, /fun hydrateAfterHostAccepts\(/);
-  assert.match(radar, /AlarmManager\.ELAPSED_REALTIME/);
-  assert.match(radar, /ACTION_HYDRATE_RADAR_WIDGET/);
-  assert.match(radar, /val pendingResult = goAsync\(\)[\s\S]*task = \{[\s\S]*refreshWidgets\([\s\S]*done = \{ pendingResult\.finish\(\) \}/);
+  assert.match(radar, /val pendingResult = goAsync\(\)[\s\S]*Thread\.sleep\(500L\)[\s\S]*refreshWidgets\([\s\S]*done = \{ pendingResult\.finish\(\) \}/);
+  assert.doesNotMatch(radar, /AlarmManager|ACTION_HYDRATE_RADAR_WIDGET/);
   assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\)/);
   assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\) \{[\s\S]*OmniwxWidgetExecutor\.cancelPendingWork/);
+  assert.match(refresh, /providerClass\.getDeclaredConstructor\(\)\.newInstance\(\)\.onReceive\([\s\S]*ACTION_APPWIDGET_UPDATE/);
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
@@ -146,5 +147,6 @@ test('extreme map handoffs center once without changing the active place or zoom
   assert.match(maps, /String\(params\?\.source \?\? ''\)\.toLowerCase\(\) !== 'extremes'/);
   assert.match(maps, /active place, request device location, or override the user's zoom/);
   assert.match(maps, /centerCoordinate: \[longitude, latitude\]/);
+  assert.match(maps, /locateSeedRegionRef\.current = targetRegion;[\s\S]*setMapResetKey\(\(value\) => value \+ 1\)/);
   assert.doesNotMatch(maps.slice(maps.indexOf('const targetKey'), maps.indexOf('const {', maps.indexOf('const targetKey'))), /zoomLevel/);
 });

@@ -143,7 +143,17 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       val ids = manager.getAppWidgetIds(ComponentName(context, providerClass))
       if (ids.isEmpty()) return false
 
-      providerClass.getDeclaredConstructor().newInstance().onUpdate(context, manager, ids)
+      // Route refreshes through the provider broadcast lifecycle instead of
+      // invoking onUpdate directly. Radar uses that lifecycle to first publish
+      // a safe text-only RemoteViews tree, then hydrate its bitmap while the
+      // broadcast is retained.
+      providerClass.getDeclaredConstructor().newInstance().onReceive(
+        context,
+        Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+          component = ComponentName(context, providerClass)
+          putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids)
+        },
+      )
       return true
     }
   }

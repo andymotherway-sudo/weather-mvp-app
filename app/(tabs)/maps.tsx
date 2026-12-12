@@ -3563,6 +3563,10 @@ export default function MapsScreen() {
     // If the native map is still mounting, seed this one center for its first
     // render. No follow behavior is retained after the handoff.
     locateSeedRegionRef.current = targetRegion;
+    // Force the still-mounting renderer to consume the seed before clearing
+    // it. Without a remount, the next animation frame can clear this ref while
+    // MapRenderer is still initializing from the user's prior location.
+    setMapResetKey((value) => value + 1);
     requestAnimationFrame(() => {
       locateSeedRegionRef.current = null;
     });
