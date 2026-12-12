@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.333` |
-| Android version code | `10351` |
-| Scope | Clarifies that current cloud guidance supports daylight solar observing as well as night-sky planning. The dashboard distinguishes a current model estimate from a local observation and keeps Sky Score scoped to its forecast window. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.334` |
+| Android version code | `10352` |
+| Scope | Repairs Extremes-to-map handoff so the selected report is centered without changing the active location, forcing zoom, or locking map control. Repairs the radar widget add/resize lifecycle and makes manual widget refresh override the foreground deferral. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.333-10351.aab` |
-| Built | `2026-12-12 08:37:20 -07:00` |
-| Size | `171,731,803 bytes` |
-| SHA-256 | `CF72235839140872DE5EC195A6A9C8896486E421050261E5DAC255DC304C9688` |
+| Handoff copy | `builds/omniwx-alpha-1.1.334-10352.aab` |
+| Built | `2026-12-12 10:28:10 -07:00` |
+| Size | `171,731,740 bytes` |
+| SHA-256 | `493DDFA0A366EA7FDB10F3BDFBA230C69CE2FD22A54B62AF2443355C4BF2377B` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,23 +20,23 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Current cloud messaging now identifies model estimates clearly and states that
-daylight solar observing depends on clear skies too. No billing or subscription
-changes.
+Extremes map handoff now centers the selected report without changing your
+active location or map zoom. Radar widget add and refresh behavior has been
+hardened. No billing or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Clearer Space guidance: current cloud estimates now support solar and
-night-sky observing without being presented as live sky observations.
+More reliable radar widget setup and refresh, plus corrected Extremes map
+handoff that preserves your map control.
 
 ### Internal Test Focus
 
-1. Open Space when a current cloud model estimate is available. Confirm it is
-   identified as a model estimate rather than a local sky observation.
-2. Confirm the message explicitly applies to daylight solar observing as well
-   as night-sky viewing.
-3. Confirm the best-window score and cloud profile retain their forecast-time
-   labels and do not imply they describe the current sky.
+1. Add the Current + Radar widget from the Android widget picker. Confirm it
+   adds without a launcher error, then receives the radar image after setup.
+2. Tap each widget refresh affordance and confirm fresh data is requested even
+   while OMNIwx is open in the foreground.
+3. Select an Extreme item and choose its map action. Confirm the map centers
+   the selected report while preserving free pan, pinch zoom, and active place.
 
 ### Scope Notes
 

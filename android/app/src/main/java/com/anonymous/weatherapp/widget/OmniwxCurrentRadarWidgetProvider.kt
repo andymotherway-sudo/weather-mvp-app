@@ -19,11 +19,11 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
       AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED ->
         intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
           .takeIf { it != AppWidgetManager.INVALID_APPWIDGET_ID }
-          ?.let(::intArrayOf)
+          ?.let { widgetId -> intArrayOf(widgetId) }
       else -> null
     }
     super.onReceive(context, intent)
-    if (ids.isNullOrEmpty()) return
+    if (ids == null || ids.isEmpty()) return
     hydrateAfterHostAccepts(context.applicationContext, AppWidgetManager.getInstance(context), ids)
   }
 
