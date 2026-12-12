@@ -46,15 +46,28 @@ function pushBuoyToMarineMap(router: ReturnType<typeof useRouter>, b: BuoyDetail
     params: {
       view: 'mariner',
       buoyId: b.id,
+      lat: String(b.lat),
+      lon: String(b.lon),
+      label: b.name,
+      source: 'extremes',
+      nav: String(Date.now()),
     },
   });
 }
 
-function pushLandExtremeToMap(router: ReturnType<typeof useRouter>) {
+function pushLandExtremeToMap(
+  router: ReturnType<typeof useRouter>,
+  item: Pick<LandExtreme, 'lat' | 'lon' | 'name'>,
+) {
   router.push({
     pathname: '/maps',
     params: {
       view: 'radar',
+      lat: String(item.lat),
+      lon: String(item.lon),
+      label: item.name,
+      source: 'extremes',
+      nav: String(Date.now()),
     },
   });
 }
@@ -721,7 +734,7 @@ function LandSection({ title, subtitle, items }: { title: string; subtitle: stri
         items.map((x, idx) => (
           <Pressable
             key={x.id}
-            onPress={() => pushLandExtremeToMap(router)}
+            onPress={() => pushLandExtremeToMap(router, x)}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#020617' }]}
           >
             <View style={styles.rankCircle}>
@@ -810,7 +823,7 @@ function SavedPlacesExtremeSection({
         rows.map((item, idx) => (
           <Pressable
             key={`${item.label}-${item.id}`}
-            onPress={() => pushLandExtremeToMap(router)}
+            onPress={() => pushLandExtremeToMap(router, item)}
             style={({ pressed }) => [styles.row, pressed && { backgroundColor: '#020617' }]}
           >
             {isComparingSavedPlaces ? (

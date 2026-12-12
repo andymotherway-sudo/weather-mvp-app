@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.331` |
-| Android version code | `10349` |
-| Scope | Corrects current-widget nighttime glyphs when the weather payload omits or carries a stale daylight flag, using the saved widget location's on-device solar position. Current + Radar now uses a system-scheduled hydration broadcast rather than an in-process delayed callback, so the radar refresh survives short-lived launcher widget processes. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.332` |
+| Android version code | `10350` |
+| Scope | Restores a one-time map handoff for Land and Marine Extremes. A selected extreme now passes its coordinates to Maps and centers only once, without changing the active place, requesting current location, setting zoom, or enabling follow behavior. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.331-10349.aab` |
-| Built | `2026-12-11 21:09:56 -07:00` |
-| Size | `171,731,015 bytes` |
-| SHA-256 | `C7B30D963A5D5644D46CBC1DFD1EF7F14EE7FEA2B8EB486582D361B906EC9CC8` |
+| Handoff copy | `builds/omniwx-alpha-1.1.332-10350.aab` |
+| Built | `2026-12-11 22:04:25 -07:00` |
+| Size | `171,732,289 bytes` |
+| SHA-256 | `4BFAE53E1FAAF038B9C0C53781000EBD9939216EE4E4479BD7E17C843B3335AA` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,26 +20,23 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Current widgets now use the saved location's solar position when daylight data
-is missing, so nighttime conditions do not show a daytime icon. Current +
-Radar now waits for the launcher to accept its initial layout before fetching
-bitmap content. No billing or subscription changes.
+Land and Marine Extremes now open Maps at the selected report or buoy once.
+The map preserves the current place and zoom, and remains freely pannable
+afterward. No billing or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Android widgets: Current now uses accurate nighttime icons, and
-Current + Radar is more reliable when first added to the home screen.
+Improved Extremes navigation: open selected land and marine reports directly
+on Maps without changing your saved location or map zoom.
 
 ### Internal Test Focus
 
-1. Add the Current widget after local sunset. With a valid saved location,
-   confirm a clear nighttime condition uses a moon glyph even if the weather
-   response does not include `isDay`.
-2. Add Current + Radar at its default size, then resize it. Confirm the
-   launcher accepts the widget without "Couldn't add widget" and that a fresh
-   radar snapshot loads through the OMNIwx worker after the initial layout.
-3. Refresh both widgets with network disabled after a successful render.
-   Confirm they retain a bounded cache or show an honest unavailable state.
+1. Select a Land Extreme. Confirm Maps centers on the reported coordinates
+   while preserving the current active place and the existing zoom level.
+2. Select a Marine Extreme. Confirm Maps centers on the buoy and opens the
+   marine context without changing the active place or enabling follow mode.
+3. Pan or pinch after either handoff. Confirm the map remains freely
+   explorable and does not recenter itself.
 
 ### Scope Notes
 

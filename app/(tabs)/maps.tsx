@@ -1418,6 +1418,7 @@ export default function MapsScreen() {
     label?: string;
     focus?: string;
     source?: string;
+    nav?: string;
     targetType?: string;
     buoyId?: string;
   }>();
@@ -1531,6 +1532,7 @@ export default function MapsScreen() {
 
   const mapCameraRef = useRef<any>(null);
   const locateSeedRegionRef = useRef<Region | null>(null);
+  const handledExtremeTargetRef = useRef<string | null>(null);
   const aviationModeWasActiveRef = useRef(false);
   const aviationTimeAutoSelectedRef = useRef(false);
   const mapPressHandlerRef = useRef<(e: any) => void | Promise<void>>(() => {});
@@ -3527,6 +3529,44 @@ export default function MapsScreen() {
   });
 
   const effectiveRegion = region ?? stableInitialRegion;
+
+  useEffect(() => {
+    if (String(params?.source ?? '').toLowerCase() !== 'extremes') return;
+
+    const latitude = Number(params?.lat);
+    const longitude = Number(params?.lon);
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+
+    const targetKey = String(params?.nav ?? `${latitude.toFixed(6)},${longitude.toFixed(6)}`);
+    if (handledExtremeTargetRef.current === targetKey) return;
+    handledExtremeTargetRef.current = targetKey;
+
+    // Extremes supplies a one-time inspection target. It must not change the
+    // active place, request device location, or override the user's zoom.
+    const currentRegion = region ?? stableInitialRegion;
+    const targetRegion = {
+      ...currentRegion,
+      latitude,
+      longitude,
+    };
+    setRegion(targetRegion);
+    setCameraDebugLabel(`extreme-target:${latitude.toFixed(2)},${longitude.toFixed(2)}`);
+
+    if (mapCameraRef.current?.setCamera) {
+      mapCameraRef.current.setCamera({
+        centerCoordinate: [longitude, latitude],
+        animationDuration: 260,
+      });
+      return;
+    }
+
+    // If the native map is still mounting, seed this one center for its first
+    // render. No follow behavior is retained after the handoff.
+    locateSeedRegionRef.current = targetRegion;
+    requestAnimationFrame(() => {
+      locateSeedRegionRef.current = null;
+    });
+  }, [params?.lat, params?.lon, params?.nav, params?.source, region, stableInitialRegion]);
 
   const {
     globalMarineAreasFc,

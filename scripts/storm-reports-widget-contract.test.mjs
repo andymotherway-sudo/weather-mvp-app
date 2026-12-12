@@ -126,3 +126,22 @@ test('current widgets use the forecast day-night signal and graph-capable hourly
   assert.match(land, /hourlyTemperaturesF: widgetHourlyTrend\.map/);
   assert.match(widgetBridge, /hourlyTemperaturesF = readDoubleArray/);
 });
+
+test('extreme map handoffs center once without changing the active place or zoom', async () => {
+  const [extremes, maps] = await Promise.all([
+    readSource('app/(tabs)/extremes.tsx'),
+    readSource('app/(tabs)/maps.tsx'),
+  ]);
+
+  assert.match(extremes, /source: 'extremes'/);
+  assert.match(extremes, /nav: String\(Date\.now\(\)\)/);
+  assert.match(extremes, /lat: String\(item\.lat\)/);
+  assert.match(extremes, /lon: String\(item\.lon\)/);
+  assert.match(extremes, /lat: String\(b\.lat\)/);
+  assert.match(extremes, /lon: String\(b\.lon\)/);
+  assert.match(maps, /handledExtremeTargetRef/);
+  assert.match(maps, /String\(params\?\.source \?\? ''\)\.toLowerCase\(\) !== 'extremes'/);
+  assert.match(maps, /active place, request device location, or override the user's zoom/);
+  assert.match(maps, /centerCoordinate: \[longitude, latitude\]/);
+  assert.doesNotMatch(maps.slice(maps.indexOf('const targetKey'), maps.indexOf('const {', maps.indexOf('const targetKey'))), /zoomLevel/);
+});
