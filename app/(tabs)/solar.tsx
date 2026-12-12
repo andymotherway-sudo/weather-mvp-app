@@ -489,9 +489,9 @@ export default function SolarScreen() {
       : false;
     const cloudyNow = (astro?.currentCloudTotal ?? 0) >= 85;
     const currentConditionNotice = precipitationNow
-      ? 'Precipitation reported now'
+      ? 'Forecast model indicates precipitation now'
       : cloudyNow
-        ? `Overcast now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
+        ? `Cloudy model estimate now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
         : null;
     const kpValue = data?.kp != null && Number.isFinite(data.kp) ? data.kp.toFixed(1) : '--';
     const auroraValue = data?.kp != null && Number.isFinite(data.kp) ? `${auroraChancePct(data.kp).toFixed(0)}%` : '--';
@@ -539,7 +539,7 @@ export default function SolarScreen() {
           <View style={styles.spacePrecipitationNotice}>
             <Text style={styles.spacePrecipitationTitle}>{currentConditionNotice}</Text>
             <Text style={styles.spacePrecipitationText}>
-              Current observing is not recommended. The viewing window and cloud profile below describe the next forecast opportunity.
+              This modeled estimate matters for daylight solar observing as well as night-sky viewing. It is not a local sky observation and can differ from what you see. The viewing window and cloud profile below describe a separate forecast opportunity.
             </Text>
           </View>
         ) : null}
@@ -1540,7 +1540,7 @@ export default function SolarScreen() {
               <View style={{ flex: 1 }}>
                 <Text style={styles.headerTitle}>Space Wx</Text>
                 <Text style={styles.headerSubline} numberOfLines={2}>
-                  {active?.name ? `${active.name} · night sky forecast and solar activity` : 'Night sky forecast, moonlight, observing conditions, aurora context, and space weather'}
+                  {active?.name ? `${active.name} · sky and solar observing forecast` : 'Sky and solar observing conditions, moonlight, aurora context, and space weather'}
                 </Text>
               </View>
             </View>

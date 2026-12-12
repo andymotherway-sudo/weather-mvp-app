@@ -66,6 +66,17 @@ test('Sky Score treats overcast cloud cover as an observing blocker', () => {
   );
 });
 
+test('Space dashboard distinguishes a current model estimate from an observed sky condition', async () => {
+  const solar = await readFile(new URL('../app/(tabs)/solar.tsx', import.meta.url), 'utf8');
+
+  assert.match(solar, /Cloudy model estimate now/);
+  assert.match(solar, /modeled estimate matters for daylight solar observing/);
+  assert.match(solar, /It is not a local sky observation/);
+  assert.match(solar, /daylight solar observing as well as night-sky viewing/);
+  assert.match(solar, /sky and solar observing forecast/);
+  assert.doesNotMatch(solar, /Overcast now \(\$\{Math\.round/);
+});
+
 test('Sky Score selects the advertised window over a tied rounded peak', () => {
   const hours = [
     { time: '2026-11-29T20:00:00-07:00', score: 82, cloudLow: 10 },

@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.332` |
-| Android version code | `10350` |
-| Scope | Restores a one-time map handoff for Land and Marine Extremes. A selected extreme now passes its coordinates to Maps and centers only once, without changing the active place, requesting current location, setting zoom, or enabling follow behavior. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.333` |
+| Android version code | `10351` |
+| Scope | Clarifies that current cloud guidance supports daylight solar observing as well as night-sky planning. The dashboard distinguishes a current model estimate from a local observation and keeps Sky Score scoped to its forecast window. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.332-10350.aab` |
-| Built | `2026-12-11 22:04:25 -07:00` |
-| Size | `171,732,289 bytes` |
-| SHA-256 | `4BFAE53E1FAAF038B9C0C53781000EBD9939216EE4E4479BD7E17C843B3335AA` |
+| Handoff copy | `builds/omniwx-alpha-1.1.333-10351.aab` |
+| Built | `2026-12-12 08:37:20 -07:00` |
+| Size | `171,731,803 bytes` |
+| SHA-256 | `CF72235839140872DE5EC195A6A9C8896486E421050261E5DAC255DC304C9688` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,23 +20,23 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Land and Marine Extremes now open Maps at the selected report or buoy once.
-The map preserves the current place and zoom, and remains freely pannable
-afterward. No billing or subscription changes.
+Current cloud messaging now identifies model estimates clearly and states that
+daylight solar observing depends on clear skies too. No billing or subscription
+changes.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Extremes navigation: open selected land and marine reports directly
-on Maps without changing your saved location or map zoom.
+Clearer Space guidance: current cloud estimates now support solar and
+night-sky observing without being presented as live sky observations.
 
 ### Internal Test Focus
 
-1. Select a Land Extreme. Confirm Maps centers on the reported coordinates
-   while preserving the current active place and the existing zoom level.
-2. Select a Marine Extreme. Confirm Maps centers on the buoy and opens the
-   marine context without changing the active place or enabling follow mode.
-3. Pan or pinch after either handoff. Confirm the map remains freely
-   explorable and does not recenter itself.
+1. Open Space when a current cloud model estimate is available. Confirm it is
+   identified as a model estimate rather than a local sky observation.
+2. Confirm the message explicitly applies to daylight solar observing as well
+   as night-sky viewing.
+3. Confirm the best-window score and cloud profile retain their forecast-time
+   labels and do not imply they describe the current sky.
 
 ### Scope Notes
 
