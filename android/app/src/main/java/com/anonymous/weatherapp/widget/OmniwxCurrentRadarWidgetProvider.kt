@@ -18,7 +18,17 @@ class OmniwxCurrentRadarWidgetProvider : OmniwxAsyncWidgetProvider() {
   override fun onReceive(context: Context, intent: Intent) {
     if (intent.action == ACTION_HYDRATE_RADAR_WIDGET) {
       val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS) ?: return
-      refreshWidgets(context.applicationContext, AppWidgetManager.getInstance(context), ids)
+      // The first radar update is deliberately delayed until the launcher has
+      // accepted its text-only layout. Keep this broadcast alive while the
+      // bitmap refresh runs; otherwise Android can reclaim the widget process
+      // before the follow-up RemoteViews update is delivered.
+      val pendingResult = goAsync()
+      OmniwxWidgetExecutor.execute(
+        task = {
+          refreshWidgets(context.applicationContext, AppWidgetManager.getInstance(context), ids)
+        },
+        done = { pendingResult.finish() },
+      )
       return
     }
     super.onReceive(context, intent)

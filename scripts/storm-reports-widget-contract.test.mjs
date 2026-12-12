@@ -46,6 +46,9 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(radar, /fun hydrateAfterHostAccepts\(/);
   assert.match(radar, /AlarmManager\.ELAPSED_REALTIME/);
   assert.match(radar, /ACTION_HYDRATE_RADAR_WIDGET/);
+  assert.match(radar, /val pendingResult = goAsync\(\)[\s\S]*task = \{[\s\S]*refreshWidgets\([\s\S]*done = \{ pendingResult\.finish\(\) \}/);
+  assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\)/);
+  assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\) \{[\s\S]*OmniwxWidgetExecutor\.cancelPendingWork/);
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);

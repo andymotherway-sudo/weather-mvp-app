@@ -54,7 +54,10 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
         return false
       }
 
-      if (OmniwxWidgetRuntime.isAppVisible(context)) {
+      // A user tapped a widget refresh control. That explicit request must
+      // never be discarded merely because the app is still visible or winding
+      // down in the foreground process.
+      if (!force && OmniwxWidgetRuntime.isAppVisible(context)) {
         OmniwxWidgetExecutor.cancelPendingWork()
         OmniwxWidgetScheduler.schedule(context)
         return true
@@ -74,7 +77,7 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
       try {
         if (!force) markBackgroundRefresh(context)
         for (providerClass in providers) {
-          if (OmniwxWidgetRuntime.isAppVisible(context)) {
+          if (!force && OmniwxWidgetRuntime.isAppVisible(context)) {
             OmniwxWidgetExecutor.cancelPendingWork()
             break
           }
