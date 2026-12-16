@@ -9,9 +9,9 @@
 | Scope | Makes MapLibre Android camera commands one-shot so native pan and pinch retain ownership after zoom buttons and Extremes handoffs. Includes widget refresh reliability work. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Built | `2026-12-16 15:48:49 -07:00` |
-| Size | `171,734,301 bytes` |
-| SHA-256 | `34E571143600DA1367987A1E279C9669FDC91A5883E596064CDB17F1270AD828` |
+| Built | `2026-12-16 15:54:28 -07:00` |
+| Size | `171,734,300 bytes` |
+| SHA-256 | `64E95557326A01860B0C83ABE723BE698631E9FE384768737F0D31628E5D7563` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
