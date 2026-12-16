@@ -51,6 +51,7 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
     }
     return RemoteViews(context.packageName, layout).apply {
       setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/solar"))
+      setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
       val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
       setViewVisibility(R.id.widget_cloud_summary, if (compact) View.GONE else View.VISIBLE)
       setViewVisibility(R.id.widget_divider, if (compact) View.GONE else View.VISIBLE)

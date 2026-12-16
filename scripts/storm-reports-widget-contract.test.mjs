@@ -29,10 +29,11 @@ test('widget lifecycle updates are never deferred while the app is foregrounded'
 });
 
 test('widget catalog favors actionable radar, tides, and climate views', async () => {
-  const [manifest, refresh, radar, tides, widgetData, nautical] = await Promise.all([
+  const [manifest, refresh, radar, radarLayout, tides, widgetData, nautical] = await Promise.all([
     readSource('android/app/src/main/AndroidManifest.xml'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxWidgetRefreshReceiver.kt'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxCurrentRadarWidgetProvider.kt'),
+    readSource('android/app/src/main/res/layout/omniwx_widget_current_radar.xml'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxTidesWidgetProvider.kt'),
     readSource('android/app/src/main/java/com/anonymous/weatherapp/widget/OmniwxWidgetData.kt'),
     readSource('app/(tabs)/nautical.tsx'),
@@ -43,14 +44,15 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(refresh, /OmniwxTidesWidgetProvider::class\.java/);
   assert.doesNotMatch(radar, /if \(OmniwxWidgetRuntime\.isAppVisible\(context\)\) return/);
   assert.match(radar, /loading = true,[\s\S]*includeVisualBitmaps = false/);
-  assert.match(radar, /AppWidgetManager\.ACTION_APPWIDGET_UPDATE/);
-  assert.match(radar, /fun hydrateAfterHostAccepts\(/);
-  assert.match(radar, /val pendingResult = goAsync\(\)[\s\S]*Thread\.sleep\(500L\)[\s\S]*refreshWidgets\([\s\S]*done = \{ pendingResult\.finish\(\) \}/);
+  assert.doesNotMatch(radar, /override fun onReceive/);
+  assert.match(radar, /refreshWidgets\(context\.applicationContext, appWidgetManager, appWidgetIds\)/);
   assert.doesNotMatch(radar, /AlarmManager|ACTION_HYDRATE_RADAR_WIDGET/);
   assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\)/);
+  assert.match(refresh, /if \(force\) OmniwxWidgetData\.beginManualRefresh\(context\)/);
   assert.match(refresh, /if \(!force && OmniwxWidgetRuntime\.isAppVisible\(context\)\) \{[\s\S]*OmniwxWidgetExecutor\.cancelPendingWork/);
   assert.match(refresh, /providerClass\.getDeclaredConstructor\(\)\.newInstance\(\)\.onReceive\([\s\S]*ACTION_APPWIDGET_UPDATE/);
   assert.match(radar, /if \(includeVisualBitmaps\) \{[\s\S]*radarSnapshotBitmap/);
+  assert.doesNotMatch(radarLayout, /<(?:android\.view\.)?View\b|<Space\b/);
   assert.match(tides, /never guessed[\s\S]*land-weather location/);
   assert.match(tides, /Prediction times are local/);
   assert.match(tides, /NOAA six-minute prediction curve/);
@@ -68,6 +70,13 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
   assert.match(widgetData, /fun normalAt\(monthly: List<Double\?>, dayOfYear: Int\)/);
   assert.match(widgetData, /if \(priorHighs\.size >= 30 && priorLows\.size >= 30\)/);
   assert.match(widgetData, /context\.noBackupFilesDir/);
+  assert.match(widgetData, /WIDGET_RADAR_BITMAP_WIDTH = 720/);
+  assert.match(widgetData, /WIDGET_RADAR_BITMAP_HEIGHT = 360/);
+  assert.match(widgetData, /Bitmap\.Config\.ARGB_8888/);
+  assert.match(widgetData, /radarBasemapTile\(zoom, centerWrappedX, centerTileY\)/);
+  assert.match(widgetData, /fun beginManualRefresh\(context: Context\)/);
+  assert.match(widgetData, /MANUAL_REFRESH_REQUESTED_AT_MS/);
+  assert.match(widgetData, /it\.savedAtMs >= manualRefreshAt/);
   assert.match(widgetData, /&path=\$\{Uri\.encode\(path\)\}/);
   assert.match(widgetData, /The worker is the preferred widget boundary/);
   const activeRadarRenderer = widgetData.slice(
@@ -75,6 +84,46 @@ test('widget catalog favors actionable radar, tides, and climate views', async (
     widgetData.indexOf('private fun readCachedWeatherPlace'),
   );
   assert.doesNotMatch(activeRadarRenderer, /drawCircle\(360f, 180f, 29f/);
+});
+
+test('every OMNIwx widget layout exposes the shared manual refresh action', async () => {
+  const providerPaths = [
+    'OmniwxAirportBoardWidgetProvider.kt',
+    'OmniwxClimateArchWidgetProvider.kt',
+    'OmniwxClimatologyWidgetProvider.kt',
+    'OmniwxCurrentRadarWidgetProvider.kt',
+    'OmniwxCurrentWidgetProvider.kt',
+    'OmniwxRouteBriefingWidgetProvider.kt',
+    'OmniwxSkyScoreWidgetProvider.kt',
+    'OmniwxSpaceWeatherWidgetProvider.kt',
+    'OmniwxTidesWidgetProvider.kt',
+  ];
+  const layoutPaths = [
+    'omniwx_widget_airport_board.xml',
+    'omniwx_widget_climate_arch.xml',
+    'omniwx_widget_climatology.xml',
+    'omniwx_widget_current.xml',
+    'omniwx_widget_current_radar.xml',
+    'omniwx_widget_current_radar_compact.xml',
+    'omniwx_widget_current_radar_wide.xml',
+    'omniwx_widget_route_briefing.xml',
+    'omniwx_widget_sky_score.xml',
+    'omniwx_widget_sky_score_compact.xml',
+    'omniwx_widget_sky_score_wide.xml',
+    'omniwx_widget_space_weather.xml',
+    'omniwx_widget_tides.xml',
+  ];
+  const [providers, layouts] = await Promise.all([
+    Promise.all(providerPaths.map((name) => readSource(`android/app/src/main/java/com/anonymous/weatherapp/widget/${name}`))),
+    Promise.all(layoutPaths.map((name) => readSource(`android/app/src/main/res/layout/${name}`))),
+  ]);
+
+  providers.forEach((source) => {
+    assert.match(source, /setOnClickPendingIntent\(R\.id\.widget_refresh, OmniwxWidgetData\.refreshIntent\(context\)\)/);
+  });
+  layouts.forEach((source) => {
+    assert.match(source, /android:id="@\+id\/widget_refresh"/);
+  });
 });
 
 test('aviation widget pins are durable and independent of one another', async () => {

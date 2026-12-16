@@ -322,7 +322,7 @@ export function MapRenderer(props: MapRendererProps) {
     // after a cold app launch. A single remount restores the map without
     // leaving the user on a black screen or retrying indefinitely.
     setMapMountKey((current) => current + 1);
-  }, [clearMapLoadTimer]);
+  }, [clearMapLoadTimer, mapMountKey]);
 
   const markMapLoaded = useCallback(() => {
     mapLoadedRef.current = true;
@@ -334,7 +334,7 @@ export function MapRenderer(props: MapRendererProps) {
     clearMapLoadTimer();
     mapLoadTimerRef.current = setTimeout(retryInitialMapLoad, 10_000);
     return clearMapLoadTimer;
-  }, [clearMapLoadTimer, mapMountKey, retryInitialMapLoad]);
+  }, [clearMapLoadTimer, initialCamera, mapMountKey, retryInitialMapLoad]);
 
   useEffect(() => {
     if (!(MapLibreGL as any)?.Logger?.setLogCallback) return;
@@ -402,13 +402,31 @@ export function MapRenderer(props: MapRendererProps) {
   };
 
   const handleRegionWillChange = (e: any) => {
-    if (!!e?.properties?.isUserInteraction) beginUserGesture();
+    // Android can report camera/gesture events before it dispatches the style
+    // load callback. A live region event proves the map is usable, so do not
+    // let the cold-start watchdog remount it and restore the initial camera.
+    markMapLoaded();
+    const isUserInteraction = !!e?.properties?.isUserInteraction;
+    if (isUserInteraction) beginUserGesture();
+    // MapLibre Android may omit the user flag on later pinch frames. If an
+    // already-recognized gesture is still moving, it cannot have settled yet.
+    if (userActiveRef.current && userEndTimerRef.current) {
+      clearTimeout(userEndTimerRef.current);
+      userEndTimerRef.current = null;
+    }
   };
 
   const handleRegionDidChange = (e: any) => {
-    const isUser = !!e?.properties?.isUserInteraction;
-    if (isUser) beginUserGesture();
-    else if (userActiveRef.current) return;
+    // See handleRegionWillChange: a completed camera event also proves the
+    // native map is live when Android omitted the load callback.
+    markMapLoaded();
+    const reportedUserInteraction = !!e?.properties?.isUserInteraction;
+    // MapLibre Android can label the gesture's "will change" event as user
+    // initiated but omit that flag on its paired "did change" event. Keep the
+    // gesture active through that completion so its pinch zoom replaces a
+    // prior zoom-button value instead of being discarded.
+    const isUser = reportedUserInteraction || userActiveRef.current;
+    if (reportedUserInteraction) beginUserGesture();
 
     const zRaw = e?.properties?.zoomLevel;
     const zoom = typeof zRaw === 'number' && Number.isFinite(zRaw) ? clamp(zRaw, 1, 20) : null;

@@ -34,9 +34,11 @@
       android:textStyle="bold" />
 
     <TextView
-      android:id="@+id/widget_brand"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
+      android:id="@+id/widget_refresh"
+      android:layout_width="28dp"
+      android:layout_height="28dp"
+      android:background="@drawable/omniwx_widget_chip"
+      android:gravity="center"
       android:text="↻"
       android:textColor="#7dd3fc"
       android:textSize="15sp"

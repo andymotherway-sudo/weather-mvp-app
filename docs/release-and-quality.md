@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.334` |
-| Android version code | `10352` |
-| Scope | Repairs Extremes-to-map handoff so the selected report is centered without changing the active location, forcing zoom, or locking map control. Repairs the radar widget add/resize lifecycle and makes manual widget refresh override the foreground deferral. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.341` |
+| Android version code | `10359` |
+| Scope | Makes MapLibre Android camera commands one-shot so native pan and pinch retain ownership after zoom buttons and Extremes handoffs. Includes widget refresh reliability work. No billing, entitlement, subscription, or backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.334-10352.aab` |
-| Built | `2026-12-12 10:28:10 -07:00` |
-| Size | `171,731,740 bytes` |
-| SHA-256 | `493DDFA0A366EA7FDB10F3BDFBA230C69CE2FD22A54B62AF2443355C4BF2377B` |
+| Handoff copy | `android/app/build/outputs/bundle/release/app-release.aab` |
+| Built | `2026-12-16 15:48:49 -07:00` |
+| Size | `171,734,301 bytes` |
+| SHA-256 | `34E571143600DA1367987A1E279C9669FDC91A5883E596064CDB17F1270AD828` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,23 +20,82 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Extremes map handoff now centers the selected report without changing your
-active location or map zoom. Radar widget add and refresh behavior has been
-hardened. No billing or subscription changes.
+Map zoom buttons and Extremes handoffs now issue one-time native camera
+commands. Once centered, the map immediately returns pan and pinch control to
+the user. Widget refresh controls also request current data again. No billing
+or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-More reliable radar widget setup and refresh, plus corrected Extremes map
-handoff that preserves your map control.
+Map controls and Extremes handoffs now release immediately after completing,
+so later pan and pinch gestures remain fully under your control. Widget
+refresh reliability was also improved.
 
 ### Internal Test Focus
 
-1. Add the Current + Radar widget from the Android widget picker. Confirm it
-   adds without a launcher error, then receives the radar image after setup.
-2. Tap each widget refresh affordance and confirm fresh data is requested even
-   while OMNIwx is open in the foreground.
-3. Select an Extreme item and choose its map action. Confirm the map centers
-   the selected report while preserving free pan, pinch zoom, and active place.
+1. On Maps, tap `+` or `-`, then pinch to a clearly different level. Trigger a
+   layer change or leave and return to Maps; the pinch-selected level must hold.
+2. Select a land and a marine Extreme item. Confirm each centers once, then
+   allows immediate free pan and pinch without returning to the target.
+3. Confirm the current place remains unchanged after each Extremes handoff.
+4. Add each supported widget, use its refresh affordance, and confirm it shows
+   either refreshed data or an honest unavailable state without being removed.
+
+## MapLibre Camera Incident Runbook
+
+### Symptom
+
+On Android, after using a map `+` or `-` control or opening an explicit map
+destination, a subsequent pinch could shake, snap back, or appear locked to the
+previous camera position. The same symptom could be mistaken for a map gesture
+or animation-timing problem.
+
+### Root Cause
+
+`@maplibre/maplibre-react-native` accepted an imperative camera `stop` through
+React Native props. Android retained that native prop and replayed it on later
+React/Fabric commits. A zoom command could therefore be reapplied while the
+user was pinching, creating competing camera writes.
+
+### Permanent Contract
+
+- Native MapLibre owns the camera during normal pan and pinch interaction.
+- React observes camera changes; it must not mirror those observations back as
+  controlled camera props.
+- Zoom controls calculate from the latest observed native viewport and emit one
+  intentional, immediate command.
+- GPS recentering and an explicitly chosen destination may issue a one-time
+  command, then immediately release the camera. They must never establish a
+  location-follow or zoom-follow lock.
+
+### Implementation Safeguard
+
+`patches/@maplibre+maplibre-react-native+10.4.2.patch` makes Android consume a
+camera stop once per unique command and ignores targetless replay props. The
+React wrapper also clears one-shot stop props after dispatch. `patch-package`
+runs from `postinstall`, so a clean dependency install reapplies the safeguard.
+Do not hand-edit `node_modules` as a durable fix.
+
+When upgrading `@maplibre/maplibre-react-native`, inspect and regenerate this
+patch deliberately. Remove it only after upstream behavior and the Android
+acceptance sequence below prove it is no longer needed.
+
+### Required Regression Checks
+
+Run `node scripts/map-camera-contract.test.mjs` and complete on a physical
+Android device:
+
+1. Slow, rapid, and off-center pinch-in and pinch-out.
+2. `+`, then pinch; `-`, then pinch; pinch, button, then pinch again.
+3. Pan immediately after each control action and after an Extremes destination.
+4. Repeat with radar/satellite layers, then with marine features and a buoy
+   detail panel open.
+5. Confirm no shake, snap-back, zoom reversal, implicit recenter, or frozen
+   destination state occurs.
+
+Do not attempt to solve a recurrence by tuning gesture sensitivity, camera
+animation duration, zoom constraints, or padding first. Reconfirm camera
+ownership and one-shot command consumption before changing map behavior.
 
 ### Scope Notes
 

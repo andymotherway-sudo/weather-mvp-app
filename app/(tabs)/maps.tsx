@@ -3557,6 +3557,11 @@ export default function MapsScreen() {
         centerCoordinate: [longitude, latitude],
         animationDuration: 260,
       });
+      // The target is a one-time handoff, not a follow mode. Remove its
+      // command parameters once the native camera has accepted it so a later
+      // map remount cannot claim the viewport again. Keep buoyId/view for
+      // their independent selection and layer behavior.
+      router.setParams({ source: '', lat: '', lon: '', nav: '' });
       return;
     }
 
@@ -3570,7 +3575,8 @@ export default function MapsScreen() {
     requestAnimationFrame(() => {
       locateSeedRegionRef.current = null;
     });
-  }, [params?.lat, params?.lon, params?.nav, params?.source, region, stableInitialRegion]);
+    router.setParams({ source: '', lat: '', lon: '', nav: '' });
+  }, [params?.lat, params?.lon, params?.nav, params?.source, region, router, stableInitialRegion]);
 
   const {
     globalMarineAreasFc,
@@ -3938,10 +3944,14 @@ export default function MapsScreen() {
     updateMapZoom(nextZoom);
     setRadarBehaviorZoom(nextZoom);
     setCameraDebugLabel(`zoom-camera:${nextZoom.toFixed(2)}`);
-    // Use MapLibre's dedicated, immediate zoom command. A generic setCamera
-    // transition can retain native gesture ownership on Android and suppress
-    // the next pinch. zoomTo without a duration releases it immediately.
-    mapCameraRef.current?.zoomTo?.(nextZoom);
+    // zoomTo defaults to a two-second fly-to animation. Several taps can
+    // leave delayed native camera commands that later override a pinch.
+    // An immediate camera stop changes only zoom and cannot queue a restore.
+    mapCameraRef.current?.setCamera?.({
+      zoomLevel: nextZoom,
+      animationDuration: 0,
+      animationMode: 'easeTo',
+    });
   }, [region, stableInitialRegion, updateMapZoom]);
 
   const currentViewTitle = activeLayerSummary.hasActiveLayers

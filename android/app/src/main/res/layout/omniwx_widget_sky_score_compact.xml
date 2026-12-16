@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/omniwx_widget_sky_background" android:gravity="center" android:orientation="vertical">
   <TextView android:id="@+id/widget_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:gravity="center" android:maxLines="1" android:text="OMNIwx / SKY" android:textColor="#bae6fd" android:textSize="10sp" android:textStyle="bold" />
+  <TextView android:id="@+id/widget_refresh" android:layout_width="24dp" android:layout_height="20dp" android:layout_marginTop="1dp" android:background="@drawable/omniwx_widget_chip" android:gravity="center" android:text="&#8635;" android:textColor="#ffffff" android:textSize="11sp" android:textStyle="bold" />
   <FrameLayout android:layout_width="76dp" android:layout_height="76dp" android:layout_marginTop="2dp">
     <ImageView android:id="@+id/widget_score_ring" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical">

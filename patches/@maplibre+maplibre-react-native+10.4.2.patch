@@ -1,0 +1,276 @@
+diff --git a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCamera.java b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCamera.java
+index a10a66c..ce06436 100644
+--- a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCamera.java
++++ b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCamera.java
+@@ -47,6 +47,7 @@ public class MLRNCamera extends AbstractMapFeature {
+ 
+     private CameraStop mDefaultStop;
+     private CameraStop mCameraStop;
++    private String mLastStopSignature;
+     private CameraUpdateQueue mCameraUpdateQueue;
+ 
+     // private LocationComponent mLocationComponent;
+@@ -141,7 +142,11 @@ public class MLRNCamera extends AbstractMapFeature {
+ 
+     }
+ 
+-    public void setStop(CameraStop stop) {
++    public void setStop(CameraStop stop, String signature) {
++        if (signature.equals(mLastStopSignature)) {
++            return;
++        }
++        mLastStopSignature = signature;
+         mCameraStop = stop;
+         mCameraStop.setCallback(mCameraCallback);
+ 
+@@ -150,6 +155,10 @@ public class MLRNCamera extends AbstractMapFeature {
+         }
+     }
+ 
++    public void clearStopSignature() {
++        mLastStopSignature = null;
++    }
++
+     public void setDefaultStop(CameraStop stop) {
+         mDefaultStop = stop;
+     }
+@@ -193,7 +202,12 @@ public class MLRNCamera extends AbstractMapFeature {
+     }
+ 
+     private void updateCamera() {
+-        mCameraUpdateQueue.offer(mCameraStop);
++        // A React Native imperative `setCamera` is a one-shot command. Keeping
++        // it in mCameraStop makes Android replay an old command when the
++        // camera child is reattached, which overrides a later user gesture.
++        CameraStop stop = mCameraStop;
++        mCameraStop = null;
++        mCameraUpdateQueue.offer(stop);
+         mCameraUpdateQueue.execute(mMapView);
+     }
+ 
+diff --git a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCameraManager.java b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCameraManager.java
+index 3f0b172..4752265 100644
+--- a/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCameraManager.java
++++ b/node_modules/@maplibre/maplibre-react-native/android/src/main/java/org/maplibre/reactnative/components/camera/MLRNCameraManager.java
+@@ -39,12 +39,29 @@ public class MLRNCameraManager extends AbstractEventEmitter<MLRNCamera> {
+ 
+     @ReactProp(name="stop")
+     public void setStop(MLRNCamera camera, ReadableMap map) {
+-        if (map != null) {
++        if (hasCameraTarget(map)) {
+             CameraStop stop = CameraStop.fromReadableMap(mContext, map, null);
+-            camera.setStop(stop);
++            camera.setStop(stop, map.toHashMap().toString());
++        } else {
++            camera.clearStopSignature();
+         }
+     }
+ 
++    /**
++     * React Native can reapply an undefined object prop as an empty ReadableMap.
++     * Empty camera stops use MapLibre's default ease duration and interrupt an
++     * in-progress native gesture, so only forward an intentional target.
++     */
++    private boolean hasCameraTarget(ReadableMap map) {
++        return map != null && (
++                map.hasKey("centerCoordinate") ||
++                map.hasKey("bounds") ||
++                map.hasKey("zoom") ||
++                map.hasKey("heading") ||
++                map.hasKey("pitch")
++        );
++    }
++
+     @ReactProp(name="defaultStop")
+     public void setDefaultStop(MLRNCamera camera, ReadableMap map) {
+         if (map != null) {
+diff --git a/node_modules/@maplibre/maplibre-react-native/lib/commonjs/components/Camera.js b/node_modules/@maplibre/maplibre-react-native/lib/commonjs/components/Camera.js
+index 6666045..9f88425 100644
+--- a/node_modules/@maplibre/maplibre-react-native/lib/commonjs/components/Camera.js
++++ b/node_modules/@maplibre/maplibre-react-native/lib/commonjs/components/Camera.js
+@@ -82,7 +82,8 @@ function makeNativeCameraStop(stop) {
+   if (newNativeStop.centerCoordinate && newNativeStop.bounds) {
+     throw new Error("Create a camera stop with bounds and centerCoordinate – this is not possible.");
+   }
+-  return newNativeStop;
++  // Android treats an empty native stop as a camera update that cancels pinch.
++  return Object.keys(newNativeStop).length ? newNativeStop : undefined;
+ }
+ const Camera = exports.Camera = /*#__PURE__*/(0, _react.memo)(/*#__PURE__*/(0, _react.forwardRef)(({
+   animationMode,
+@@ -105,6 +106,17 @@ const Camera = exports.Camera = /*#__PURE__*/(0, _react.memo)(/*#__PURE__*/(0, _
+   zoomLevel
+ }, ref) => {
+   const nativeCameraRef = (0, _useNativeRef.useNativeRef)();
++  // Clear imperative commands so React commits cannot replay them over pinches.
++  const dispatchNativeStop = stop => {
++    nativeCameraRef.current?.setNativeProps({
++      stop
++    });
++    requestAnimationFrame(() => {
++      nativeCameraRef.current?.setNativeProps({
++        stop: undefined
++      });
++    });
++  };
+   const setCamera = (config = {}) => {
+     if ("stops" in config) {
+       nativeCameraRef.current?.setNativeProps({
+@@ -112,12 +124,15 @@ const Camera = exports.Camera = /*#__PURE__*/(0, _react.memo)(/*#__PURE__*/(0, _
+           stops: config.stops.map(stopItem => makeNativeCameraStop(stopItem)).filter(stopItem => !!stopItem)
+         }
+       });
++      requestAnimationFrame(() => {
++        nativeCameraRef.current?.setNativeProps({
++          stop: undefined
++        });
++      });
+     } else {
+       const stop = makeNativeCameraStop(config);
+       if (stop) {
+-        nativeCameraRef.current?.setNativeProps({
+-          stop
+-        });
++        dispatchNativeStop(stop);
+       }
+     }
+   };
+@@ -315,10 +330,8 @@ const Camera = exports.Camera = /*#__PURE__*/(0, _react.memo)(/*#__PURE__*/(0, _
+     });
+   }, [animationDuration, animationMode, bounds, centerCoordinate, heading, padding, pitch, zoomLevel]);
+   (0, _react.useEffect)(() => {
+-    if (!followUserLocation) {
+-      nativeCameraRef.current?.setNativeProps({
+-        stop: nativeStop
+-      });
++    if (!followUserLocation && nativeStop) {
++      dispatchNativeStop(nativeStop);
+     }
+   }, [followUserLocation, nativeStop]);
+   const [nativeDefaultStop] = (0, _react.useState)(makeNativeCameraStop(defaultSettings));
+diff --git a/node_modules/@maplibre/maplibre-react-native/lib/module/components/Camera.js b/node_modules/@maplibre/maplibre-react-native/lib/module/components/Camera.js
+index 697c942..4a83007 100644
+--- a/node_modules/@maplibre/maplibre-react-native/lib/module/components/Camera.js
++++ b/node_modules/@maplibre/maplibre-react-native/lib/module/components/Camera.js
+@@ -77,7 +77,8 @@ function makeNativeCameraStop(stop) {
+   if (newNativeStop.centerCoordinate && newNativeStop.bounds) {
+     throw new Error("Create a camera stop with bounds and centerCoordinate – this is not possible.");
+   }
+-  return newNativeStop;
++  // Android treats an empty native stop as a camera update that cancels pinch.
++  return Object.keys(newNativeStop).length ? newNativeStop : undefined;
+ }
+ export const Camera = /*#__PURE__*/memo(/*#__PURE__*/forwardRef(({
+   animationMode,
+@@ -100,6 +101,17 @@ export const Camera = /*#__PURE__*/memo(/*#__PURE__*/forwardRef(({
+   zoomLevel
+ }, ref) => {
+   const nativeCameraRef = useNativeRef();
++  // Clear imperative commands so React commits cannot replay them over pinches.
++  const dispatchNativeStop = stop => {
++    nativeCameraRef.current?.setNativeProps({
++      stop
++    });
++    requestAnimationFrame(() => {
++      nativeCameraRef.current?.setNativeProps({
++        stop: undefined
++      });
++    });
++  };
+   const setCamera = (config = {}) => {
+     if ("stops" in config) {
+       nativeCameraRef.current?.setNativeProps({
+@@ -107,12 +119,15 @@ export const Camera = /*#__PURE__*/memo(/*#__PURE__*/forwardRef(({
+           stops: config.stops.map(stopItem => makeNativeCameraStop(stopItem)).filter(stopItem => !!stopItem)
+         }
+       });
++      requestAnimationFrame(() => {
++        nativeCameraRef.current?.setNativeProps({
++          stop: undefined
++        });
++      });
+     } else {
+       const stop = makeNativeCameraStop(config);
+       if (stop) {
+-        nativeCameraRef.current?.setNativeProps({
+-          stop
+-        });
++        dispatchNativeStop(stop);
+       }
+     }
+   };
+@@ -310,10 +325,8 @@ export const Camera = /*#__PURE__*/memo(/*#__PURE__*/forwardRef(({
+     });
+   }, [animationDuration, animationMode, bounds, centerCoordinate, heading, padding, pitch, zoomLevel]);
+   useEffect(() => {
+-    if (!followUserLocation) {
+-      nativeCameraRef.current?.setNativeProps({
+-        stop: nativeStop
+-      });
++    if (!followUserLocation && nativeStop) {
++      dispatchNativeStop(nativeStop);
+     }
+   }, [followUserLocation, nativeStop]);
+   const [nativeDefaultStop] = useState(makeNativeCameraStop(defaultSettings));
+diff --git a/node_modules/@maplibre/maplibre-react-native/src/components/Camera.tsx b/node_modules/@maplibre/maplibre-react-native/src/components/Camera.tsx
+index c988461..467fdef 100644
+--- a/node_modules/@maplibre/maplibre-react-native/src/components/Camera.tsx
++++ b/node_modules/@maplibre/maplibre-react-native/src/components/Camera.tsx
+@@ -109,7 +109,10 @@ function makeNativeCameraStop(stop?: CameraStop): NativeCameraStop | undefined {
+     );
+   }
+ 
+-  return newNativeStop;
++  // Do not send an empty native `stop` on a render that carries no camera
++  // instruction. Android treats even that empty stop as a camera update and
++  // cancels an in-progress native pinch gesture.
++  return Object.keys(newNativeStop).length ? newNativeStop : undefined;
+ }
+ 
+ export interface CameraRef {
+@@ -286,6 +289,16 @@ export const Camera = memo(
+     ) => {
+       const nativeCameraRef = useNativeRef<NativeCameraProps>();
+ 
++      // `setNativeProps` retains object values on the native view. Clear an
++      // imperative stop after its first frame so React commits cannot replay a
++      // completed button/GPS/selection command over a later native gesture.
++      const dispatchNativeStop = (stop: NativeCameraStop): void => {
++        nativeCameraRef.current?.setNativeProps({ stop });
++        requestAnimationFrame(() => {
++          nativeCameraRef.current?.setNativeProps({ stop: undefined });
++        });
++      };
++
+       const setCamera = (config: CameraStop | CameraStops = {}): void => {
+         if ("stops" in config) {
+           nativeCameraRef.current?.setNativeProps({
+@@ -295,11 +308,14 @@ export const Camera = memo(
+                 .filter((stopItem) => !!stopItem),
+             },
+           });
++          requestAnimationFrame(() => {
++            nativeCameraRef.current?.setNativeProps({ stop: undefined });
++          });
+         } else {
+           const stop = makeNativeCameraStop(config);
+ 
+           if (stop) {
+-            nativeCameraRef.current?.setNativeProps({ stop });
++            dispatchNativeStop(stop);
+           }
+         }
+       };
+@@ -541,10 +557,8 @@ export const Camera = memo(
+       ]);
+ 
+       useEffect(() => {
+-        if (!followUserLocation) {
+-          nativeCameraRef.current?.setNativeProps({
+-            stop: nativeStop,
+-          });
++        if (!followUserLocation && nativeStop) {
++          dispatchNativeStop(nativeStop);
+         }
+       }, [followUserLocation, nativeStop]);
+ 

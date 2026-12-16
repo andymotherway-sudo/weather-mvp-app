@@ -46,6 +46,7 @@ class OmniwxAirportBoardWidgetProvider : OmniwxAsyncWidgetProvider() {
   ): RemoteViews {
     return RemoteViews(context.packageName, R.layout.omniwx_widget_airport_board).apply {
       setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/aviation"))
+      setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
       val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
       val expanded = sizeClass == OmniwxWidgetSizeClass.EXPANDED
       setViewVisibility(R.id.widget_status_panel, if (compact) View.GONE else View.VISIBLE)

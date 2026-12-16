@@ -68,7 +68,7 @@ export default function RootLayout() {
                       headerShown: false,
                       contentStyle: { backgroundColor: 'transparent' },
                     }}
-                  >
+                    >
                     <Stack.Screen name="(onboarding)" />
                     <Stack.Screen name="(tabs)" />
                   </Stack>

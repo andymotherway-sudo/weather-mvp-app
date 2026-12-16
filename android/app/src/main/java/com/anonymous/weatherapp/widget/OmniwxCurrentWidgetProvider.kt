@@ -48,7 +48,7 @@ class OmniwxCurrentWidgetProvider : OmniwxAsyncWidgetProvider() {
   ): RemoteViews {
     return RemoteViews(context.packageName, R.layout.omniwx_widget_current).apply {
       setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/"))
-      setOnClickPendingIntent(R.id.widget_brand, OmniwxWidgetData.refreshIntent(context))
+      setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
       val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
       val expanded = sizeClass == OmniwxWidgetSizeClass.EXPANDED
       val hasHourlyTrend = !compact && OmniwxWidgetData.hasHourlyTrend(weather)

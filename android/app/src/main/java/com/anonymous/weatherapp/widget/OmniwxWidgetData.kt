@@ -55,6 +55,7 @@ private const val WIDGET_WEATHER_CACHE_TTL_MS = 10L * 60L * 1000L
 private const val WIDGET_DATA_PREFS = "omniwx_widget_data"
 private const val LAST_WEATHER_JSON = "lastWeatherJson"
 private const val LAST_WEATHER_ERROR = "lastWeatherError"
+private const val MANUAL_REFRESH_REQUESTED_AT_MS = "manualRefreshRequestedAtMs"
 private const val ACTIVE_PLACE_JSON = "activePlaceJson"
 private const val ACTIVE_TIDE_STATION_JSON = "activeTideStationJson"
 private const val ACTIVE_AVIATION_AIRPORT_JSON = "activeAviationAirportJson"
@@ -65,8 +66,10 @@ private const val WIDGET_RADAR_BASEMAP_CACHE_TTL_MS = 30L * 60L * 1000L
 // RemoteViews are delivered through Binder. Keep this well below its 1 MB
 // transaction limit so adding or resizing a widget never makes the launcher
 // reject it because of an oversized bitmap payload.
-private const val WIDGET_RADAR_BITMAP_WIDTH = 420
-private const val WIDGET_RADAR_BITMAP_HEIGHT = 210
+// Keep enough native pixels for 4x2 launchers. A lower-resolution RGB bitmap
+// softened place labels and made the optional basemap unreadable on Samsung.
+private const val WIDGET_RADAR_BITMAP_WIDTH = 720
+private const val WIDGET_RADAR_BITMAP_HEIGHT = 360
 private const val MAPTILER_DARK_RASTER_TEMPLATE = "https://api.maptiler.com/maps/dataviz-v4-dark"
 
 @Suppress("DEPRECATION")
@@ -305,6 +308,20 @@ object OmniwxWidgetData {
     )
   }
 
+  /**
+   * Makes the next widget hydration prefer a live response while retaining the
+   * last successful snapshot as a failure fallback.
+   */
+  @Synchronized
+  fun beginManualRefresh(context: Context) {
+    weatherCache = null
+    radarSnapshotCache = null
+    widgetPrefs(context)
+      .edit()
+      .putLong(MANUAL_REFRESH_REQUESTED_AT_MS, System.currentTimeMillis())
+      .apply()
+  }
+
   fun readPlace(context: Context): WidgetPlace? {
     readMirroredWidgetPlace(context)?.let { return it }
     readCachedWeatherPlace(context)?.let { return it }
@@ -362,12 +379,14 @@ object OmniwxWidgetData {
   fun fetchWeather(context: Context, place: WidgetPlace): WidgetWeather {
     val cacheKey = weatherCacheKey(place)
     val now = System.currentTimeMillis()
+    val manualRefreshAt = widgetPrefs(context).getLong(MANUAL_REFRESH_REQUESTED_AT_MS, 0L)
     weatherCache
       // A foreground app snapshot can have current conditions before its
       // hourly forecast arrives. Do not let that partial snapshot suppress a
       // worker refresh for the graph-capable Current widget.
       ?.takeIf {
         it.key == cacheKey &&
+          it.savedAtMs >= manualRefreshAt &&
           now - it.savedAtMs in 0..WIDGET_WEATHER_CACHE_TTL_MS &&
           hasHourlyTrend(it.weather)
       }
@@ -376,7 +395,7 @@ object OmniwxWidgetData {
     // Launcher callbacks can outlive the app process. Reuse a fresh persisted
     // snapshot as well, so adding/resizing several widgets after a process
     // restart does not create a second upstream weather request.
-    readCachedWidgetWeather(context, place, WIDGET_WEATHER_CACHE_TTL_MS)
+    readCachedWidgetWeather(context, place, WIDGET_WEATHER_CACHE_TTL_MS, manualRefreshAt)
       ?.takeIf(::hasHourlyTrend)
       ?.let { cached ->
       weatherCache = CachedWidgetWeather(cacheKey, now, cached)
@@ -503,6 +522,7 @@ object OmniwxWidgetData {
     context: Context,
     place: WidgetPlace,
     maxAgeMs: Long = 6L * 60L * 60L * 1000L,
+    minSavedAtMs: Long = 0L,
   ): WidgetWeather? {
     val raw = OmniwxWidgetStateStore.readString(context, LAST_WEATHER_JSON)
       ?: widgetPrefs(context).getString(LAST_WEATHER_JSON, null)
@@ -511,7 +531,7 @@ object OmniwxWidgetData {
       val root = JSONObject(raw)
       if (root.optString("key") != weatherCacheKey(place)) return@runCatching null
       val savedAtMs = root.optLong("savedAtMs", 0L)
-      if (savedAtMs <= 0L || System.currentTimeMillis() - savedAtMs > maxAgeMs) return@runCatching null
+      if (savedAtMs <= 0L || savedAtMs < minSavedAtMs || System.currentTimeMillis() - savedAtMs > maxAgeMs) return@runCatching null
       val cachedPlace = root.optJSONObject("place")?.let { placeFromJson(it) } ?: place
       WidgetWeather(
         place = cachedPlace,
@@ -980,7 +1000,7 @@ object OmniwxWidgetData {
     }
     temperatures.indices.forEach { index ->
       val x = 18f + (index.toFloat() / (temperatures.size - 1).toFloat()) * 604f
-      canvas.drawText(hourlyLabel(weather?.hourlyTimes?.getOrNull(index)), x, 132f, hourText)
+      canvas.drawText(hourlyLabel(weather?.hourlyTimes?.getOrNull(index), index), x, 132f, hourText)
     }
     return bitmap
   }
@@ -1064,8 +1084,18 @@ object OmniwxWidgetData {
     return bitmap
   }
 
-  private fun hourlyLabel(raw: String?): String {
-    if (raw.isNullOrBlank()) return "--"
+  private fun hourlyLabel(raw: String?, fallbackOffset: Int): String {
+    if (raw.isNullOrBlank()) {
+      // A foreground snapshot can arrive before its hourly timestamps. Keep
+      // the trend readable instead of drawing null placeholders; the next
+      // refresh replaces these local-hour labels with forecast-local times.
+      return Calendar.getInstance().apply {
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.HOUR_OF_DAY, fallbackOffset)
+      }.time.let { SimpleDateFormat("ha", Locale.US).format(it).lowercase(Locale.US) }
+    }
     return runCatching {
       // Open-Meteo supplies the timestamp in the forecast location's local
       // clock. Preserve that clock so labels remain attached to their values.
@@ -1345,11 +1375,17 @@ object OmniwxWidgetData {
     if (place != null) {
       val key = radarSnapshotKey(place)
       val now = System.currentTimeMillis()
+      val manualRefreshAt = widgetPrefs(context).getLong(MANUAL_REFRESH_REQUESTED_AT_MS, 0L)
       radarSnapshotCache
-        ?.takeIf { it.key == key && now - it.savedAtMs in 0..WIDGET_RADAR_CACHE_TTL_MS && !it.bitmap.isRecycled }
+        ?.takeIf {
+          it.key == key &&
+            it.savedAtMs >= manualRefreshAt &&
+            now - it.savedAtMs in 0..WIDGET_RADAR_CACHE_TTL_MS &&
+            !it.bitmap.isRecycled
+        }
         ?.let { return it.bitmap }
 
-      cachedRadarSnapshotBitmap(context, key)?.let { cached ->
+      cachedRadarSnapshotBitmap(context, key, manualRefreshAt)?.let { cached ->
         radarSnapshotCache = CachedRadarSnapshot(key, now, cached)
         return cached
       }
@@ -1367,7 +1403,7 @@ object OmniwxWidgetData {
   }
 
   private fun radarSnapshotKey(place: WidgetPlace) =
-    "${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
+    "v2-${String.format(Locale.US, "%.2f", place.lat)},${String.format(Locale.US, "%.2f", place.lon)}"
 
   private fun radarSnapshotFile(context: Context, key: String): File {
     val safeKey = key.replace(Regex("[^A-Za-z0-9._-]"), "_")
@@ -1376,9 +1412,13 @@ object OmniwxWidgetData {
     return File(File(context.noBackupFilesDir, "omniwx-widget-radar"), "$safeKey.png")
   }
 
-  private fun cachedRadarSnapshotBitmap(context: Context, key: String): Bitmap? {
+  private fun cachedRadarSnapshotBitmap(context: Context, key: String, minSavedAtMs: Long = 0L): Bitmap? {
     val file = radarSnapshotFile(context, key)
-    if (!file.isFile || System.currentTimeMillis() - file.lastModified() !in 0..WIDGET_RADAR_DISK_CACHE_TTL_MS) {
+    if (
+      !file.isFile ||
+        file.lastModified() < minSavedAtMs ||
+        System.currentTimeMillis() - file.lastModified() !in 0..WIDGET_RADAR_DISK_CACHE_TTL_MS
+    ) {
       return null
     }
     return BitmapFactory.decodeFile(file.absolutePath)?.takeIf { !it.isRecycled }
@@ -1405,7 +1445,7 @@ object OmniwxWidgetData {
   }
 
   private fun radarStatusBitmap(titleLabel: String, detailLabel: String): Bitmap {
-    val bitmap = Bitmap.createBitmap(WIDGET_RADAR_BITMAP_WIDTH, WIDGET_RADAR_BITMAP_HEIGHT, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(WIDGET_RADAR_BITMAP_WIDTH, WIDGET_RADAR_BITMAP_HEIGHT, Bitmap.Config.RGB_565)
     val canvas = Canvas(bitmap).apply { scale(WIDGET_RADAR_BITMAP_WIDTH / 720f, WIDGET_RADAR_BITMAP_HEIGHT / 360f) }
     canvas.drawColor(Color.rgb(4, 15, 31))
     val grid = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1486,11 +1526,13 @@ object OmniwxWidgetData {
       val radarPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         alpha = 225
       }
-      // A widget refresh has a short broadcast lifetime. One centered tile is
-      // intentionally scaled to the panel rather than fetching a basemap plus
-      // neighboring tiles sequentially; that former path was brittle on
-      // Samsung launchers and regularly fell back to the reconnecting board.
-      // The tile remains geographically centered on the saved location.
+      // The radar tile is transparent, so the single matching MapTiler tile
+      // gives geographic context without adding a multi-tile network fan-out.
+      radarBasemapTile(zoom, centerWrappedX, centerTileY)?.let { basemap ->
+        canvas.drawBitmap(basemap, null, RectF(0f, 0f, 720f, 360f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+      }
+      // One centered radar tile keeps launcher refreshes bounded and remains
+      // geographically centered on the saved location.
       canvas.drawBitmap(centerRadarTile, null, RectF(0f, 0f, 720f, 360f), radarPaint)
 
       val marker = Paint(Paint.ANTI_ALIAS_FLAG).apply {

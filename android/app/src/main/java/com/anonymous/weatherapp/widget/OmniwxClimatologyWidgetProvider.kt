@@ -48,6 +48,7 @@ class OmniwxClimatologyWidgetProvider : OmniwxAsyncWidgetProvider() {
   ): RemoteViews {
     return RemoteViews(context.packageName, R.layout.omniwx_widget_climatology).apply {
       setOnClickPendingIntent(R.id.widget_root, OmniwxWidgetData.openIntent(context, "/almanac"))
+      setOnClickPendingIntent(R.id.widget_refresh, OmniwxWidgetData.refreshIntent(context))
       val compact = sizeClass == OmniwxWidgetSizeClass.COMPACT
       val expanded = sizeClass == OmniwxWidgetSizeClass.EXPANDED
       setViewVisibility(R.id.widget_record_row, if (compact) View.GONE else View.VISIBLE)

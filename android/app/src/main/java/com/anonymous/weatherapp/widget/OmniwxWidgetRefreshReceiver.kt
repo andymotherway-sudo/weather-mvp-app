@@ -54,6 +54,8 @@ class OmniwxWidgetRefreshReceiver : BroadcastReceiver() {
         return false
       }
 
+      if (force) OmniwxWidgetData.beginManualRefresh(context)
+
       // A user tapped a widget refresh control. That explicit request must
       // never be discarded merely because the app is still visible or winding
       // down in the foreground process.
