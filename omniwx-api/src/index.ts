@@ -1158,7 +1158,7 @@ const SPACE_WEATHER_CACHE_VERSION = "swpc-summary-v3";
 const SPACE_WEATHER_TIMEOUT_MS = 9000;
 const NWS_DESK_TTL_SECONDS = 20 * 60;
 const NWS_DESK_STALE_SECONDS = 6 * 3600;
-const NWS_DESK_CACHE_VERSION = "nws-desk-v8";
+const NWS_DESK_CACHE_VERSION = "nws-desk-v9";
 const NWS_STORM_REPORTS_TTL_SECONDS = 15 * 60;
 const NWS_STORM_REPORTS_STALE_SECONDS = 6 * 3600;
 const NWS_STORM_REPORTS_CACHE_VERSION = "nws-lsr-v1";
@@ -6181,6 +6181,8 @@ type NwsDeskPayload = {
       name: string | null;
       startTime: string | null;
       endTime: string | null;
+      comparisonTime: string | null;
+      alignedToObservation: boolean;
       temperatureF: number | null;
       windMph: number | null;
       precipChancePct: number | null;
@@ -6404,17 +6406,30 @@ async function fetchNwsDeskVerification(
   const forecast = forecastResult.status === "fulfilled" ? forecastResult.value : null;
   const periods = Array.isArray(forecast?.properties?.periods) ? forecast.properties.periods : [];
   const now = Date.now();
+  const observationTimeMs = Date.parse(station?.observedAt ?? "");
+  const hasObservationTime = Number.isFinite(observationTimeMs);
+  const comparisonTimeMs = hasObservationTime ? observationTimeMs : now;
   const period =
     periods.find((candidate: any) => {
       const start = Date.parse(String(candidate?.startTime ?? ""));
       const end = Date.parse(String(candidate?.endTime ?? ""));
-      return Number.isFinite(start) && Number.isFinite(end) && start <= now && now < end;
+      return Number.isFinite(start) && Number.isFinite(end) && start <= comparisonTimeMs && comparisonTimeMs < end;
     }) ?? periods[0] ?? null;
+  const periodStartMs = Date.parse(String(period?.startTime ?? ""));
+  const periodEndMs = Date.parse(String(period?.endTime ?? ""));
+  const alignedToObservation =
+    hasObservationTime &&
+    Number.isFinite(periodStartMs) &&
+    Number.isFinite(periodEndMs) &&
+    periodStartMs <= observationTimeMs &&
+    observationTimeMs < periodEndMs;
   const nwsForecast = period
     ? {
         name: typeof period.name === "string" ? period.name : null,
         startTime: typeof period.startTime === "string" ? period.startTime : null,
         endTime: typeof period.endTime === "string" ? period.endTime : null,
+        comparisonTime: hasObservationTime ? new Date(observationTimeMs).toISOString() : null,
+        alignedToObservation,
         temperatureF:
           safeNum(period.temperature) == null
             ? null

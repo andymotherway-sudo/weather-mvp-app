@@ -113,6 +113,37 @@ activation.
 - Phase 7 remains discovery work. It must not be presented as shipped product
   capability until its data contracts and operating gates are complete.
 
+### WxLab Weather Intelligence Center
+
+**Phase 1 complete: Meteorologist Briefing.** The Land wxLab briefing now
+uses the existing NWS Desk integration to present the local forecaster
+headline, source-backed timed narrative, hazard context, WFO and issuance
+metadata, and expandable complete AFD/HWO products. Timeline entries are exact
+NWS sentences with their originating product identified. Missing timing stays
+explicitly unavailable; the UI does not generate weather events, regional
+impacts, or confidence ratings.
+
+**Phase 2 implemented; device acceptance pending: Forecast Verification.** The wxLab comparison now aligns
+the NWS grid period and selected-model hourly value to the nearby station's
+observation time before it renders temperature, dew point, or wind differences.
+It displays station distance, observation age, selected model-hour timing, and
+an explicit paused state for stale, missing, or incompatible data. The live
+comparison is not labeled as model confidence or historical accuracy.
+
+**Next gated work: Model Intelligence.** Historical model skill, MAE, RMSE,
+bias, lead-time performance, and any "best model" claim remain blocked until an
+approved forecast-snapshot data contract, retention policy, storage/cost
+assessment, and deployment decision exist. A single aligned live observation
+must not be treated as historical model superiority.
+
+**Phase 4 implemented; Android acceptance pending: Regional Storm Intelligence.** wxLab now presents official
+NWS Local Storm Reports by event type on a compact, marker-selectable regional
+map, with an expanded source-record detail view. It offers the supported 24-
+and 72-hour WFO query windows and keeps 7-day and 30-day history unavailable
+until the upstream coverage and retention policy are expanded. The embedded map
+does not accept pan, pinch, rotation, or camera commands, preventing conflicts
+with Land-page scrolling and the main Maps camera ownership model.
+
 ## Active Priorities
 
 | Priority | Outcome | Completion evidence |

@@ -22,6 +22,24 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
 - Save a place to reuse it across the app.
 - Use **Simple** for the concise current and daily forecast view.
 - Use **wxLab** for the more detailed scientific and trend context.
+- wxLab's **Meteorologist Briefing** turns the local NWS Area Forecast
+  Discussion and Hazardous Weather Outlook into a source-backed weather
+  narrative. Its headline and timeline use only timed statements present in
+  those products; if the discussion does not identify discrete timing, OMNIwx
+  says so rather than inventing a sequence. Expand either source product to
+  read its complete original text.
+- wxLab's **Forecast vs Reality** compares the selected live model with the
+  nearest NWS observation only when the observation is fresh and both the
+  selected hourly model value and NWS grid period cover the same observation
+  time. It shows temperature, dew point, and wind differences with station,
+  distance, timestamp, and model-hour context. This is a current comparison,
+  not a historical model ranking or confidence score.
+- wxLab's **Official Storm Reports** places mappable NWS Local Storm Reports
+  on a compact regional map and groups them by weather type. Choose the
+  currently supported 24- or 72-hour source window, then tap a marker to read
+  the official time, distance, location, magnitude, source, and remarks. A
+  no-reports result is distinct from an unavailable NWS feed; records without
+  published coordinates remain readable but cannot be plotted.
 - The daily forecast starts with the near-term rows; use **Continue forecast**
   to reveal the remaining available days, up to 15 days when data is supplied.
 

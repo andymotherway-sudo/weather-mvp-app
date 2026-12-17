@@ -54,6 +54,9 @@ import { typography } from '../../styles/typography';
 import { dewPointBandF, gustFactor, heatIndexF, windChillF } from '../lib/land/nerdyMath';
 
 import { AlertBanner } from '../../components/alerts/AlertBanner';
+import { ForecastVerification } from '../../components/wxlab/ForecastVerification';
+import { MeteorologistBriefing } from '../../components/wxlab/MeteorologistBriefing';
+import { RegionalStormIntelligence } from '../../components/wxlab/RegionalStormIntelligence';
 import { useNwsAlerts } from '../lib/alerts/useNwsAlerts';
 
 import { DailyRangeChart } from '../../components/land/DailyRangeChart';
@@ -271,7 +274,8 @@ function hpaToInHg(hpa: number) {
 function findClosestHour(hours: any[], targetMs: number, timeZone?: string | null) {
   let best: any = null;
   let bestDt = Infinity;
-  const target = timeZone ? getNowSortableMs(timeZone) : targetMs;
+  const targetParts = clockPartsForIso(new Date(targetMs).toISOString(), timeZone);
+  const target = targetParts ? wallClockToSortableMs(targetParts) : targetMs;
 
   for (const h of hours ?? []) {
     const raw = h.time ?? h.datetime ?? h.date ?? '';
@@ -287,6 +291,14 @@ function findClosestHour(hours: any[], targetMs: number, timeZone?: string | nul
   }
 
   return best;
+}
+
+function hourlyTimeOffsetMinutes(hour: any, targetMs: number, timeZone?: string | null) {
+  const raw = hour?.time ?? hour?.datetime ?? hour?.date ?? null;
+  const hourParts = clockPartsForIso(raw, timeZone);
+  const targetParts = clockPartsForIso(new Date(targetMs).toISOString(), timeZone);
+  if (!hourParts || !targetParts) return null;
+  return Math.round(Math.abs(wallClockToSortableMs(hourParts) - wallClockToSortableMs(targetParts)) / 60000);
 }
 
 function pressureTrendFromHourly(hours: any[], timeZone?: string | null) {
@@ -3550,117 +3562,6 @@ function NerdySunMoonPanel({
   );
 }
 
-function NwsDeskCard({
-  desk,
-  loading,
-  error,
-  onOpenLearnTopic,
-}: {
-  desk: ReturnType<typeof useNwsDesk>['data'];
-  loading: boolean;
-  error: string | null;
-  onOpenLearnTopic: (topicId?: string) => void;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const afdText = desk?.products?.afd?.text?.trim() ?? '';
-  const hwoText = desk?.products?.hwo?.text?.trim() ?? '';
-  const rawText = [hwoText ? `HWO\n${hwoText}` : '', afdText ? `AFD\n${afdText}` : ''].filter(Boolean).join('\n\n');
-  const rawPreview = rawText.length > 2200 ? `${rawText.slice(0, 2200).trim()}...` : rawText;
-  const updated = desk?.updatedAt ? formatUpdatedTime(desk.updatedAt) : null;
-  const office = desk?.office?.id ? `WFO ${desk.office.id}` : 'NWS office';
-  const hasDesk = !!desk;
-  const timingText = desk?.timing?.trim() || null;
-  const compactBriefingText = (value: string | null | undefined) =>
-    String(value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const normalizedTiming = compactBriefingText(timingText);
-  const normalizedSummary = compactBriefingText(desk?.summary);
-  const showTiming = Boolean(
-    normalizedTiming &&
-      normalizedTiming !== normalizedSummary &&
-      !normalizedSummary.includes(normalizedTiming) &&
-      !normalizedTiming.includes(normalizedSummary),
-  );
-  const confidenceText = desk?.confidence?.trim() || 'Not specified';
-
-  return (
-    <View style={nwd.card}>
-      <View style={nwd.headerRow}>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={nwd.kicker}>NWS DESK</Text>
-          <Text style={nwd.title}>Local Forecaster Briefing</Text>
-        </View>
-        <Pressable style={nwd.learnButton} onPress={() => onOpenLearnTopic('area-forecast-discussion')}>
-          <Text style={nwd.learnButtonText}>wxLearn</Text>
-        </Pressable>
-      </View>
-
-      {loading && !hasDesk ? (
-        <View style={nwd.loadingRow}>
-          <ActivityIndicator size="small" />
-          <Text style={nwd.muted}>Fetching latest NWS discussion...</Text>
-        </View>
-      ) : null}
-
-      {error && !hasDesk ? (
-        <Text style={nwd.muted}>NWS desk is temporarily unavailable.</Text>
-      ) : null}
-
-      {desk ? (
-        <>
-          <View style={nwd.metaRow}>
-            <Text style={nwd.meta}>{office}</Text>
-            {updated ? <Text style={nwd.meta}>Updated {updated}</Text> : null}
-          </View>
-
-          <Text style={nwd.headline}>{desk.headline}</Text>
-          <Text style={nwd.summary}>{desk.summary}</Text>
-
-          {desk.hazards?.length ? (
-            <View style={nwd.chipRow}>
-              {desk.hazards.slice(0, 5).map((hazard) => (
-                <View key={hazard} style={nwd.chip}>
-                  <Text style={nwd.chipText}>{hazard}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-
-          <View style={nwd.briefingStack}>
-            {showTiming ? (
-              <Pressable style={[nwd.fact, nwd.factFull]} onPress={() => onOpenLearnTopic('hazardous-weather-outlook')}>
-                <Text style={nwd.factLabel}>Timing called out</Text>
-                <Text style={nwd.factValue}>{timingText}</Text>
-              </Pressable>
-            ) : null}
-            <View style={nwd.factGrid}>
-              <Pressable style={[nwd.fact, nwd.factCompact]} onPress={() => onOpenLearnTopic('forecast-confidence')}>
-                <Text style={nwd.factLabel}>Confidence</Text>
-                <Text style={nwd.factValue}>{confidenceText}</Text>
-              </Pressable>
-              <Pressable style={[nwd.fact, nwd.factCompact]} onPress={() => onOpenLearnTopic('area-forecast-discussion')}>
-                <Text style={nwd.factLabel}>Products</Text>
-                <Text style={nwd.factValue}>{[hwoText ? 'HWO' : null, afdText ? 'AFD' : null].filter(Boolean).join(' / ') || 'NWS text'}</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          {rawText ? (
-            <View style={nwd.rawBox}>
-              <Pressable style={nwd.rawHeader} onPress={() => setExpanded((value) => !value)}>
-                <Text style={nwd.rawTitle}>Raw AFD / HWO</Text>
-                <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="rgba(255,255,255,0.72)" />
-              </Pressable>
-              {expanded ? <Text style={nwd.rawText}>{rawPreview}</Text> : null}
-            </View>
-          ) : null}
-
-          <Text style={nwd.source}>Source: {desk.source}</Text>
-        </>
-      ) : null}
-    </View>
-  );
-}
-
 function ForecastConfidenceCard({
   desk,
   modelLabel,
@@ -5426,6 +5327,7 @@ function LandWeatherWithCoords({
   const isLandscape = width > height && width >= 640;
   const landscapeChartHeight = Math.max(250, Math.min(height - 96, 360));
   const [landscapeGraphMode, setLandscapeGraphMode] = useState<'daily'>('daily');
+  const [stormReportHours, setStormReportHours] = useState<24 | 72>(24);
   const lastNativeWidgetMirrorRef = useRef<string | null>(null);
   const { forecastModel, tempUnit } = useSettings();
   const { primary, alerts } = useNwsAlerts({
@@ -5531,7 +5433,7 @@ function LandWeatherWithCoords({
   } = useNwsStormReports({
     lat: coords.lat,
     lon: coords.lon,
-    hours: 24,
+    hours: stormReportHours,
     enabled: enabled && wxLab,
   });
 
@@ -5663,6 +5565,39 @@ function LandWeatherWithCoords({
         null,
     }),
     [nearestHourly]
+  );
+  const verificationTargetMs = useMemo(() => {
+    const observedAt = nwsDesk?.verification?.station?.observedAt;
+    const parsed = observedAt ? Date.parse(observedAt) : Number.NaN;
+    return Number.isFinite(parsed) ? parsed : Date.now();
+  }, [nwsDesk?.verification?.station?.observedAt]);
+  const verificationHourly = useMemo(
+    () => findClosestHour(hourly, verificationTargetMs, forecastTimeZone),
+    [hourly, verificationTargetMs, forecastTimeZone]
+  );
+  const modelForecastForVerification = useMemo(
+    () => ({
+      temperatureF:
+        safeNum(verificationHourly?.tempF ?? verificationHourly?.temperatureF ?? verificationHourly?.temperature_2m ?? verificationHourly?.temperature ?? verificationHourly?.temp) ??
+        null,
+      dewPointF:
+        safeNum(verificationHourly?.dewPointF ?? verificationHourly?.dewpointF ?? verificationHourly?.dew_point_2m ?? verificationHourly?.dew_point) ??
+        null,
+      windMph:
+        safeNum(verificationHourly?.windMph ?? verificationHourly?.windSpeedMph ?? verificationHourly?.wind_speed_10m ?? verificationHourly?.windspeed_10m ?? verificationHourly?.wind) ??
+        null,
+      gustMph:
+        safeNum(verificationHourly?.windGustMph ?? verificationHourly?.gustMph ?? verificationHourly?.wind_gusts_10m ?? verificationHourly?.gust ?? verificationHourly?.windGust) ??
+        null,
+      precipChancePct:
+        safeNum(verificationHourly?.precipitation_probability ?? verificationHourly?.precipProbPct ?? verificationHourly?.precipChancePct ?? verificationHourly?.pop) ??
+        null,
+      validTime: typeof (verificationHourly?.time ?? verificationHourly?.datetime ?? verificationHourly?.date) === 'string'
+        ? (verificationHourly.time ?? verificationHourly.datetime ?? verificationHourly.date)
+        : null,
+      offsetMinutes: hourlyTimeOffsetMinutes(verificationHourly, verificationTargetMs, forecastTimeZone),
+    }),
+    [verificationHourly, verificationTargetMs, forecastTimeZone]
   );
 
   const tempF =
@@ -6131,7 +6066,7 @@ function LandWeatherWithCoords({
       ) : null}
 
       {wxLab ? (
-        <NwsDeskCard
+        <MeteorologistBriefing
           desk={nwsDesk}
           loading={nwsDeskLoading}
           error={nwsDeskError}
@@ -6147,19 +6082,22 @@ function LandWeatherWithCoords({
       ) : null}
 
       {wxLab ? (
-        <ForecastConfidenceCard
+        <ForecastVerification
           desk={nwsDesk}
           modelLabel={forecastModelLabel(forecastModel)}
-          modelForecast={modelForecastNow}
+          modelForecast={modelForecastForVerification}
           onOpenLearnTopic={openLearnTopic}
         />
       ) : null}
 
       {wxLab ? (
-        <StormRecapCard
+        <RegionalStormIntelligence
           reports={nwsStormReports}
           loading={nwsStormReportsLoading}
           error={nwsStormReportsError}
+          hours={stormReportHours}
+          onHoursChange={setStormReportHours}
+          center={coords}
           onOpenLearnTopic={openLearnTopic}
         />
       ) : null}

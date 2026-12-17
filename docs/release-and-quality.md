@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.341` |
-| Android version code | `10359` |
-| Scope | Makes MapLibre Android camera commands one-shot so native pan and pinch retain ownership after zoom buttons and Extremes handoffs. Includes widget refresh reliability work. No billing, entitlement, subscription, or backend deployment change. |
+| App version | `1.1.342` |
+| Android version code | `10360` |
+| Scope | Adds Wx Lab's source-backed Meteorologist Briefing, time-aligned Forecast vs Reality safety states, and official NWS regional storm intelligence with a fixed embedded marker map. The Worker source change is not deployed by this app build. No billing, entitlement, subscription, or production backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Built | `2026-12-16 15:54:28 -07:00` |
-| Size | `171,734,300 bytes` |
-| SHA-256 | `64E95557326A01860B0C83ABE723BE698631E9FE384768737F0D31628E5D7563` |
+| Built | `2026-12-16 18:51:16 -07:00` |
+| Size | `171,741,391 bytes` |
+| SHA-256 | `23C9B07937569EB2221501EC4ECB4BEB354DF9C6637E85D0E0737A893A4C9027` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,26 +20,32 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Map zoom buttons and Extremes handoffs now issue one-time native camera
-commands. Once centered, the map immediately returns pan and pinch control to
-the user. Widget refresh controls also request current data again. No billing
-or subscription changes.
+Wx Lab now includes a source-backed meteorologist briefing, an explicitly
+time-aligned forecast comparison, and official regional storm reports with
+24- and 72-hour windows. Tap map markers for published report details; the
+embedded map stays fixed so Land-page scrolling remains smooth. The historical
+model-intelligence phase is deferred. No billing or subscription changes.
 
 ### Store-Facing Notes (250 characters)
 
-Map controls and Extremes handoffs now release immediately after completing,
-so later pan and pinch gestures remain fully under your control. Widget
-refresh reliability was also improved.
+Wx Lab now explains local forecast changes, compares fresh observations with
+time-aligned forecasts, and maps official regional storm reports. The compact
+storm map keeps gestures disabled so page scrolling remains smooth.
 
 ### Internal Test Focus
 
-1. On Maps, tap `+` or `-`, then pinch to a clearly different level. Trigger a
-   layer change or leave and return to Maps; the pinch-selected level must hold.
-2. Select a land and a marine Extreme item. Confirm each centers once, then
-   allows immediate free pan and pinch without returning to the target.
-3. Confirm the current place remains unchanged after each Extremes handoff.
-4. Add each supported widget, use its refresh affordance, and confirm it shows
-   either refreshed data or an honest unavailable state without being removed.
+1. Open Land in wxLab. Confirm Meteorologist Briefing presents NWS source text,
+   its issuance metadata, and expandable original AFD/HWO products.
+2. Confirm Forecast vs Reality identifies the station, freshness, and model
+   hour. It must pause rather than compare stale or time-incompatible data.
+3. Switch Official Storm Reports between 24 and 72 hours. Confirm event counts,
+   no-report and unavailable states, and source text are accurate.
+4. Tap a storm marker and verify the selected official record opens. Drag or
+   pinch over the embedded map: the Land page must continue scrolling and the
+   map must not move. Records without coordinates remain readable but unplotted.
+5. Before accepting time-aligned comparison data as live, deploy the approved
+   Worker change separately and verify the production endpoint returns its new
+   alignment fields.
 
 ## MapLibre Camera Incident Runbook
 

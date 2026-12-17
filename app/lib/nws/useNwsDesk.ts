@@ -49,6 +49,8 @@ export type NwsDesk = {
       name: string | null;
       startTime: string | null;
       endTime: string | null;
+      comparisonTime: string | null;
+      alignedToObservation: boolean;
       temperatureF: number | null;
       windMph: number | null;
       precipChancePct: number | null;

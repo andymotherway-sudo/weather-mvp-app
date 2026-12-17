@@ -49,6 +49,12 @@ export type MapRendererProps = {
 
   cameraRef?: React.RefObject<any>;
   onMapPress?: (e: any) => void;
+  // Embedded map surfaces can opt out of native gestures so parent scrolling
+  // remains authoritative while feature presses still work.
+  scrollEnabled?: boolean;
+  zoomEnabled?: boolean;
+  pitchEnabled?: boolean;
+  rotateEnabled?: boolean;
 };
 
 function approxZoomFromLongitudeDelta(lonDelta: number) {
@@ -279,6 +285,10 @@ export function MapRenderer(props: MapRendererProps) {
     overlays,
     children,
     onMapPress,
+    scrollEnabled = true,
+    zoomEnabled = true,
+    pitchEnabled = true,
+    rotateEnabled = true,
   } = props;
 
   const internalCameraRef = useRef<any>(null);
@@ -605,10 +615,10 @@ export function MapRenderer(props: MapRendererProps) {
         mapStyle={mapStyleUrl}
         logoEnabled={false}
         attributionEnabled={false}
-        scrollEnabled
-        zoomEnabled
-        pitchEnabled
-        rotateEnabled
+        scrollEnabled={scrollEnabled}
+        zoomEnabled={zoomEnabled}
+        pitchEnabled={pitchEnabled}
+        rotateEnabled={rotateEnabled}
         onRegionWillChange={handleRegionWillChange}
         onRegionDidChange={handleRegionDidChange}
         onPress={onMapPress}

@@ -5,13 +5,16 @@ import test from 'node:test';
 const readSource = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('storm reports do not imply detail that the NWS source did not publish', async () => {
-  const land = await readSource('app/(tabs)/index.tsx');
+  const [land, briefing] = await Promise.all([
+    readSource('app/(tabs)/index.tsx'),
+    readSource('components/wxlab/MeteorologistBriefing.tsx'),
+  ]);
 
   assert.match(land, /function hasStormReportDetail/);
   assert.match(land, /Published without a location, magnitude, or narrative/);
   assert.match(land, /This NWS record contains no published location, magnitude, or narrative/);
-  assert.match(land, /hasDistinctBriefingTiming|normalizedTiming/);
-  assert.match(land, /Timing called out/);
+  assert.match(briefing, /buildMeteorologistTimeline/);
+  assert.match(briefing, /Upcoming weather narrative/);
   assert.match(land, /reportPickerList/);
 });
 
