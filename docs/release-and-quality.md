@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.342` |
-| Android version code | `10360` |
-| Scope | Adds Wx Lab's source-backed Meteorologist Briefing, time-aligned Forecast vs Reality safety states, and official NWS regional storm intelligence with a fixed embedded marker map. The Worker source change is not deployed by this app build. No billing, entitlement, subscription, or production backend deployment change. |
+| App version | `1.1.343` |
+| Android version code | `10361` |
+| Scope | Refines Wx Lab's local-NWS briefing into an advanced Forecaster's Desk: complete AFD text expanded by default, section-based weather developments, source-bound conceptual synoptic signals, and contextual wxLearn links. No Worker, billing, entitlement, subscription, or production backend deployment change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Built | `2026-12-16 18:51:16 -07:00` |
-| Size | `171,741,391 bytes` |
-| SHA-256 | `23C9B07937569EB2221501EC4ECB4BEB354DF9C6637E85D0E0737A893A4C9027` |
+| Handoff copy | `builds/omniwx-alpha-1.1.343-10361.aab` |
+| Built | `2026-12-16 20:39:32 -07:00` |
+| Size | `171,743,072 bytes` |
+| SHA-256 | `EDD8CCCB376F522F1FCE5A3BF8D25B273AF8FA091216203DC5EE9580E7B3AC06` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,30 +20,35 @@ physical-device acceptance remain independent gates.
 
 ### Tester-Facing Notes
 
-Wx Lab now includes a source-backed meteorologist briefing, an explicitly
-time-aligned forecast comparison, and official regional storm reports with
-24- and 72-hour windows. Tap map markers for published report details; the
-embedded map stays fixed so Land-page scrolling remains smooth. The historical
-model-intelligence phase is deferred. No billing or subscription changes.
+Wx Lab's local NWS briefing is now an advanced Forecaster's Desk: read the full
+Area Forecast Discussion by default, inspect source-bound conceptual pattern
+signals, and follow development phases without losing scientific context.
+Forecast Verification and official regional storm reports remain available.
+The historical model-intelligence phase is deferred. No billing or subscription
+changes.
 
 ### Store-Facing Notes (250 characters)
 
-Wx Lab now explains local forecast changes, compares fresh observations with
-time-aligned forecasts, and maps official regional storm reports. The compact
-storm map keeps gestures disabled so page scrolling remains smooth.
+Wx Lab's Forecaster's Desk keeps complete local NWS discussions visible,
+organizes forecast phases, and adds source-bound conceptual pattern context.
 
 ### Internal Test Focus
 
-1. Open Land in wxLab. Confirm Meteorologist Briefing presents NWS source text,
-   its issuance metadata, and expandable original AFD/HWO products.
-2. Confirm Forecast vs Reality identifies the station, freshness, and model
+1. Open Land in wxLab. Confirm Forecaster's Desk presents the WFO and issuance
+   metadata, full Area Forecast Discussion expanded by default, and complete
+   HWO text on demand. Check short-term, long-term, aviation, marine, or other
+   office sections remain readable in their original context.
+2. Confirm each conceptual pattern signal quotes current AFD/HWO evidence and
+   opens the related wxLearn topic. It must state that it is not a live surface
+   analysis or upper-air chart, and it must not show unmentioned signals.
+3. Confirm Forecast vs Reality identifies the station, freshness, and model
    hour. It must pause rather than compare stale or time-incompatible data.
-3. Switch Official Storm Reports between 24 and 72 hours. Confirm event counts,
+4. Switch Official Storm Reports between 24 and 72 hours. Confirm event counts,
    no-report and unavailable states, and source text are accurate.
-4. Tap a storm marker and verify the selected official record opens. Drag or
+5. Tap a storm marker and verify the selected official record opens. Drag or
    pinch over the embedded map: the Land page must continue scrolling and the
    map must not move. Records without coordinates remain readable but unplotted.
-5. Before accepting time-aligned comparison data as live, deploy the approved
+6. Before accepting time-aligned comparison data as live, deploy the approved
    Worker change separately and verify the production endpoint returns its new
    alignment fields.
 

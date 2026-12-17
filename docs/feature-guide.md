@@ -22,12 +22,14 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
 - Save a place to reuse it across the app.
 - Use **Simple** for the concise current and daily forecast view.
 - Use **wxLab** for the more detailed scientific and trend context.
-- wxLab's **Meteorologist Briefing** turns the local NWS Area Forecast
-  Discussion and Hazardous Weather Outlook into a source-backed weather
-  narrative. Its headline and timeline use only timed statements present in
-  those products; if the discussion does not identify discrete timing, OMNIwx
-  says so rather than inventing a sequence. Expand either source product to
-  read its complete original text.
+- wxLab's **Forecaster's Desk** is the advanced local-NWS workspace. It keeps
+  the Area Forecast Discussion expanded by default, retains the complete
+  Hazardous Weather Outlook, and organizes source-backed weather developments
+  by NWS discussion section rather than reducing the discussion to a generic
+  sentence timeline. Its conceptual synoptic overview is explicitly derived
+  from local AFD/HWO language; it is not a live surface analysis or upper-air
+  chart and never infers an unmentioned pattern. Tap pattern signals and
+  meteorological terms for relevant wxLearn context.
 - wxLab's **Forecast vs Reality** compares the selected live model with the
   nearest NWS observation only when the observation is fresh and both the
   selected hourly model value and NWS grid period cover the same observation

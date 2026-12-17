@@ -115,13 +115,26 @@ activation.
 
 ### WxLab Weather Intelligence Center
 
-**Phase 1 complete: Meteorologist Briefing.** The Land wxLab briefing now
-uses the existing NWS Desk integration to present the local forecaster
-headline, source-backed timed narrative, hazard context, WFO and issuance
-metadata, and expandable complete AFD/HWO products. Timeline entries are exact
-NWS sentences with their originating product identified. Missing timing stays
-explicitly unavailable; the UI does not generate weather events, regional
-impacts, or confidence ratings.
+**Phase 1 complete: Forecaster's Desk.** The Land wxLab briefing is the
+advanced local-NWS workspace, not a simplified forecast card. It keeps the
+complete Area Forecast Discussion expanded by default and retains the complete
+Hazardous Weather Outlook, WFO, issuance metadata, terminology links, hazard
+context, and source attribution. The synoptic overview is explicitly labeled
+as a conceptual visualization derived only from AFD/HWO language; it never
+claims to be a live surface analysis or upper-air chart. Weather developments
+are organized from distinct NWS discussion sections (for example Synopsis,
+Short Term, Long Term, Aviation, and Marine) rather than a generic sentence
+timeline. Missing sections or pattern signals remain unavailable rather than
+being inferred.
+
+**Investigated NOAA product path: deferred integration.** The existing Maps
+catalog already includes official NOAA/WPC National Forecast Chart front
+layers, so a no-paid-dependency route exists for a future Desk-to-Map synoptic
+product. Surface-analysis and upper-air products are not currently supplied by
+the NWS Desk contract. Any direct integration must first define product
+availability, source timestamp parsing, cache duration, projection/rendering,
+and an explicit unavailable state; it must not use an unlabeled static image or
+present stale imagery as current analysis.
 
 **Phase 2 implemented; device acceptance pending: Forecast Verification.** The wxLab comparison now aligns
 the NWS grid period and selected-model hourly value to the nearby station's
