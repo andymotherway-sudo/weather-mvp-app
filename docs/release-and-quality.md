@@ -4,11 +4,11 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.354` |
-| Android version code | `10372` |
-| Scope | Refines Wx Lab and Nautical presentation: source-bound Forecaster's Desk narratives, readable SPC outlook labels, concise forecast verification, atmospheric-analysis hierarchy, and Nautical data-density cleanup. No Worker deployment, paid-provider traffic, entitlement, subscription, radar-ingestion, or Play publishing change. |
+| App version | `1.1.356` |
+| Android version code | `10374` |
+| Scope | Corrects Wx Lab data integrity: fixed regional SPC sector graphics are withheld rather than presented as national or location-specific analysis, and Severe Setup translates TSTM as a general-thunderstorm designation rather than a categorical severe-weather risk. SPC valid and expiry timestamps are normalized. Production Worker deployment is included; no paid-provider traffic, entitlement, subscription, radar-ingestion, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.354-10372.aab` |
+| Handoff copy | `builds/omniwx-alpha-1.1.356-10374.aab` |
 | Built | Pending production build |
 | Size | Pending production build |
 | SHA-256 | Pending production build |
@@ -19,22 +19,22 @@ physical-device acceptance remain independent gates.
 ### Build Validation Status
 
 The documented production wrapper will complete a fresh signed `bundleRelease`,
-copy the exact canonical AAB to the handoff path above, and verify the archive
-signature. The wrapper supplies
+copy the exact canonical AAB to the handoff path above, and verify the archive.
+The wrapper supplies
 `-Djdk.net.unixdomain.tmpdir=NUL`, the established workaround for this host's
-Java loopback-pipe failure. No Worker deployment is part of this release;
-Play upload remains out of scope.
+Java loopback-pipe failure. The matching production Worker was deployed as
+`b8e8c897-37d1-4905-820a-10f0a994c338`; Play upload remains out of scope.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Wx Lab improves forecast narratives, severe-outlook readability, verification
-results, and atmospheric-analysis hierarchy. Nautical has cleaner wxLab detail.
+Wx Lab now avoids presenting fixed regional analysis maps as national products,
+and explains general-thunderstorm outlooks more clearly.
 
 ### Store-Facing Notes (250 characters)
 
-Clearer Wx Lab forecast, severe, and atmospheric analysis views with Nautical polish.
+Clearer Severe Setup and more accurate Atmospheric Analysis coverage in Wx Lab.
 
 ### Internal Test Focus
 
@@ -61,16 +61,18 @@ Clearer Wx Lab forecast, severe, and atmospheric analysis views with Nautical po
 7. Tap a storm marker and verify the selected official record opens. Drag or
    pinch over the embedded map: the Land page must continue scrolling and the
    map must not move. Records without coordinates remain readable but unplotted.
-8. Confirm Atmospheric Analysis shows the WPC surface analysis full width,
-   two SPC products as supporting previews, and the remaining available
-   products behind `More analyses`. Confirm each source image preserves its
-   own visible legend and valid-time stamp, while the app labels product time
-   as `Valid` rather than implying an HTTP modification time.
-9. Tap each available product. Confirm pinch and two-finger pan work only in
+8. In Mesa, confirm Atmospheric Analysis retains the WPC surface analysis but
+   does not show the fixed SPC Texas-sector diagnostics as national or local
+   products. Confirm unavailable regional graphics are handled plainly, with
+   no substitute imagery.
+9. In Severe Setup, confirm a TSTM designation leads with “No organized severe
+   weather risk,” identifies TSTM as the broad SPC general-thunderstorm area,
+   and renders valid and ending times instead of em dashes.
+10. Tap each available product. Confirm pinch and two-finger pan work only in
    the full-screen viewer, `View source` opens the stated NOAA page, wxLearn
    returns to the matching explanation, and non-CONUS locations show concise
    coverage handling rather than blank tiles.
-10. Before accepting time-aligned comparison data as live, deploy the approved
+11. Before accepting time-aligned comparison data as live, deploy the approved
    Worker change separately and verify the production endpoint returns its new
    alignment fields.
 

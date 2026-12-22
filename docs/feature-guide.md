@@ -41,9 +41,11 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
   Mesoanalysis views for precipitable water, surface-based CAPE, pressure
   tendency, and 700–500 hPa lapse rates when available. Product tiles show
   source and valid time; opening one preserves the original legend and units
-  in a pinch-and-pan viewer. SPC diagnostics are limited to CONUS coverage;
-  unavailable and stale products remain labeled rather than substituted with
-  model output or a decorative graphic.
+  in a pinch-and-pan viewer. Some SPC diagnostic feeds are fixed regional
+  sectors rather than location-aware national products; OMNIwx withholds those
+  graphics until their coverage is verified for the selected location.
+  Unavailable and stale products are never substituted with model output or a
+  decorative graphic.
 - wxLab's **Forecast vs Reality** compares the selected live model with the
   nearest NWS observation only when the observation is fresh and both the
   selected hourly model value and NWS grid period cover the same observation
