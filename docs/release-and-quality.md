@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.360` |
-| Android version code | `10378` |
-| Scope | Exposes the existing fixture-only Nautical forecast map through the Nautical screen and Maps Layers selector. The map timeline and point inspector remain provider-gated preview controls; no provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change is included. |
+| App version | `1.1.361` |
+| Android version code | `10379` |
+| Scope | Refines the fixture-only Nautical forecast preview into a compact expandable map dock and keeps it development-only. Release users retain the real Nautical map, zones, buoys, and gestures without fixture forecast, point-inspection, comparison, or weather-window controls. No provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change is included. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.360-10378.aab` |
-| Built | 2026-12-22 12:44:13 -07:00 |
-| Size | 171,794,944 bytes |
-| SHA-256 | E470B4544DC5D6977E6AF877BC0393929081832E138D13C46E400BDB0FF432F0 |
+| Handoff copy | `builds/omniwx-alpha-1.1.361-10379.aab` |
+| Built | Pending fresh signed production AAB |
+| Size | Pending |
+| SHA-256 | Pending |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -37,13 +37,13 @@ intelligence changes.
 
 ### Tester-Facing Notes
 
-Nautical adds fixture-only forecast exploration controls alongside clearer risk
-and tide details. Wx Lab adds clearer forecast revisions and official analysis
-context. Live marine-provider activation remains intentionally unavailable.
+Nautical map controls are more compact and production data safeguards are
+stronger. Live marine forecast layers remain unavailable until a licensed
+spatial provider is approved.
 
 ### Store-Facing Notes (250 characters)
 
-Clearer Nautical forecast exploration and Wx Lab forecast guidance.
+Improved Nautical map controls and data safeguards.
 
 ### Internal Test Focus
 
