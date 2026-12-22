@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.359` |
-| Android version code | `10377` |
-| Scope | Adds fixture-only Nautical timeline, point-inspection, comparison, and weather-window controls; refines Nautical source-aware risk and tide presentation; improves Forecaster's Desk revisions and atmospheric evidence; and documents the Phase 6 acceptance protocol. No provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change. |
+| App version | `1.1.360` |
+| Android version code | `10378` |
+| Scope | Exposes the existing fixture-only Nautical forecast map through the Nautical screen and Maps Layers selector. The map timeline and point inspector remain provider-gated preview controls; no provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change is included. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.359-10377.aab` |
-| Built | 2026-12-22 10:35:50 -07:00 |
-| Size | 171,794,965 bytes |
-| SHA-256 | 39703EBCBEB542C548851620084BE6DF3C38A52AB24CD0CA41D8EF0093C08E25 |
+| Handoff copy | `builds/omniwx-alpha-1.1.360-10378.aab` |
+| Built | 2026-12-22 12:44:13 -07:00 |
+| Size | 171,794,944 bytes |
+| SHA-256 | E470B4544DC5D6977E6AF877BC0393929081832E138D13C46E400BDB0FF432F0 |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
