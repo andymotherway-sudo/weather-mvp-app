@@ -9,9 +9,9 @@
 | Scope | Corrects Wx Lab data integrity: fixed regional SPC sector graphics are withheld rather than presented as national or location-specific analysis, and Severe Setup translates TSTM as a general-thunderstorm designation rather than a categorical severe-weather risk. SPC valid and expiry timestamps are normalized. Production Worker deployment is included; no paid-provider traffic, entitlement, subscription, radar-ingestion, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.356-10374.aab` |
-| Built | Pending production build |
-| Size | Pending production build |
-| SHA-256 | Pending production build |
+| Built | `2026-12-21 6:00:42 PM MST` |
+| Size | `171,766,987 bytes` |
+| SHA-256 | `69C31A9579ABC3B817ECD64237181E8036B3554A3AEE3ABF17F8EAF6C7171DEF` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -24,6 +24,10 @@ The wrapper supplies
 `-Djdk.net.unixdomain.tmpdir=NUL`, the established workaround for this host's
 Java loopback-pipe failure. The matching production Worker was deployed as
 `b8e8c897-37d1-4905-820a-10f0a994c338`; Play upload remains out of scope.
+Validated for this candidate: seven focused application-contract tests, 13
+Worker unit tests, Expo lint, TypeScript, Android `:app:compileReleaseKotlin`,
+and fresh AAB archive inspection (1,864 entries, manifest and `BundleConfig.pb`
+present).
 
 ## Internal Testing Release Notes
 
