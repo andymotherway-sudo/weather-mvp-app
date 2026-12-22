@@ -55,6 +55,7 @@ import { useLocations, type FavoriteLocation } from '../lib/locations/useLocatio
 import { LAYER_CATALOG_BY_ID } from '../lib/maps/layerCatalog';
 import { resolveAtmosphericComposition } from '../lib/maps/atmosphericComposition';
 import { nextMarineTimelineFrame, usableMarineTimelineHours } from '../lib/maps/marineForecastTimeline';
+import { isMarineForecastPreviewEnabled } from '../lib/maps/marineForecastPreview';
 import { resolveMarinePointForecast, type MarinePointForecastSelection } from '../lib/maps/marinePointForecast';
 import { NEXRAD_SITES, type NexradSite } from '../lib/maps/nexradSites';
 import type { RadarProductId } from '../lib/maps/radarIem';
@@ -1476,6 +1477,7 @@ export default function MapsScreen() {
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [marineForecastFrameIndex, setMarineForecastFrameIndex] = useState(0);
   const [marineForecastPlaying, setMarineForecastPlaying] = useState(false);
+  const [marineForecastTimelineExpanded, setMarineForecastTimelineExpanded] = useState(false);
   const [marineForecastPoint, setMarineForecastPoint] = useState<MarinePointForecastSelection | null>(null);
   const [marineForecastInspectorCollapsed, setMarineForecastInspectorCollapsed] = useState(false);
   const [mapInteractionMode, setMapInteractionMode] = useState<MapInteractionMode>('explore');
@@ -1805,7 +1807,9 @@ export default function MapsScreen() {
   const aviationCwaEnabled = !aviationModeActive && !!state.layers?.['aviation.cwa']?.enabled;
   const aviationPirepEnabled = !aviationModeActive && !!state.layers?.['aviation.pirep']?.enabled;
   const marineConditionsEnabled = state.viewId === 'mariner' || !!state.layers?.['marine.conditions']?.enabled;
-  const marineForecastTimelineActive = isFocused && !animationRecordMode && state.viewId === 'mariner' && marineConditionsEnabled;
+  const marineForecastPreviewEnabled = isMarineForecastPreviewEnabled(__DEV__);
+  const marineForecastTimelineActive =
+    marineForecastPreviewEnabled && isFocused && !animationRecordMode && state.viewId === 'mariner' && marineConditionsEnabled;
   const marineForecastTimelineFrames = useMemo(
     () => usableMarineTimelineHours(MARINE_OUTLOOK_PREVIEW_FIXTURE),
     [],
@@ -1861,7 +1865,11 @@ export default function MapsScreen() {
   }, [marineForecastPlaying, marineForecastTimelineActive, marineForecastTimelineFrames.length]);
 
   useEffect(() => {
-    if (!marineForecastTimelineActive) setMarineForecastPlaying(false);
+    if (!marineForecastTimelineActive) {
+      setMarineForecastPlaying(false);
+      setMarineForecastTimelineExpanded(false);
+      setMarineForecastPoint(null);
+    }
   }, [marineForecastTimelineActive]);
   const [satelliteBlend, setSatelliteBlend] = useState<{ from: number; to: number; t: number }>({
     from: satelliteFrameIndex,
@@ -3657,7 +3665,7 @@ export default function MapsScreen() {
     const wildfireInteractionEnabled =
       !!state.layers?.['wildfire.perimeters']?.enabled || !!state.layers?.['wildfire.hotspots']?.enabled;
 
-    if (pressCoords && state.viewId === 'mariner') {
+    if (pressCoords && state.viewId === 'mariner' && marineForecastPreviewEnabled) {
       // Marine point inspection is deliberately camera-neutral. A point
       // forecast never becomes a map field or changes the user's viewport.
       setMarineForecastPoint(resolveMarinePointForecast(pressCoords, MARINE_OUTLOOK_PREVIEW_FIXTURE));
@@ -4166,7 +4174,7 @@ export default function MapsScreen() {
   const timelineDockExpanded = showActiveTimeline && timelineExpanded && mapChromeDensity !== 'ultraCompact';
   const showAnyTimeline = showActiveTimeline || marineForecastTimelineActive;
   const DOCK_ESTIMATED_HEIGHT = marineForecastTimelineActive
-    ? 332
+    ? (marineForecastTimelineExpanded ? 332 : 102)
     : showActiveTimeline
       ? (timelineDockExpanded ? (satelliteLoadStatus ? 174 : 132) : 58)
       : 0;
@@ -6795,10 +6803,12 @@ export default function MapsScreen() {
                       contract={MARINE_OUTLOOK_PREVIEW_FIXTURE}
                       frameIndex={marineForecastFrameIndex}
                       playing={marineForecastPlaying}
+                      expanded={marineForecastTimelineExpanded}
                       onSetFrame={(frameIndex) => {
                         setMarineForecastFrameIndex(Math.max(0, Math.min(marineForecastTimelineFrames.length - 1, frameIndex)));
                       }}
                       onSetPlaying={setMarineForecastPlaying}
+                      onToggleExpanded={() => setMarineForecastTimelineExpanded((expanded) => !expanded)}
                     />
                   </Glass>
                 ) : null}
@@ -6807,7 +6817,7 @@ export default function MapsScreen() {
           />
         ) : null}
 
-        {!animationRecordMode && state.viewId === 'mariner' && marineForecastPoint ? (
+        {!animationRecordMode && marineForecastPreviewEnabled && state.viewId === 'mariner' && marineForecastPoint ? (
           <BottomLauncherSheet
             collapsed={marineForecastInspectorCollapsed}
             onCollapsedChange={setMarineForecastInspectorCollapsed}

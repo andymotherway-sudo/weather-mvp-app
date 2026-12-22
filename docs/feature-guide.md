@@ -174,19 +174,16 @@ and available official marine forecast context.
   area, a buoy, or a live forecast. Its hierarchy preserves separate total
   wave height, primary swell, and wind-wave displays for the later licensed
   Marine Outlook activation.
-- **Marine forecast map** is available from the Nautical screen and through
-  the Maps Layers selector's **Nautical** preset. Its clearly marked
-  fixture-only timeline steps through the source fixture's actual valid times
-  and shows point values only. Wind, total-wave, primary-swell, and current
-  map-layer controls remain unavailable until a licensed spatial forecast
-  product is connected; the fixture never colors or recenters the map.
-- A fixture-only point inspector can be opened from a bare Marine-map tap. It
-  reports the requested coordinate, returned grid point, grid distance, model
-  identity, valid time, and separate wind, wave, swell, and current trends.
-  It remains unavailable outside the fixture's declared coverage. No second
-  independent live model or time-aligned buoy observation is connected, so the
-  model-comparison and buoy-verification sections deliberately remain
-  unavailable rather than implying agreement or accuracy.
+- **Nautical map** remains available from Maps Layers selector's **Nautical**
+  preset and preserves marine zones, buoys, the selected map context, and
+  MapLibre navigation. A live forecast timeline is intentionally not exposed
+  in production yet: the existing seven-day fixture is development-only and
+  cannot be mistaken for a forecast at the selected location.
+- The development-only timeline uses actual fixture valid times, keeps its
+  resting dock compact, and expands only to show source, point values, and
+  unavailable map-layer controls. It never colors, recenters, or otherwise
+  changes the map. Wind, total-wave, primary-swell, and current overlays need
+  an approved spatial forecast provider before they can be enabled.
 - The Marine Weather Window explorer screens upcoming fixture intervals against
   saved personal preferences for wind, wave height, and wave period, with an
   optional daypart filter. It explains which forecast values exceed a selected

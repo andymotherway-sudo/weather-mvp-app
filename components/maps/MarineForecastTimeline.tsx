@@ -14,8 +14,10 @@ type Props = {
   contract: MarineForecastContract;
   frameIndex: number;
   playing: boolean;
+  expanded: boolean;
   onSetFrame: (index: number) => void;
   onSetPlaying: (playing: boolean) => void;
+  onToggleExpanded: () => void;
 };
 
 const LAYERS: { id: MarineForecastLayerId; label: string }[] = [
@@ -64,35 +66,20 @@ export function MarineForecastTimeline(props: Props) {
       <View style={styles.header}>
         <View style={styles.headerCopy}>
           <Text style={styles.eyebrow}>MARINE FORECAST TIMELINE</Text>
-          <Text style={styles.title}>Fixture point forecast</Text>
+          <Text style={styles.title}>{props.expanded ? 'Fixture point forecast' : 'Point forecast preview'}</Text>
         </View>
         <View style={styles.fixtureBadge}>
           <Text style={styles.fixtureBadgeText}>FIXTURE DATA</Text>
         </View>
       </View>
 
-      <Text style={styles.detail}>
-        Southern California test grid {pointLabel}. This is design-review data, not the selected marine location.
-      </Text>
-
-      <View style={styles.layerRow}>
-        {LAYERS.map((layer) => (
-          <Pressable key={layer.id} disabled={!spatialLayersAvailable} style={styles.layerChip}>
-            <Text style={styles.layerChipText}>{layer.label}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Text style={styles.unavailable}>
-        Spatial map layers are unavailable until a licensed gridded forecast source is connected.
-      </Text>
-
       <TimelineScrubber
         frameIndex={props.frameIndex}
         playing={props.playing}
         frames={hours.map((forecastHour) => ({ iso: forecastHour.validAt }))}
-        modeLabel="Forecast playback"
+        modeLabel="Fixture playback"
         formatFrameLabel={(iso) => formatValidTime(iso, props.contract.timezone)}
-        formatFrameMeta={(iso, index, count) => `Forecast hour ${index + 1} of ${count} · ${formatValidTime(iso, props.contract.timezone)}`}
+        formatFrameMeta={(iso) => `Forecast valid ${formatValidTime(iso, props.contract.timezone)}`}
         formatEndpointLabel={(iso) => formatValidTime(iso, props.contract.timezone)}
         formatEndpointDetail={() => ''}
         latestBadgeLabel="FORECAST"
@@ -100,9 +87,30 @@ export function MarineForecastTimeline(props: Props) {
         playAccessibilityLabel={(playing) => (playing ? 'Pause marine forecast playback' : 'Play marine forecast playback')}
         onSetFrame={props.onSetFrame}
         onSetPlaying={props.onSetPlaying}
+        expanded={props.expanded}
+        onToggleExpanded={props.onToggleExpanded}
       />
 
-      {hour ? (
+      {props.expanded ? (
+        <>
+          <Text style={styles.detail}>
+            Southern California test grid {pointLabel}. This is design-review data, not the selected marine location.
+          </Text>
+
+          <View style={styles.layerRow}>
+            {LAYERS.map((layer) => (
+              <Pressable key={layer.id} disabled={!spatialLayersAvailable} style={styles.layerChip}>
+                <Text style={styles.layerChipText}>{layer.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <Text style={styles.unavailable}>
+            Spatial map layers are unavailable until a licensed gridded forecast source is connected.
+          </Text>
+        </>
+      ) : null}
+
+      {props.expanded && hour ? (
         <View style={styles.values}>
           <Text style={styles.valuesLabel}>Point values for this valid time</Text>
           <View style={styles.valueGrid}>

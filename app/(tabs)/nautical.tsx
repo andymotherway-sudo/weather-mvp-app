@@ -31,6 +31,7 @@ import { typography } from '../../styles/typography';
 import { usePlace } from '../context/PlaceContext';
 import { useSettings } from '../context/SettingsContext';
 import { getMarineConditionSignal } from '../lib/nautical/conditionSignal';
+import { isMarineForecastPreviewEnabled } from '../lib/maps/marineForecastPreview';
 
 import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 
@@ -1237,7 +1238,7 @@ export default function NauticalScreen() {
           </View>
         )}
 
-        {!searchActive && (
+        {!searchActive && isMarineForecastPreviewEnabled(__DEV__) && (
           <Card style={styles.forecastMapCard}>
             <Text style={styles.sectionLabel}>Marine forecast map</Text>
             <Text style={styles.forecastMapTitle}>Explore the seven-day forecast</Text>

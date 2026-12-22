@@ -8,6 +8,7 @@ const timelineUrl = new URL('../app/lib/maps/marineForecastTimeline.ts', import.
 const fixtureUrl = new URL('../app/lib/nautical/marineForecastPreviewFixture.ts', import.meta.url);
 const mapUrl = new URL('../app/(tabs)/maps.tsx', import.meta.url);
 const componentUrl = new URL('../components/maps/MarineForecastTimeline.tsx', import.meta.url);
+const previewGateUrl = new URL('../app/lib/maps/marineForecastPreview.ts', import.meta.url);
 
 async function loadTimeline() {
   const source = await readFile(timelineUrl, 'utf8');
@@ -16,6 +17,16 @@ async function loadTimeline() {
   }).outputText;
   const module = { exports: {} };
   vm.runInNewContext(compiled, { module, exports: module.exports, Number, Math, Date, Set });
+  return module.exports;
+}
+
+async function loadPreviewGate() {
+  const source = await readFile(previewGateUrl, 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  vm.runInNewContext(compiled, { module, exports: module.exports });
   return module.exports;
 }
 
@@ -72,4 +83,19 @@ test('the map timeline remains camera-independent and clearly identifies fixture
   assert.match(componentSource, /FIXTURE DATA/);
   assert.match(componentSource, /Spatial map layers are unavailable/);
   assert.match(componentSource, /disabled={!spatialLayersAvailable}/);
+  assert.match(componentSource, /Forecast valid/);
+  assert.doesNotMatch(componentSource, /Forecast hour \$\{index \+ 1\} of/);
+});
+
+test('fixture forecast controls are development-only', async () => {
+  const [gate, mapSource, nauticalSource] = await Promise.all([
+    loadPreviewGate(),
+    readFile(mapUrl, 'utf8'),
+    readFile(new URL('../app/(tabs)/nautical.tsx', import.meta.url), 'utf8'),
+  ]);
+  assert.equal(gate.isMarineForecastPreviewEnabled(true), true);
+  assert.equal(gate.isMarineForecastPreviewEnabled(false), false);
+  assert.match(mapSource, /marineForecastPreviewEnabled && isFocused/);
+  assert.match(mapSource, /state\.viewId === 'mariner' && marineForecastPreviewEnabled/);
+  assert.match(nauticalSource, /isMarineForecastPreviewEnabled\(__DEV__\)/);
 });

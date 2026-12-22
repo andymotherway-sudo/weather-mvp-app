@@ -43,10 +43,11 @@ stale, unavailable, loading, and error states must be explicit.
   returned grid points separately. The app normalizes the provider response
   through `marine-forecast-v1`; it never infers swell or current components.
 - The Marine map forecast timeline is control-only until a licensed spatial
-  raster or vector provider is approved. It may scrub actual point-forecast
-  valid times for fixture review, but it must not construct a colored map or
-  activate a layer from a single returned grid point. Timeline state never
-  writes to MapLibre camera state.
+  raster or vector provider is approved. Its seven-day fixture is
+  development-only and excluded from release builds. It may scrub actual
+  point-forecast valid times for fixture review, but it must not construct a
+  colored map or activate a layer from a single returned grid point. Timeline
+  state never writes to MapLibre camera state.
 - Marine point inspection preserves both the user-selected coordinate and the
   provider-returned grid point. Buoy comparison requires a compatible physical
   variable and a matched valid time; model comparison requires independently
