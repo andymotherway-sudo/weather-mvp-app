@@ -14,7 +14,8 @@ test('severe setup translates official SPC shorthand without changing its meanin
   assert.match(worker, /TSTM: "General thunderstorms"/);
   assert.match(worker, /function spcOfficialCode/);
   assert.match(worker, /officialCode: spcOfficialCode/);
-  assert.match(worker, /issuedAt: typeof category\?\.issued/);
+  assert.match(worker, /function parseSpcTimestamp/);
+  assert.match(worker, /issuedAt: parseSpcTimestamp\(category\?\.issued \?\? category\?\.issue\)/);
   assert.match(hook, /officialCode: string \| null/);
   assert.match(hook, /issuedAt: string \| null/);
   assert.match(land, /The SPC places this area in its broad general-thunderstorm outlook/);

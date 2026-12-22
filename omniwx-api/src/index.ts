@@ -6768,6 +6768,18 @@ function spcOfficialCode(code: number | null, rawLabel: unknown) {
   return ({ 2: "TSTM", 3: "MRGL", 4: "SLGT", 5: "ENH", 6: "MDT", 8: "HIGH" } as Record<number, string>)[code ?? -1] ?? null;
 }
 
+function parseSpcTimestamp(value: unknown) {
+  if (typeof value !== "string") return null;
+  const compact = value.trim().match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
+  if (compact) {
+    const [, year, month, day, hour, minute] = compact;
+    const parsed = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute)));
+    return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
+}
+
 async function querySpcPointLayer(layerId: number, lat: number, lon: number) {
   const url = new URL(`${SPC_OUTLOOK_SERVICE}/${layerId}/query`);
   url.searchParams.set("f", "json");
@@ -6850,9 +6862,9 @@ async function fetchSpcSevereSetup(
       code: categoryCode == null ? null : Math.round(categoryCode),
       officialCode: spcOfficialCode(categoryCode, rawCategoryLabel),
       label: categoricalLabel,
-      valid: typeof category?.valid === "string" ? category.valid : null,
-      expires: typeof category?.expire === "string" ? category.expire : null,
-      issuedAt: typeof category?.issued === "string" ? category.issued : typeof category?.issue === "string" ? category.issue : null,
+      valid: parseSpcTimestamp(category?.valid),
+      expires: parseSpcTimestamp(category?.expire),
+      issuedAt: parseSpcTimestamp(category?.issued ?? category?.issue),
     },
     probabilities: { tornadoPct, hailPct, windPct },
     primaryHazard,

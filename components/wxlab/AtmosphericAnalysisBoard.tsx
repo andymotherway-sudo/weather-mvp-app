@@ -89,7 +89,8 @@ export function AtmosphericAnalysisBoard({ analysis, loading, error, onOpenLearn
   const [surfaceImageFailed, setSurfaceImageFailed] = useState(false);
   const [showAllDiagnostics, setShowAllDiagnostics] = useState(false);
   const surface = useMemo(() => analysis?.products.find((product) => product.group === 'surface') ?? null, [analysis]);
-  const diagnostics = useMemo(() => analysis?.products.filter((product) => product.group === 'diagnostic') ?? [], [analysis]);
+  // Fixed SPC sector graphics are not a location-aware national analysis.
+  const diagnostics = useMemo(() => analysis?.products.filter((product) => product.group === 'diagnostic' && product.availability === 'available') ?? [], [analysis]);
   const featuredDiagnostics = diagnostics.slice(0, 2);
   const remainingDiagnostics = diagnostics.slice(2);
 
@@ -104,7 +105,7 @@ export function AtmosphericAnalysisBoard({ analysis, loading, error, onOpenLearn
         <View style={styles.surfaceScrim} />
         <View style={styles.surfaceMeta}><View><Text style={styles.surfaceKicker}>{surface.source} · Original legend and units</Text><Text style={styles.surfaceName}>{surface.name}</Text><Text style={styles.surfaceTime}>{productTiming(surface)}</Text></View>{!surfaceImageFailed && surface.availability === 'available' ? <Ionicons name="expand-outline" size={19} color="#e0f2fe" /> : null}</View>
       </Pressable> : null}
-      {featuredDiagnostics.length ? <View style={styles.grid}>{featuredDiagnostics.map((product) => <ProductTile key={product.id} product={product} onPress={() => setSelectedProduct(product)} />)}</View> : null}
+      {featuredDiagnostics.length ? <View style={styles.grid}>{featuredDiagnostics.map((product) => <ProductTile key={product.id} product={product} onPress={() => setSelectedProduct(product)} />)}</View> : (analysis && !loading ? <Text style={styles.stateText}>No location-verified regional diagnostic maps are available right now.</Text> : null)}
       {remainingDiagnostics.length ? <View style={styles.moreDiagnostics}>
         <Pressable style={styles.moreDiagnosticsButton} onPress={() => setShowAllDiagnostics((value) => !value)} accessibilityRole="button" accessibilityState={{ expanded: showAllDiagnostics }} accessibilityLabel={`${showAllDiagnostics ? 'Hide' : 'Show'} ${remainingDiagnostics.length} additional atmospheric analysis products`}>
           <Text style={styles.moreDiagnosticsText}>{showAllDiagnostics ? 'Hide additional analyses' : `More analyses (${remainingDiagnostics.length})`}</Text><Ionicons name={showAllDiagnostics ? 'chevron-up' : 'chevron-down'} size={17} color={theme.colors.accent} />
