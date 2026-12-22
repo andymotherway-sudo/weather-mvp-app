@@ -18,8 +18,10 @@ test('severe setup translates official SPC shorthand without changing its meanin
   assert.match(worker, /issuedAt: parseSpcTimestamp\(category\?\.issued \?\? category\?\.issue\)/);
   assert.match(hook, /officialCode: string \| null/);
   assert.match(hook, /issuedAt: string \| null/);
-  assert.match(land, /The SPC places this area in its broad general-thunderstorm outlook/);
-  assert.match(land, /SPC general thunderstorm area \(TSTM\)/);
+  assert.match(land, /const showSevereOutlook = Boolean\(setup && setup\.categorical\.officialCode !== 'TSTM'\)/);
+  assert.match(land, /if \(!showSevereOutlook && !changes\.length\) return null/);
+  assert.match(land, /\{showSevereOutlook \? 'Severe Setup' : 'Weather Alerts'\}/);
+  assert.doesNotMatch(land, /SPC general thunderstorm area \(TSTM\)/);
   assert.match(land, /This does not rule out ordinary thunderstorms/);
   assert.match(land, /SPC point probability fields are unavailable for this outlook/);
   assert.match(land, /Recent NWS alert updates/);

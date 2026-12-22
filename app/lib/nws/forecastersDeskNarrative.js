@@ -16,7 +16,14 @@ const UNCERTAINTY = /\b(?:may|might|could|chance|possible|potential|likely|uncer
 const LOCAL_SCOPE = /\b(?:Arizona|Phoenix|lower deserts?|high terrain|south-central|southeast|southwest|central|metro|valley|desert|mountains?|foothills?|local|area|region|across)\b/i;
 
 function cleanText(value) {
-  return value.replace(/\r/g, '').replace(/\s+/g, ' ').replace(/\s+([,.!?;:])/g, '$1').trim();
+  return value
+    .replace(/\r/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.!?;:])/g, '$1')
+    // AFDs often use a leading hyphen for a wrapped bullet. It is source
+    // formatting, not part of the forecast sentence shown in the timeline.
+    .replace(/^(?:[-*•]+|\d+[.)])\s+/, '')
+    .trim();
 }
 
 function sectionKey(value) {

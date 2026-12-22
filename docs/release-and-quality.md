@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.356` |
-| Android version code | `10374` |
-| Scope | Corrects Wx Lab data integrity: fixed regional SPC sector graphics are withheld rather than presented as national or location-specific analysis, and Severe Setup translates TSTM as a general-thunderstorm designation rather than a categorical severe-weather risk. SPC valid and expiry timestamps are normalized. Production Worker deployment is included; no paid-provider traffic, entitlement, subscription, radar-ingestion, or Play publishing change. |
+| App version | `1.1.357` |
+| Android version code | `10375` |
+| Scope | Corrects Forecaster's Desk list formatting so NWS bullet markers never lead user-facing timeline text. A TSTM-only SPC general-thunderstorm area is no longer shown as local Severe Setup; relevant NWS alerts remain visible as Weather Alerts. No weather calculations, source data, entitlement, radar-ingestion, Worker deployment, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.356-10374.aab` |
-| Built | `2026-12-21 6:00:42 PM MST` |
-| Size | `171,766,987 bytes` |
-| SHA-256 | `69C31A9579ABC3B817ECD64237181E8036B3554A3AEE3ABF17F8EAF6C7171DEF` |
+| Handoff copy | `builds/omniwx-alpha-1.1.357-10375.aab` |
+| Built | `2026-12-21 6:38:38 PM MST` |
+| Size | `171,767,952 bytes` |
+| SHA-256 | `3492AC0A2F684234ED6547DAE007352D12E8E5844EACD8C7C2104A519E9E4DCF` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -22,23 +22,26 @@ The documented production wrapper will complete a fresh signed `bundleRelease`,
 copy the exact canonical AAB to the handoff path above, and verify the archive.
 The wrapper supplies
 `-Djdk.net.unixdomain.tmpdir=NUL`, the established workaround for this host's
-Java loopback-pipe failure. The matching production Worker was deployed as
-`b8e8c897-37d1-4905-820a-10f0a994c338`; Play upload remains out of scope.
-Validated for this candidate: seven focused application-contract tests, 13
-Worker unit tests, Expo lint, TypeScript, Android `:app:compileReleaseKotlin`,
-and fresh AAB archive inspection (1,864 entries, manifest and `BundleConfig.pb`
-present).
+Java loopback-pipe failure. This application-only candidate uses the existing
+production Worker deployment `b8e8c897-37d1-4905-820a-10f0a994c338`; Play
+upload remains out of scope. Build evidence is recorded after the fresh AAB is
+created.
+Validated for this candidate: Forecaster's Desk and Severe Setup contract
+tests, Expo lint, TypeScript, Android `:app:compileReleaseKotlin`, a fresh
+production AAB build, and archive inspection (1,864 entries, manifest and
+`BundleConfig.pb` present). The embedded bundle contains the new `Weather
+Alerts` presentation and no longer contains the former TSTM hero text.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Wx Lab now avoids presenting fixed regional analysis maps as national products,
-and explains general-thunderstorm outlooks more clearly.
+Forecaster's Desk now removes NWS bullet punctuation from timeline copy.
+General-thunderstorm outlook areas no longer appear as local severe setup.
 
 ### Store-Facing Notes (250 characters)
 
-Clearer Severe Setup and more accurate Atmospheric Analysis coverage in Wx Lab.
+Cleaner Wx Lab forecast narrative and clearer local severe-weather guidance.
 
 ### Internal Test Focus
 
@@ -69,9 +72,9 @@ Clearer Severe Setup and more accurate Atmospheric Analysis coverage in Wx Lab.
    does not show the fixed SPC Texas-sector diagnostics as national or local
    products. Confirm unavailable regional graphics are handled plainly, with
    no substitute imagery.
-9. In Severe Setup, confirm a TSTM designation leads with “No organized severe
-   weather risk,” identifies TSTM as the broad SPC general-thunderstorm area,
-   and renders valid and ending times instead of em dashes.
+9. In an area with only a TSTM general-thunderstorm designation, confirm there
+   is no Severe Setup outlook card. If an NWS alert is active, confirm it is
+   shown under Weather Alerts without TSTM shorthand or SPC probability fields.
 10. Tap each available product. Confirm pinch and two-finger pan work only in
    the full-screen viewer, `View source` opens the stated NOAA page, wxLearn
    returns to the matching explanation, and non-CONUS locations show concise

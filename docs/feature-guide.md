@@ -31,11 +31,16 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
   timing fragments are omitted; a repeated warm,
   dry, or windy pattern does not become multiple cards. Upstream features are
   not presented as local impacts unless the discussion connects them. Feed
-  headers and control text are not presented as forecast events. Tap pattern
+  headers, control text, and source bullet punctuation are not presented as
+  forecast events. Tap pattern
   signals and meteorological terms for relevant wxLearn context. The original
   NWS products remain available whenever more detail is useful. The original
   AFD also exposes its available operational sections as navigation chips;
   selecting one changes only the view of the unmodified source text.
+- wxLab's **Severe Setup** appears only for an organized SPC severe-weather
+  category at the selected location. A broad SPC general-thunderstorm (`TSTM`)
+  area is not presented as local severe guidance; active local NWS alerts
+  remain available under **Weather Alerts**.
 - wxLab's **Atmospheric Analysis** is an image-first workstation for current
   NOAA products. It leads with WPC's Surface Analysis and provides SPC RAP
   Mesoanalysis views for precipitable water, surface-based CAPE, pressure

@@ -3852,7 +3852,11 @@ function SevereSetupCard({
 }) {
   const setup = desk?.severeSetup ?? null;
   const changes = desk?.alertChanges ?? [];
-  if (!setup && !changes.length) return null;
+  // TSTM is SPC's broad general-thunderstorm area, not a local severe-risk
+  // category. It should not create a prominent card when there is no relevant
+  // alert or organized severe-weather designation for the selected location.
+  const showSevereOutlook = Boolean(setup && setup.categorical.officialCode !== 'TSTM');
+  if (!showSevereOutlook && !changes.length) return null;
   const probabilities = setup
     ? [
         { label: 'Tornado', value: setup.probabilities.tornadoPct },
@@ -3861,14 +3865,12 @@ function SevereSetupCard({
       ]
     : [];
   const availableProbabilities = probabilities.filter((item) => item.value != null);
-  const outlookMeaning = setup?.categorical.officialCode === 'TSTM'
-    ? 'The SPC places this area in its broad general-thunderstorm outlook. It is not a severe-weather category or a site-specific thunderstorm forecast.'
-    : setup?.categorical.label === 'No organized severe risk'
+  const outlookMeaning = setup?.categorical.label === 'No organized severe risk'
       ? 'The SPC has not assigned a categorical severe-weather risk for the selected area. This does not rule out ordinary thunderstorms.'
       : setup
         ? `${setup.categorical.label} applies to the selected area during the current Day 1 outlook.`
         : null;
-  const outlookTiming = setup
+  const outlookTiming = showSevereOutlook && setup
     ? [
         setup.categorical.valid ? `Valid ${formatUpdatedTime(setup.categorical.valid)}` : null,
         setup.categorical.expires ? `Ends ${formatUpdatedTime(setup.categorical.expires)}` : null,
@@ -3881,20 +3883,20 @@ function SevereSetupCard({
       <View style={nwd.headerRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text style={nwd.kicker}>SPC / NWS OPERATIONS</Text>
-          <Text style={nwd.title}>Severe Setup</Text>
+          <Text style={nwd.title}>{showSevereOutlook ? 'Severe Setup' : 'Weather Alerts'}</Text>
         </View>
         <Pressable style={nwd.learnButton} onPress={() => onOpenLearnTopic('spc-convective-outlook')}>
           <Text style={nwd.learnButtonText}>wxLearn</Text>
         </Pressable>
       </View>
 
-      {setup ? (
+      {showSevereOutlook && setup ? (
         <>
           <View style={nwd.severeHero}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={nwd.factLabel}>DAY 1 OUTLOOK</Text>
-              <Text style={nwd.severeRisk}>{setup.categorical.officialCode === 'TSTM' ? 'No organized severe weather risk' : setup.categorical.label}</Text>
-              <Text style={nwd.factSub}>{setup.categorical.officialCode === 'TSTM' ? 'SPC general thunderstorm area (TSTM)' : setup.categorical.officialCode ? `SPC category ${setup.categorical.officialCode}` : 'Official SPC categorical outlook'}</Text>
+              <Text style={nwd.severeRisk}>{setup.categorical.label}</Text>
+              <Text style={nwd.factSub}>{setup.categorical.officialCode ? `SPC category ${setup.categorical.officialCode}` : 'Official SPC categorical outlook'}</Text>
             </View>
             {setup.activeWatch ? (
               <View style={nwd.watchPill}>

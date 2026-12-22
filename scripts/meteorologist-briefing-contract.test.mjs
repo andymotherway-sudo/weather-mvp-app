@@ -61,6 +61,8 @@ test('forecasters desk strips feed control text and keeps source-backed impacts 
   assert.match(narrative, /ISSUANCE_LINE/);
   assert.match(narrative, /sharesMeaning/);
   assert.match(narrative, /isSupportedImpact/);
+  assert.match(narrative, /AFDs often use a leading hyphen/);
+  assert.match(narrative, /replace\(\/\^\(\?:\[-\*•\]\+\|\\d\+\[\.\)\]\)\\s\+\//);
   assert.match(narrative, /Pacific Northwest/);
   assert.match(narrative, /sourceReference\.text === candidate\.text/);
   assert.match(briefing, /Atmospheric context from the local forecaster/);
