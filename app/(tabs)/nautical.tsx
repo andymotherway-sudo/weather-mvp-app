@@ -25,6 +25,7 @@ import { OmniStatusCard } from '../../components/common/OmniStatusCard';
 import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { AnimatedPageBackground } from '../../components/backgrounds/AnimatedPageBackground';
 import { Card } from '../../components/layout/Card';
+import { TidePredictionChart } from '../../components/nautical/TidePredictionChart';
 import { theme } from '../../styles/theme';
 import { typography } from '../../styles/typography';
 import { usePlace } from '../context/PlaceContext';
@@ -432,7 +433,7 @@ function fmtSmart(v: unknown): string {
 
   if (typeof v === 'number') {
     if (!Number.isFinite(v)) return '-';
-    return String(v);
+    return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(v);
   }
 
   if (typeof v === 'string') return v;
@@ -452,7 +453,7 @@ function fmtSmart(v: unknown): string {
       const label = o.label;
       const unit = typeof o.unit === 'string' ? ` ${o.unit}` : '';
       if (typeof o.value === 'number' && Number.isFinite(o.value)) {
-        return `${label} (${o.value}${unit})`;
+        return `${label} (${fmtSmart(o.value)}${unit})`;
       }
       if (typeof o.value === 'string') return `${label} (${o.value})`;
       return label;
@@ -461,7 +462,7 @@ function fmtSmart(v: unknown): string {
     // { value, unit }
     if (typeof o.value === 'number' && Number.isFinite(o.value)) {
       const unit = typeof o.unit === 'string' ? ` ${o.unit}` : '';
-      return `${o.value}${unit}`;
+      return `${fmtSmart(o.value)}${unit}`;
     }
     if (typeof o.value === 'string') return o.value;
 
@@ -528,6 +529,7 @@ function displayCompass(deg: number | null | undefined) {
 // ---------- Nerdy "Explain" content ---------------------------------
 
 type ExplainKey =
+  | 'marineSelection'
   | 'breakingRisk'
   | 'tallestSet'
   | 'windWaveAngle'
@@ -538,6 +540,13 @@ type ExplainKey =
 
 function explainFor(key: ExplainKey) {
   switch (key) {
+    case 'marineSelection':
+      return {
+        title: 'Marine sources',
+        body:
+          'The selected marine area provides the regional forecast context. Tide predictions are calculated for the named NOAA tide station, while sea-state values come from the selected buoy when an observation is available or from a marine model when one is not.\n\n' +
+          'A buoy can be some distance from the selected area and is not a measurement at every point along the coast. Use official marine forecasts and local observations for the precise waters you plan to visit.',
+      };
     case 'breakingRisk':
       return {
         title: 'Breaking risk',
@@ -730,7 +739,7 @@ export default function NauticalScreen() {
   // Forecast source:
   const forecastZoneId = isZoneMode ? zoneId : area.forecastZoneId;
 
-  const { forecast, loading: forecastLoading, error: forecastError } =
+  const { forecast, loading: forecastLoading, error: forecastError, status: forecastStatus } =
     useMarineForecast(forecastZoneId, isZoneMode ? wfo : undefined);
 
   const activeBuoy =
@@ -937,6 +946,7 @@ export default function NauticalScreen() {
   const swellPeriod = conditions?.primarySwellPeriodS ?? null;
   const swellDirDeg = conditions?.primarySwellDirectionDeg ?? null;
   const swellDir = degToCompass(swellDirDeg ?? null);
+  const primarySwellHeightM = conditions?.primarySwellHeightM ?? null;
 
   const windSpeedKts =
     buoyData?.windSpeedKts ?? conditions?.windSpeedKts ?? null;
@@ -961,11 +971,22 @@ export default function NauticalScreen() {
     gustKts: windGustKts,
   });
 
-  const observedTs = buoyData?.updatedAt ?? conditions?.observedAt ?? null;
+  const observedTs = buoyData?.updatedAt ?? null;
+  // Older Worker payloads used observedAt for a model-valid timestamp. Keep
+  // reading it for compatibility, but never label a model forecast an observation.
+  const modelValidAt = conditions?.validAt ?? conditions?.observedAt ?? null;
 
   const sourceLabel = buoyData
     ? 'Live buoy observation'
     : conditions?.modelSource ?? 'Marine model';
+  const dataTimestamp = observedTs ?? modelValidAt;
+  const dataTimeLabel = observedTs
+    ? formatObservationAge(observedTs)
+    : modelValidAt
+      ? `Forecast valid ${new Date(modelValidAt).toLocaleString()}`
+      : 'Time unavailable';
+  const wavePeriodLabel = buoyData ? 'Dominant wave period' : 'Primary swell period';
+  const waveDirectionLabel = buoyData ? 'Dominant wave direction' : 'Primary swell direction';
   const forecastSourceLabel = forecast?.source?.includes('Open-Meteo') ? forecast.source : 'Official marine forecast';
 
   const riskStyle =
@@ -1005,6 +1026,7 @@ export default function NauticalScreen() {
 
   // typed view of predictions/periods without forcing you to change your hook types
   const predictions = (data?.predictions ?? []) as TidePrediction[];
+  const tideSeries = data?.tideSeries ?? [];
   const forecastPeriods = (forecast?.periods ?? []) as ForecastPeriod[];
 
   // Nerdy model (typed)
@@ -1047,13 +1069,16 @@ export default function NauticalScreen() {
     explainKey,
     learnTopicId,
     hint,
+    showWhenUnavailable,
   }: {
     k: string;
     v: string;
     explainKey?: ExplainKey;
     learnTopicId?: string;
     hint?: string;
+    showWhenUnavailable?: boolean;
   }) => {
+    if (!showWhenUnavailable && (!v || v === '-')) return null;
     const tappable = !!explainKey || !!learnTopicId;
     if (!tappable) {
       return (
@@ -1221,16 +1246,22 @@ export default function NauticalScreen() {
           <>
             <Card style={styles.contextCard}>
               <Text style={styles.sectionLabel}>Marine selection</Text>
-              <Text style={styles.contextValue}>Marine area: {area.name}</Text>
+              <Text style={styles.contextValue}>{area.name}</Text>
               <Text style={styles.contextMeta}>
-                Tide station: {supportsTides ? station.name : 'Not available for this area'}
+                Tide predictions: {supportsTides ? station.name : 'Not available for this area'}
               </Text>
               <Text style={styles.contextMeta}>
-                Sea-state source: {buoyData ? `${activeBuoy?.name ?? buoyData.id} buoy` : 'Marine model fallback'}
+                Sea state: {buoyData ? `${activeBuoy?.name ?? buoyData.id} buoy observation` : 'Marine model forecast'}
               </Text>
-              <Text style={styles.contextHint}>
-                A buoy can be far from the selected land location. Search selects its observation source; it does not change your land forecast location.
-              </Text>
+              <Pressable
+                style={styles.contextInfo}
+                onPress={() => openExplain('marineSelection')}
+                accessibilityRole="button"
+                accessibilityLabel="Learn how Nautical sources relate to the selected marine area"
+              >
+                <Text style={styles.contextInfoText}>How these sources relate</Text>
+                <Text style={styles.contextInfoChevron}>{'>'}</Text>
+              </Pressable>
             </Card>
 
             <Card style={styles.mainCard}>
@@ -1249,12 +1280,12 @@ export default function NauticalScreen() {
             </View>
 
             <Text style={styles.simpleWave}>
-              {waveHeightFt != null ? `${waveHeightFt.toFixed(1)} ft` : '-'}
+              {waveHeightFt != null ? `${displayNumber(waveHeightFt, 1)} ft` : '-'}
             </Text>
             <Text style={styles.simpleCondition}>{seaLabel}</Text>
 
             <Text style={styles.simpleMeta}>
-              Swell {swellPeriod != null ? `${swellPeriod.toFixed(0)} s` : '-'} ·{' '}
+              {wavePeriodLabel} {swellPeriod != null ? `${displayNumber(swellPeriod, 0)} s` : '-'} ·{' '}
               {swellDirDeg != null
                 ? `${swellDir} (${Math.round(swellDirDeg)} deg)`
                 : '-'}
@@ -1295,11 +1326,11 @@ export default function NauticalScreen() {
 
             <Text style={styles.simpleMeta}>{seaRisk.text}</Text>
             <Text style={styles.riskLimit}>
-              Risk is a heuristic summary, not an official marine advisory or navigation decision.
+              This risk summary is a planning aid. Check official marine forecasts and advisories before departure.
             </Text>
             <OmniSourceMeta
               source={sourceLabel}
-              updated={observedTs ? `${formatObservationAge(observedTs)} · ${new Date(observedTs).toLocaleString()}` : 'Observation time unknown'}
+              updated={dataTimeLabel}
             />
             </Card>
           </>
@@ -1309,6 +1340,7 @@ export default function NauticalScreen() {
         {!searchActive && mode === 'nerdy' && (conditions || buoyData || forecast) && (
           <Card style={styles.mainCard}>
             <Text style={styles.sectionLabel}>wxLab</Text>
+            <Text style={styles.wxLabLead}>Scientific detail for the selected marine area. Tap a row for context.</Text>
 
             <View style={styles.nerdySummaryGrid}>
               <Pressable style={styles.nerdySummaryTile} onPress={() => openLearnTopic('marine-risk-score')}>
@@ -1338,12 +1370,11 @@ export default function NauticalScreen() {
               </Pressable>
             </View>
 
-            {/* Derived indices */}
             <View style={styles.nerdySection}>
-              <Text style={styles.nerdySectionTitle}>Derived indices</Text>
+              <Text style={styles.nerdySectionTitle}>Overview</Text>
 
               <NerdyRow
-                k="Risk score"
+                k="Risk summary"
                 v={fmt(
                   nerdy.riskScore != null
                     ? `${nerdy.riskScore}/100 · ${nerdy.riskLevel ?? '-'}`
@@ -1351,7 +1382,13 @@ export default function NauticalScreen() {
                 )}
                 explainKey="riskScore"
                 learnTopicId="marine-risk-score"
-                hint="heuristic scan, not a safety rating"
+                hint="planning aid, not an official advisory"
+              />
+
+              <NerdyRow
+                k="Sea state"
+                v={waveHeightFt != null ? `${displayNumber(waveHeightFt, 1)} ft · ${seaLabel}` : '-'}
+                learnTopicId="marine-sea-state"
               />
 
               <NerdyRow
@@ -1359,69 +1396,60 @@ export default function NauticalScreen() {
                 v={fmt(nerdy.confidence?.level ?? nerdy.confidence?.score01 ?? '-')}
                 explainKey="confidence"
                 learnTopicId="marine-confidence"
-                hint="freshness and source completeness"
+                hint="source freshness and completeness"
               />
-
-              <NerdyRow k="Generated" v={new Date().toLocaleString()} />
             </View>
 
-            {/* Wave */}
             <View style={styles.nerdySection}>
-              <Text style={styles.nerdySectionTitle}>Wave</Text>
+              <Text style={styles.nerdySectionTitle}>Waves</Text>
 
               <NerdyRow
                 k="Significant wave height"
-                v={displayMetric(nerdy.obs?.significantWaveHeightM, 'm', 2)}
+                v={
+                  nerdy.obs?.significantWaveHeightM != null
+                    ? `${displayNumber(Number(nerdy.obs.significantWaveHeightM) * 3.28084, 1)} ft (${displayNumber(Number(nerdy.obs.significantWaveHeightM), 2)} m)`
+                    : '-'
+                }
                 hint="Hs, average of highest one-third waves"
                 learnTopicId="significant-wave-height"
               />
               <NerdyRow
-                k="Significant wave height"
-                v={displayMetric(
-                  nerdy.obs?.significantWaveHeightM != null
-                    ? Number(nerdy.obs.significantWaveHeightM) * 3.28084
-                    : null,
-                  'ft',
-                  1,
-                )}
-                hint="same Hs in user-friendly feet"
-                learnTopicId="significant-wave-height"
+                k="Primary swell height"
+                v={displayMetric(primarySwellHeightM, 'm', 2)}
+                hint="model component; omitted when unavailable"
+                learnTopicId="marine-sea-state"
               />
               <NerdyRow
-                k="Dominant period"
+                k={wavePeriodLabel}
                 v={displayMetric(nerdy.obs?.dominantPeriodS, 's', 0)}
-                hint="Tp, seconds between dominant waves"
+                hint="seconds between dominant or primary swell waves"
                 learnTopicId="wave-period"
               />
               <NerdyRow
-                k="Wave direction degrees"
-                v={displayMetric(nerdy.obs?.dominantDirectionDeg, 'deg', 0)}
-                learnTopicId="wave-direction"
-              />
-              <NerdyRow
-                k="Dir"
+                k={waveDirectionLabel}
                 v={fmt(
                   nerdy.obs?.dominantDirectionDeg != null
-                    ? degToCompass(Number(nerdy.obs.dominantDirectionDeg))
+                    ? `${degToCompass(Number(nerdy.obs.dominantDirectionDeg))} (${displayNumber(Number(nerdy.obs.dominantDirectionDeg), 0)} deg)`
                     : '-',
                 )}
+                learnTopicId="wave-direction"
               />
 
               <NerdyRow
-                k="Wavelength (m)"
-                v={fmt(nerdy.mechanics?.wavelengthM)}
+                k="Wavelength"
+                v={displayMetric(nerdy.mechanics?.wavelengthM, 'm', 0)}
               />
               <NerdyRow
-                k="Steepness (H/L)"
-                v={fmt(nerdy.mechanics?.steepnessRatio)}
-              />
-              <NerdyRow
-                k="Steepness label"
-                v={fmt(nerdy.mechanics?.steepnessLabel)}
+                k="Wave steepness"
+                v={
+                  nerdy.mechanics?.steepnessRatio != null
+                    ? `${displayNumber(nerdy.mechanics.steepnessRatio, 3)} · ${fmt(nerdy.mechanics.steepnessLabel)}`
+                    : '-'
+                }
+                learnTopicId="wave-steepness-breaking"
               />
             </View>
 
-            {/* Wind */}
             <View style={styles.nerdySection}>
               <Text style={styles.nerdySectionTitle}>Wind</Text>
 
@@ -1438,15 +1466,10 @@ export default function NauticalScreen() {
                 learnTopicId="marine-wind"
               />
               <NerdyRow
-                k="Wind direction degrees"
-                v={displayMetric(nerdy.obs?.windDirectionDeg, 'deg', 0)}
-                learnTopicId="marine-wind"
-              />
-              <NerdyRow
-                k="Dir"
+                k="Wind direction"
                 v={fmt(
                   nerdy.obs?.windDirectionDeg != null
-                    ? degToCompass(Number(nerdy.obs.windDirectionDeg))
+                    ? `${degToCompass(Number(nerdy.obs.windDirectionDeg))} (${displayNumber(Number(nerdy.obs.windDirectionDeg), 0)} deg)`
                     : '-',
                 )}
                 hint="direction wind is coming from"
@@ -1460,9 +1483,18 @@ export default function NauticalScreen() {
               />
             </View>
 
-            {/* Air-sea physics */}
             <View style={styles.nerdySection}>
-              <Text style={styles.nerdySectionTitle}>Air-sea physics</Text>
+              <Text style={styles.nerdySectionTitle}>Hazards</Text>
+
+              <NerdyRow k="Primary concern" v={fmt(nerdy.primaryHazard)} />
+
+              <NerdyRow
+                k="Breaking risk"
+                v={fmt(nerdy.mechanics?.breakingRisk)}
+                explainKey="breakingRisk"
+                learnTopicId="wave-steepness-breaking"
+                hint="steepness-based whitecap risk"
+              />
 
               <NerdyRow
                 k="Wind-wave angle"
@@ -1481,28 +1513,6 @@ export default function NauticalScreen() {
               />
 
               <NerdyRow
-                k="Stability"
-                v={fmt(nerdy.stability ?? '-')}
-                explainKey="stability"
-                learnTopicId="air-sea-stability"
-                hint="air temperature compared with sea temperature"
-              />
-
-              <NerdyRow
-                k="Air minus sea temp"
-                v={displayMetric(nerdy.deltaTAirSeaC ?? null, 'C', 1)}
-                hint="positive means air warmer than water"
-                learnTopicId="air-sea-stability"
-              />
-            </View>
-
-            {/* Hazards */}
-            <View style={styles.nerdySection}>
-              <Text style={styles.nerdySectionTitle}>Hazards</Text>
-
-              <NerdyRow k="Primary" v={fmt(nerdy.primaryHazard ?? '-')} />
-
-              <NerdyRow
                 k="Tallest set"
                 v={fmt(
                   nerdy.tallestSetM != null
@@ -1514,17 +1524,38 @@ export default function NauticalScreen() {
                 hint="rough estimate from Hs"
               />
 
-              <NerdyRow
-                k="Breaking risk"
-                v={fmt(nerdy.mechanics?.breakingRisk)}
-                explainKey="breakingRisk"
-                learnTopicId="wave-steepness-breaking"
-                hint="steepness-based whitecap risk"
-              />
             </View>
 
             <View style={styles.nerdySection}>
-              <Text style={styles.nerdySectionTitle}>Data Quality & Units</Text>
+              <Text style={styles.nerdySectionTitle}>Air-sea physics</Text>
+              <NerdyRow
+                k="Stability"
+                v={fmt(nerdy.stability)}
+                explainKey="stability"
+                learnTopicId="air-sea-stability"
+                hint="air temperature compared with sea temperature"
+              />
+              <NerdyRow
+                k="Air minus sea temperature"
+                v={displayMetric(nerdy.deltaTAirSeaC ?? null, 'C', 1)}
+                hint="positive means air is warmer than water"
+                learnTopicId="air-sea-stability"
+              />
+              <NerdyRow k="Sea surface temperature" v={formatTemp(waterTempC, tempUnit)} />
+              <NerdyRow k="Air temperature" v={formatTemp(airTempC, tempUnit)} />
+              <NerdyRow k="Pressure" v={pressureHpa != null ? `${displayNumber(pressureHpa, 0)} hPa` : '-'} />
+              <NerdyRow k="Visibility" v={visibilityNm != null ? `${displayNumber(visibilityNm, 1)} nm` : '-'} />
+            </View>
+
+            <View style={styles.nerdySection}>
+              <Text style={styles.nerdySectionTitle}>Data quality</Text>
+              <NerdyRow k="Sea-state source" v={sourceLabel} showWhenUnavailable />
+              <NerdyRow k="Data time" v={dataTimeLabel} showWhenUnavailable />
+              <NerdyRow
+                k="Tide source"
+                v={supportsTides ? `${station.name} · NOAA predictions · MLLW` : 'Not available for this area'}
+                showWhenUnavailable
+              />
               <NerdyRow
                 k="Marine units"
                 v="ft, m, kt, s, deg, C, hPa"
@@ -1539,7 +1570,11 @@ export default function NauticalScreen() {
         {/* TIDES - only where supported */}
         {supportsTides && mode === 'simple' && data && (
           <Card style={styles.mainCard}>
-            <Text style={styles.sectionLabel}>{"Today's Tides"}</Text>
+            <Text style={styles.sectionLabel}>Tide Predictions</Text>
+            <TidePredictionChart series={tideSeries} events={predictions} />
+            <Text style={styles.tideSource}>
+              NOAA predictions for {station.name} · MLLW datum · Not a live water-level observation
+            </Text>
 
             {predictions.length ? predictions.map((p) => (
               <View key={p.time} style={styles.simpleRow}>
@@ -1555,7 +1590,7 @@ export default function NauticalScreen() {
             )}
 
             <Text style={styles.updatedText}>
-              Updated {formatTime(data.generatedAt)}
+              Retrieved {formatTime(data.generatedAt)}
             </Text>
           </Card>
         )}
@@ -1563,6 +1598,9 @@ export default function NauticalScreen() {
         {supportsTides && mode === 'nerdy' && data && (
           <Card style={styles.mainCard}>
             <Text style={styles.sectionLabel}>Tide Predictions (wxLab)</Text>
+            <Text style={styles.tideSource}>
+              NOAA predictions for {station.name} · MLLW datum · Not a live water-level observation
+            </Text>
 
             {predictions.length ? predictions.map((p) => (
               <View key={p.time} style={styles.nerdyRow}>
@@ -1579,7 +1617,7 @@ export default function NauticalScreen() {
             )}
 
             <Text style={styles.updatedText}>
-              Generated at {new Date(data.generatedAt).toLocaleString()}
+              Retrieved {new Date(data.generatedAt).toLocaleString()}
             </Text>
           </Card>
         )}
@@ -1600,7 +1638,7 @@ export default function NauticalScreen() {
             ))}
 
             <Text style={styles.updatedText}>
-              {forecast.issuedAt ? `Issued ${new Date(forecast.issuedAt).toLocaleString()}` : 'Issued time unavailable'}
+              {forecast.issuedAt ? `Issued ${new Date(forecast.issuedAt).toLocaleString()}` : 'Issue time unavailable'}
             </Text>
             <Text style={styles.simpleMeta}>{forecastSourceLabel}</Text>
           </Card>
@@ -1621,6 +1659,15 @@ export default function NauticalScreen() {
             tone="error"
             title="Official marine forecast unavailable"
             message={forecastError}
+          />
+        )}
+
+        {!forecast && !forecastLoading && forecastStatus === 'stale' && forecastZoneId && (
+          <OmniStatusCard
+            compact
+            tone="unavailable"
+            title="Official marine forecast expired"
+            message="The latest available bulletin is outside its forecast-valid period."
           />
         )}
 
@@ -1763,6 +1810,23 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 10,
   },
+  contextInfo: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 10,
+  },
+  contextInfoText: {
+    color: theme.colors.accent,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  contextInfoChevron: {
+    color: theme.colors.accent,
+    fontSize: 16,
+    lineHeight: 16,
+  },
   sectionLabel: {
     ...typography.label,
     marginBottom: theme.spacing.md,
@@ -1809,6 +1873,12 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     fontSize: 13,
     lineHeight: 19,
+  },
+  tideSource: {
+    color: theme.colors.textSecondary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: theme.spacing.sm,
   },
   nerdyRow: {
     marginBottom: theme.spacing.sm,
@@ -1921,6 +1991,13 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: theme.colors.textPrimary,
     marginBottom: 8,
+  },
+  wxLabLead: {
+    color: theme.colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: -theme.spacing.sm,
+    marginBottom: theme.spacing.sm,
   },
   riskUnknown: {
     backgroundColor: 'rgba(148, 163, 184, 0.16)',

@@ -23,27 +23,59 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
 - Use **Simple** for the concise current and daily forecast view.
 - Use **wxLab** for the more detailed scientific and trend context.
 - wxLab's **Forecaster's Desk** is the advanced local-NWS workspace. It keeps
-  the Area Forecast Discussion expanded by default, retains the complete
-  Hazardous Weather Outlook, and organizes source-backed weather developments
-  by NWS discussion section rather than reducing the discussion to a generic
-  sentence timeline. Its conceptual synoptic overview is explicitly derived
-  from local AFD/HWO language; it is not a live surface analysis or upper-air
-  chart and never infers an unmentioned pattern. Tap pattern signals and
-  meteorological terms for relevant wxLearn context.
+  the Area Forecast Discussion minimized by default while retaining the complete
+  Hazardous Weather Outlook, and separates the source material into a **Big
+  Picture** pattern summary, distinct local **What to Expect** developments,
+  and expandable **Why It's Happening** mechanisms. A development has one
+  timing, locally supported impact, and source reference. Generic or malformed
+  timing fragments are omitted; a repeated warm,
+  dry, or windy pattern does not become multiple cards. Upstream features are
+  not presented as local impacts unless the discussion connects them. Feed
+  headers and control text are not presented as forecast events. Tap pattern
+  signals and meteorological terms for relevant wxLearn context. The original
+  NWS products remain available whenever more detail is useful. The original
+  AFD also exposes its available operational sections as navigation chips;
+  selecting one changes only the view of the unmodified source text.
+- wxLab's **Atmospheric Analysis** is an image-first workstation for current
+  NOAA products. It leads with WPC's Surface Analysis and provides SPC RAP
+  Mesoanalysis views for precipitable water, surface-based CAPE, pressure
+  tendency, and 700–500 hPa lapse rates when available. Product tiles show
+  source and valid time; opening one preserves the original legend and units
+  in a pinch-and-pan viewer. SPC diagnostics are limited to CONUS coverage;
+  unavailable and stale products remain labeled rather than substituted with
+  model output or a decorative graphic.
 - wxLab's **Forecast vs Reality** compares the selected live model with the
   nearest NWS observation only when the observation is fresh and both the
   selected hourly model value and NWS grid period cover the same observation
   time. It shows temperature, dew point, and wind differences with station,
-  distance, timestamp, and model-hour context. This is a current comparison,
-  not a historical model ranking or confidence score.
+  distance, timestamp, and forecast-hour context. When those values cannot be
+  matched safely, it says so plainly and keeps the station details visible;
+  wxLearn explains the method.
 - wxLab's **Official Storm Reports** places mappable NWS Local Storm Reports
   on a compact regional map and groups them by weather type. Choose the
   currently supported 24- or 72-hour source window, then tap a marker to read
   the official time, distance, location, magnitude, source, and remarks. A
-  no-reports result is distinct from an unavailable NWS feed; records without
-  published coordinates remain readable but cannot be plotted.
+  no-reports result is distinct from an unavailable NWS feed, with concise
+  source attribution. Records without published coordinates remain readable
+  but cannot be plotted.
+
+### wxLab Writing Standard
+
+wxLab leads with the weather or result a person needs to understand, then
+offers source, freshness, and method details progressively. Explanations use
+plain English while preserving meteorological terms that add meaning. NWS
+timing, geography, and uncertainty stay attached to the relevant statement;
+raw feed control text and internal processing language do not appear in
+reader-facing summaries. Original scientific products remain available for
+inspection rather than being replaced by generated claims.
 - The daily forecast starts with the near-term rows; use **Continue forecast**
   to reveal the remaining available days, up to 15 days when data is supplied.
+- Tap a day in the Simple 15-day outlook to expand its forecast details. For
+  locations covered by the National Weather Service, the near-term tile shows
+  the matching official **detailed forecast** period with its NWS source and
+  update time. Longer-range days, and locations outside NWS coverage, retain a
+  clearly labeled model outlook rather than presenting generated copy as an
+  official forecast.
 
 ### Hourly
 
@@ -106,6 +138,29 @@ only when the selected source supports it.
 Nautical separates the current land location from the selected marine area or
 station. It presents sea state, wind, waves, swell, water temperature, tides,
 and available official marine forecast context.
+
+- Official NWS marine forecasts are shown only when their source issue time and
+  forecast-valid window can be verified. An expired or unverifiable bulletin is
+  withheld rather than presented as current.
+- Buoy timestamps are observations. Marine-model timestamps are labeled as the
+  forecast hour they represent; model output is never labeled as a live buoy
+  observation.
+- The seven-day Marine Outlook foundation is specified and tested, but is not
+  active in the app. Its provider-neutral adapter keeps total wave, wind wave,
+  primary swell, secondary swell, wind, currents, and sea-surface temperature
+  separate; missing fields remain unavailable rather than being inferred. A
+  commercial-provider selection is still required before live forecast traffic
+  is enabled.
+- The design-review **Seven-day preview** is intentionally kept out of the live
+  Nautical screen so fixture data cannot be mistaken for the selected marine
+  area, a buoy, or a live forecast. Its hierarchy preserves separate total
+  wave height, primary swell, and wind-wave displays for the later licensed
+  Marine Outlook activation.
+- Where NOAA supports it, Nautical renders a 48-hour tide curve from actual
+  15-minute interval predictions in the station's MLLW datum. Stations without
+  interval coverage retain their official high/low event list rather than an
+  estimated curve. Tidal-current charts remain separate work because current
+  stations and bins are station-specific.
 
 - Review observation age and the selected remote buoy or fallback station.
 - Prioritize significant wave height, period, direction, wind, and advisories.

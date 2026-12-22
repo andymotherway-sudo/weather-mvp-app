@@ -521,6 +521,63 @@ export const LEARN_TOPICS: LearnTopic[] = [
   },
 
   {
+    id: 'precipitable-water',
+    title: 'Precipitable Water (PWAT)',
+    category: 'land',
+    tags: ['pwat', 'moisture', 'atmospheric analysis', 'wxlab'],
+    summary: 'PWAT is the depth of liquid water that would result if all water vapor in a vertical air column condensed.',
+    references: [
+      { label: 'What it measures', value: 'Total column water vapor' },
+      { label: 'Useful with', value: 'Lift, instability, and wind transport' },
+      { label: 'Not a forecast by itself', value: 'Moisture does not guarantee precipitation' },
+    ],
+    bullets: [
+      'Higher PWAT means more atmospheric moisture is available, not that rain is certain.',
+      'Compare the pattern and transport of moisture with the local AFD discussion.',
+      'SPC mesoanalysis values are RAP-based diagnostic fields and should be read with their valid time.',
+    ],
+    body: 'PWAT helps forecasters judge how much water vapor is available in the column. It becomes operationally important when lift, instability, or terrain can convert that moisture into clouds and precipitation.',
+  },
+
+  {
+    id: 'surface-based-cape',
+    title: 'Surface-Based CAPE',
+    category: 'land',
+    tags: ['cape', 'instability', 'convection', 'atmospheric analysis', 'wxlab'],
+    summary: 'Surface-based CAPE estimates buoyant energy available to a parcel starting near the ground.',
+    references: [
+      { label: 'Units', value: 'J/kg' },
+      { label: 'Higher values', value: 'More potential buoyancy if parcels can rise' },
+      { label: 'Required context', value: 'Lift, moisture, inhibition, shear, and storm mode' },
+    ],
+    bullets: [
+      'CAPE is an ingredient, not a thunderstorm forecast.',
+      'CIN, forcing, moisture depth, and wind shear can be equally important.',
+      'Use the valid time and source legend before comparing values across analyses.',
+    ],
+    body: 'Surface-based CAPE describes potential convective buoyancy for air parcels originating at the surface. It is most useful when read alongside the forcing and inhibition discussed by the local forecaster.',
+  },
+
+  {
+    id: 'mid-level-lapse-rates',
+    title: 'Mid-Level Lapse Rates',
+    category: 'land',
+    tags: ['lapse rate', '700 hpa', '500 hpa', 'instability', 'atmospheric analysis', 'wxlab'],
+    summary: 'A lapse rate describes how quickly temperature decreases with height; 700–500 hPa lapse rates sample a key mid-level layer.',
+    references: [
+      { label: 'Units', value: '°C/km' },
+      { label: 'Steeper lapse rates', value: 'Can support instability when lower-level moisture and lift are present' },
+      { label: 'Not sufficient alone', value: 'Storm potential also depends on many other ingredients' },
+    ],
+    bullets: [
+      'Steep mid-level lapse rates can make an air mass more supportive of buoyant ascent.',
+      'Dry layers aloft can affect downdraft potential and cloud development differently by setup.',
+      'Read lapse-rate fields as regional diagnostic context, not a local storm guarantee.',
+    ],
+    body: 'Mid-level lapse rates help characterize the thermal structure above the boundary layer. Forecasters combine them with moisture, lift, CIN, CAPE, and shear rather than treating one threshold as decisive.',
+  },
+
+  {
     id: 'nws-alerts',
     title: 'Official Alerts (what they mean)',
     summary:

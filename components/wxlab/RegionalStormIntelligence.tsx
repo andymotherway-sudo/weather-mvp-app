@@ -4,6 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import type { NwsStormReport, NwsStormReports } from '../../app/lib/nws/useNwsDesk';
 import { MapRenderer, type RadarOverlay, type Region } from '../maps/MapRenderer';
+import { Card } from '../layout/Card';
+import { theme } from '../../styles/theme';
 
 type WindowHours = 24 | 72;
 
@@ -99,7 +101,7 @@ export function RegionalStormIntelligence({
   const sourceOffice = reports?.office?.id ? `WFO ${reports.office.id}` : 'NWS office';
 
   return (
-    <View style={styles.card}>
+    <Card style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
           <Text style={styles.kicker}>REGIONAL STORM INTELLIGENCE</Text>
@@ -116,17 +118,16 @@ export function RegionalStormIntelligence({
             <Text style={[styles.windowText, hours === value && styles.windowTextActive]}>Last {value}h</Text>
           </Pressable>
         ))}
-        <Text style={styles.windowNote}>7d/30d are not available from this live NWS source.</Text>
       </View>
 
       {loading && !reports ? <View style={styles.loading}><ActivityIndicator size="small" color="#67e8f9" /><Text style={styles.muted}>Checking official NWS reports...</Text></View> : null}
-      {error && !reports ? <View style={styles.empty}><Text style={styles.emptyTitle}>Reports unavailable</Text><Text style={styles.emptyCopy}>The NWS Local Storm Reports feed could not be reached. This is not a report-free result.</Text></View> : null}
+      {error && !reports ? <View style={styles.empty}><Text style={styles.emptyTitle}>Storm reports unavailable</Text><Text style={styles.emptyCopy}>Official reports from this NWS office are temporarily unavailable.</Text></View> : null}
 
       {reports ? (
         <>
           <View style={styles.metaRow}><Text style={styles.meta}>{sourceOffice}</Text><Text style={styles.meta}>Last {sourceWindow}h</Text><Text style={styles.meta}>{allReports.length} official record{allReports.length === 1 ? '' : 's'}</Text></View>
           {allReports.length === 0 ? (
-            <View style={styles.empty}><Text style={styles.emptyTitle}>No official reports published</Text><Text style={styles.emptyCopy}>The selected WFO published no Local Storm Reports for this window. This does not mean no weather occurred.</Text></View>
+            <View style={styles.empty}><Text style={styles.emptyTitle}>No official storm reports</Text><Text style={styles.emptyCopy}>No reports from this NWS office in the past {sourceWindow} hours.</Text></View>
           ) : (
             <>
               <View style={styles.countRow}>{counts.map(([label, count]) => <View key={label} style={styles.countPill}><Text style={styles.countValue}>{count}</Text><Text style={styles.countLabel}>{label}</Text></View>)}</View>
@@ -138,7 +139,7 @@ export function RegionalStormIntelligence({
                       <MapLibreGL.CircleLayer id="wxlab-storm-report-points" style={{ circleRadius: 7, circleColor: ['get', 'markerColor'], circleStrokeWidth: 2, circleStrokeColor: '#f8fafc' }} />
                     </MapLibreGL.ShapeSource>
                   </MapRenderer>
-                  <Text style={styles.mapCaption}>Tap a marker for the official report. Map movement is disabled here so the Land page remains scrollable.</Text>
+                  <Text style={styles.mapCaption}>Tap an official marker to open its report.</Text>
                 </View>
               ) : <Text style={styles.mapUnavailable}>These official records do not include mappable coordinates.</Text>}
 
@@ -151,21 +152,22 @@ export function RegionalStormIntelligence({
               </View> : null}
             </>
           )}
-          <Text style={styles.source}>Source: {reports.source}. Reports are official NWS records and may be incomplete or delayed.</Text>
+          <Text style={styles.source}>Source: {reports.source}</Text>
         </>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 12, marginBottom: 12, borderRadius: 22, padding: 16, gap: 12, backgroundColor: 'rgba(5, 19, 43, 0.97)', borderWidth: 1, borderColor: 'rgba(103, 232, 249, 0.22)' },
+  // Match the Forecaster's Desk: the shared Card owns the glass outline and elevation.
+  card: { marginVertical: theme.spacing.md, padding: theme.spacing.lg, gap: theme.spacing.md, borderRadius: theme.radius.xl, borderWidth: 0, shadowOpacity: 0, elevation: 0 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 }, headerCopy: { flex: 1, minWidth: 0 }, kicker: { fontSize: 10, letterSpacing: 1.6, fontWeight: '900', color: 'rgba(125,211,252,0.95)' }, title: { marginTop: 4, fontSize: 21, lineHeight: 26, fontWeight: '900', color: '#fff' },
-  learnButton: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' }, learnButtonText: { fontSize: 12, fontWeight: '900', color: 'rgba(255,255,255,0.9)' },
-  windowRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, windowButton: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.3)' }, windowButtonActive: { backgroundColor: 'rgba(14,165,233,0.22)', borderColor: 'rgba(103,232,249,0.7)' }, windowText: { fontSize: 12, fontWeight: '900', color: 'rgba(203,213,225,0.85)' }, windowTextActive: { color: '#e0f2fe' }, windowNote: { flexGrow: 1, fontSize: 10, lineHeight: 14, fontWeight: '700', color: 'rgba(148,163,184,0.85)' },
+  learnButton: { borderRadius: theme.radius.pill, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border }, learnButtonText: { fontSize: 12, fontWeight: '900', color: 'rgba(255,255,255,0.9)' },
+  windowRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }, windowButton: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: 'rgba(148,163,184,0.3)' }, windowButtonActive: { backgroundColor: 'rgba(14,165,233,0.22)', borderColor: 'rgba(103,232,249,0.7)' }, windowText: { fontSize: 12, fontWeight: '900', color: 'rgba(203,213,225,0.85)' }, windowTextActive: { color: '#e0f2fe' },
   loading: { flexDirection: 'row', gap: 10, alignItems: 'center' }, muted: { fontSize: 13, fontWeight: '700', color: 'rgba(203,213,225,0.72)' }, metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, meta: { fontSize: 11, fontWeight: '800', color: 'rgba(148,163,184,0.95)' },
-  empty: { borderRadius: 16, padding: 14, gap: 5, backgroundColor: 'rgba(15,33,62,0.9)', borderWidth: 1, borderColor: 'rgba(148,163,184,0.18)' }, emptyTitle: { fontSize: 16, fontWeight: '900', color: '#f8fafc' }, emptyCopy: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: 'rgba(203,213,225,0.8)' },
-  countRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, countPill: { minWidth: 67, borderRadius: 14, padding: 10, gap: 2, backgroundColor: 'rgba(15,33,62,0.92)', borderWidth: 1, borderColor: 'rgba(56,189,248,0.2)' }, countValue: { fontSize: 19, fontWeight: '900', color: '#67e8f9' }, countLabel: { fontSize: 10, fontWeight: '900', color: 'rgba(226,232,240,0.78)' },
+  empty: { borderRadius: theme.radius.lg, padding: 14, gap: 5, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border }, emptyTitle: { fontSize: 16, fontWeight: '900', color: '#f8fafc' }, emptyCopy: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: 'rgba(203,213,225,0.8)' },
+  countRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, countPill: { minWidth: 67, borderRadius: theme.radius.md, padding: 10, gap: 2, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border }, countValue: { fontSize: 19, fontWeight: '900', color: '#67e8f9' }, countLabel: { fontSize: 10, fontWeight: '900', color: 'rgba(226,232,240,0.78)' },
   mapFrame: { height: 218, overflow: 'hidden', borderRadius: 17, backgroundColor: '#071325', borderWidth: 1, borderColor: 'rgba(56,189,248,0.28)' }, mapCaption: { position: 'absolute', bottom: 0, left: 0, right: 0, paddingHorizontal: 10, paddingVertical: 7, fontSize: 10, lineHeight: 13, fontWeight: '800', color: 'rgba(226,232,240,0.9)', backgroundColor: 'rgba(2,6,23,0.78)' }, mapUnavailable: { borderRadius: 15, padding: 12, fontSize: 12, lineHeight: 17, fontWeight: '700', color: 'rgba(203,213,225,0.75)', backgroundColor: 'rgba(15,33,62,0.7)' },
-  detail: { borderRadius: 17, padding: 14, gap: 6, backgroundColor: 'rgba(9,31,58,0.96)', borderWidth: 1, borderColor: 'rgba(103,232,249,0.25)' }, detailTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, eventDot: { width: 10, height: 10, borderRadius: 99 }, detailEvent: { flex: 1, fontSize: 17, fontWeight: '900', color: '#fff' }, detailTime: { fontSize: 12, fontWeight: '800', color: 'rgba(147,197,253,0.9)' }, detailLocation: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: 'rgba(226,232,240,0.88)' }, detailFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, detailFact: { fontSize: 11, fontWeight: '800', color: 'rgba(203,213,225,0.76)' }, remarks: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: 'rgba(226,232,240,0.84)' }, source: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(148,163,184,0.88)' },
+  detail: { borderRadius: theme.radius.lg, padding: 14, gap: 6, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border }, detailTop: { flexDirection: 'row', alignItems: 'center', gap: 8 }, eventDot: { width: 10, height: 10, borderRadius: 99 }, detailEvent: { flex: 1, fontSize: 17, fontWeight: '900', color: '#fff' }, detailTime: { fontSize: 12, fontWeight: '800', color: 'rgba(147,197,253,0.9)' }, detailLocation: { fontSize: 13, lineHeight: 18, fontWeight: '800', color: 'rgba(226,232,240,0.88)' }, detailFacts: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 }, detailFact: { fontSize: 11, fontWeight: '800', color: 'rgba(203,213,225,0.76)' }, remarks: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: 'rgba(226,232,240,0.84)' }, source: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(148,163,184,0.88)' },
 });

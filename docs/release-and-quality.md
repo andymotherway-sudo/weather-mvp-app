@@ -4,51 +4,73 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.343` |
-| Android version code | `10361` |
-| Scope | Refines Wx Lab's local-NWS briefing into an advanced Forecaster's Desk: complete AFD text expanded by default, section-based weather developments, source-bound conceptual synoptic signals, and contextual wxLearn links. No Worker, billing, entitlement, subscription, or production backend deployment change. |
+| App version | `1.1.354` |
+| Android version code | `10372` |
+| Scope | Refines Wx Lab and Nautical presentation: source-bound Forecaster's Desk narratives, readable SPC outlook labels, concise forecast verification, atmospheric-analysis hierarchy, and Nautical data-density cleanup. No Worker deployment, paid-provider traffic, entitlement, subscription, radar-ingestion, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.343-10361.aab` |
-| Built | `2026-12-16 20:39:32 -07:00` |
-| Size | `171,743,072 bytes` |
-| SHA-256 | `EDD8CCCB376F522F1FCE5A3BF8D25B273AF8FA091216203DC5EE9580E7B3AC06` |
+| Handoff copy | `builds/omniwx-alpha-1.1.354-10372.aab` |
+| Built | Pending production build |
+| Size | Pending production build |
+| SHA-256 | Pending production build |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
+
+### Build Validation Status
+
+The documented production wrapper will complete a fresh signed `bundleRelease`,
+copy the exact canonical AAB to the handoff path above, and verify the archive
+signature. The wrapper supplies
+`-Djdk.net.unixdomain.tmpdir=NUL`, the established workaround for this host's
+Java loopback-pipe failure. No Worker deployment is part of this release;
+Play upload remains out of scope.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Wx Lab's local NWS briefing is now an advanced Forecaster's Desk: read the full
-Area Forecast Discussion by default, inspect source-bound conceptual pattern
-signals, and follow development phases without losing scientific context.
-Forecast Verification and official regional storm reports remain available.
-The historical model-intelligence phase is deferred. No billing or subscription
-changes.
+Wx Lab improves forecast narratives, severe-outlook readability, verification
+results, and atmospheric-analysis hierarchy. Nautical has cleaner wxLab detail.
 
 ### Store-Facing Notes (250 characters)
 
-Wx Lab's Forecaster's Desk keeps complete local NWS discussions visible,
-organizes forecast phases, and adds source-bound conceptual pattern context.
+Clearer Wx Lab forecast, severe, and atmospheric analysis views with Nautical polish.
 
 ### Internal Test Focus
 
-1. Open Land in wxLab. Confirm Forecaster's Desk presents the WFO and issuance
-   metadata, full Area Forecast Discussion expanded by default, and complete
-   HWO text on demand. Check short-term, long-term, aviation, marine, or other
-   office sections remain readable in their original context.
-2. Confirm each conceptual pattern signal quotes current AFD/HWO evidence and
-   opens the related wxLearn topic. It must state that it is not a live surface
-   analysis or upper-air chart, and it must not show unmentioned signals.
-3. Confirm Forecast vs Reality identifies the station, freshness, and model
-   hour. It must pause rather than compare stale or time-incompatible data.
-4. Switch Official Storm Reports between 24 and 72 hours. Confirm event counts,
-   no-report and unavailable states, and source text are accurate.
-5. Tap a storm marker and verify the selected official record opens. Drag or
+1. Open Nautical in Simple mode for Lake Superior and a coastal location. Confirm
+   no unrelated fixture or Southern California forecast appears below the live
+   marine selection; only location-appropriate observations and forecasts may
+   be shown.
+2. Select a NOAA interval-capable tide station. Confirm the tide curve uses
+   actual point values with a 48-hour MLLW label; select an unsupported station
+   and confirm the high/low event list remains without a fabricated curve.
+3. Open Land in wxLab. Confirm Forecaster's Desk presents the WFO and issuance
+   metadata, a concise source-backed lead message, and no raw `&&`, section
+   header, delimiter, duplicate-story timeline item, malformed timing label,
+   or redundant right-side `Today` label. The full Area Forecast Discussion
+   must begin minimized and remain available on demand alongside the HWO.
+4. Confirm the synoptic overview uses only current AFD/HWO evidence, contains
+   no raw product headers, and expands in place before offering wxLearn.
+5. Confirm Forecast vs Reality identifies the station, freshness, and forecast
+   hour. A valid comparison should lead with the observed difference; a stale
+   or incompatible comparison should use a concise waiting state without
+   presenting mismatched values as verified.
+6. Switch Official Storm Reports between 24 and 72 hours. Confirm event counts,
+   concise no-report and unavailable states, and source text are accurate.
+7. Tap a storm marker and verify the selected official record opens. Drag or
    pinch over the embedded map: the Land page must continue scrolling and the
    map must not move. Records without coordinates remain readable but unplotted.
-6. Before accepting time-aligned comparison data as live, deploy the approved
+8. Confirm Atmospheric Analysis shows the WPC surface analysis full width,
+   two SPC products as supporting previews, and the remaining available
+   products behind `More analyses`. Confirm each source image preserves its
+   own visible legend and valid-time stamp, while the app labels product time
+   as `Valid` rather than implying an HTTP modification time.
+9. Tap each available product. Confirm pinch and two-finger pan work only in
+   the full-screen viewer, `View source` opens the stated NOAA page, wxLearn
+   returns to the matching explanation, and non-CONUS locations show concise
+   coverage handling rather than blank tiles.
+10. Before accepting time-aligned comparison data as live, deploy the approved
    Worker change separately and verify the production endpoint returns its new
    alignment fields.
 

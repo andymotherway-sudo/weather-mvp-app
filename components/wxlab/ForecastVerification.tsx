@@ -2,6 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { NwsDesk } from '../../app/lib/nws/useNwsDesk';
+import { Card } from '../layout/Card';
+import { theme } from '../../styles/theme';
 
 type ModelForecast = {
   temperatureF: number | null;
@@ -43,6 +45,22 @@ function formatTime(value: string | null) {
 
 function signedDifference(value: number) {
   return `${value > 0 ? '+' : ''}${Math.round(value)}`;
+}
+
+function comparisonLead(metric: Metric | undefined) {
+  if (!metric || metric.forecast == null || metric.observed == null) return 'Matching forecast and observation values are not available yet.';
+  const difference = Math.round(metric.observed - metric.forecast);
+  const magnitude = Math.abs(difference);
+  if (metric.label === 'Temperature') {
+    if (magnitude < 2) return 'Temperature was close to the forecast.';
+    return `The forecast was ${magnitude}°F ${difference < 0 ? 'warmer' : 'cooler'} than observed.`;
+  }
+  if (metric.label === 'Wind speed') {
+    if (magnitude < 3) return 'Wind speeds were close to the forecast.';
+    return `The forecast was ${magnitude} mph ${difference < 0 ? 'windier' : 'lighter'} than observed.`;
+  }
+  if (magnitude < 2) return 'Dew point was close to the forecast.';
+  return `The forecast dew point was ${magnitude}°F ${difference < 0 ? 'higher' : 'lower'} than observed.`;
 }
 
 function ComparisonMetric({ metric, modelLabel }: { metric: Metric; modelLabel: string }) {
@@ -104,21 +122,6 @@ export function ForecastVerification({
   const stationLabel = [station?.id, station?.distanceMiles != null ? `${station.distanceMiles.toFixed(1)} mi away` : null]
     .filter(Boolean)
     .join(' · ');
-  const forecastSpread =
-    nwsTimeAligned && nwsForecast?.temperatureF != null && modelForecast.temperatureF != null
-      ? modelForecast.temperatureF - nwsForecast.temperatureF
-      : null;
-
-  const status = !station
-    ? 'No nearby station observation is available for comparison.'
-    : !observationFresh
-      ? `The latest station observation is ${formatAge(observationAgeMinutes)}, so OMNIwx is not treating it as a current verification.`
-      : !nwsTimeAligned
-        ? 'The available NWS period does not cover the station observation time, so comparison is withheld.'
-        : !modelTimeAligned
-          ? 'No selected-model hourly value is close enough to the station observation time for comparison.'
-          : 'Forecast values are aligned to the same current station-observation window.';
-
   const metrics: Metric[] = [
     {
       label: 'Temperature',
@@ -142,10 +145,20 @@ export function ForecastVerification({
       describe: (difference) => `Observed wind is ${Math.abs(Math.round(difference))} mph ${difference >= 0 ? 'stronger' : 'lighter'} than ${modelLabel}.`,
     },
   ];
-  const metricCount = metrics.filter((metric) => metric.forecast != null && metric.observed != null).length;
+  const comparableMetrics = metrics.filter((metric) => metric.forecast != null && metric.observed != null);
+  const metricCount = comparableMetrics.length;
+  const status = !station
+    ? 'Waiting for a nearby station reading to compare with the forecast.'
+    : !observationFresh
+      ? 'Waiting for a recent enough station reading to compare with the forecast.'
+      : !nwsTimeAligned || !modelTimeAligned
+        ? 'Waiting for a forecast period that matches the latest station reading.'
+        : metricCount
+          ? comparisonLead(comparableMetrics[0])
+          : 'Matching forecast and observation values are not available yet.';
 
   return (
-    <View style={styles.card}>
+    <Card style={styles.card}>
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
           <Text style={styles.kicker}>FORECAST VERIFICATION</Text>
@@ -157,65 +170,44 @@ export function ForecastVerification({
       </View>
 
       <View style={[styles.status, comparable ? styles.statusGood : styles.statusCaution]}>
-        <Text style={styles.statusTitle}>{comparable ? 'Time-aligned comparison' : 'Comparison paused'}</Text>
+        <Text style={styles.statusTitle}>{comparable ? 'Forecast check' : 'Not enough matching data yet'}</Text>
         <Text style={styles.statusCopy}>{status}</Text>
       </View>
 
-      <View style={styles.metadata}>
-        <View style={styles.metadataItem}>
-          <Text style={styles.metadataLabel}>STATION</Text>
-          <Text style={styles.metadataValue}>{stationLabel || 'Nearest NWS station'}</Text>
-          <Text style={styles.metadataSub}>{station?.observedAt ? `${formatTime(station.observedAt)} · ${formatAge(observationAgeMinutes)}` : 'Observation timestamp unavailable'}</Text>
-        </View>
-        <View style={styles.metadataItem}>
-          <Text style={styles.metadataLabel}>MODEL HOUR</Text>
-          <Text style={styles.metadataValue}>{modelForecast.validTime ? formatTime(modelForecast.validTime) : 'Unavailable'}</Text>
-          <Text style={styles.metadataSub}>{modelForecast.offsetMinutes != null ? `${modelForecast.offsetMinutes} min from observation` : 'Alignment unavailable'}</Text>
-        </View>
+      <View style={styles.contextRow}>
+        <Text style={styles.contextCopy}>{stationLabel || 'Nearest NWS station'}{station?.observedAt ? ` · observed ${formatTime(station.observedAt)} (${formatAge(observationAgeMinutes)})` : ' · observation time unavailable'}</Text>
+        <Text style={styles.contextCopy}>Forecast {modelForecast.validTime ? formatTime(modelForecast.validTime) : 'time unavailable'}{modelForecast.offsetMinutes != null ? ` · ${modelForecast.offsetMinutes} min apart` : ''}</Text>
       </View>
 
       {comparable && metricCount > 0 ? <View style={styles.metricList}>{metrics.map((metric) => <ComparisonMetric key={metric.label} metric={metric} modelLabel={modelLabel} />)}</View> : null}
 
-      <View style={styles.nwsBand}>
-        <Text style={styles.nwsLabel}>NWS GRID PERIOD</Text>
-        <Text style={styles.nwsValue}>
-          {nwsForecast?.temperatureF != null ? `${Math.round(nwsForecast.temperatureF)}°F` : '—'}
-          {nwsForecast?.windMph != null ? ` · ${Math.round(nwsForecast.windMph)} mph` : ''}
-        </Text>
-        <Text style={styles.nwsCopy}>
-          {nwsTimeAligned
-            ? forecastSpread == null
-              ? 'Covers the station observation time.'
-              : `${modelLabel} is ${Math.abs(Math.round(forecastSpread))}°F ${forecastSpread >= 0 ? 'warmer' : 'cooler'} than the aligned NWS grid period.`
-            : 'No NWS period aligned to the station observation time.'}
-        </Text>
-      </View>
+      {comparable && nwsForecast?.name ? <Text style={styles.nwsContext}>Matched against the NWS {nwsForecast.name} period.</Text> : null}
 
-      <Text style={styles.disclaimer}>This compares active forecasts with a fresh nearby observation. It is not historical model skill, a confidence rating, or a forecast guarantee.</Text>
-    </View>
+      <Pressable onPress={() => onOpenLearnTopic('forecast-confidence')} accessibilityRole="button" style={styles.methodLink}>
+        <Text style={styles.methodLinkText}>How this comparison works</Text>
+      </Pressable>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginTop: 12, marginBottom: 12, borderRadius: 22, padding: 16, gap: 12, backgroundColor: 'rgba(5, 19, 43, 0.96)', borderWidth: 1, borderColor: 'rgba(103, 232, 249, 0.22)' },
+  // The shared Card supplies the approved glass surface; this content should not add a second outline.
+  card: { marginVertical: theme.spacing.md, padding: theme.spacing.lg, gap: theme.spacing.md, borderRadius: theme.radius.xl, borderWidth: 0, shadowOpacity: 0, elevation: 0 },
   headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   headerCopy: { flex: 1, minWidth: 0 },
   kicker: { fontSize: 11, letterSpacing: 1.8, fontWeight: '900', color: 'rgba(125, 211, 252, 0.95)' },
   title: { marginTop: 4, fontSize: 21, lineHeight: 26, fontWeight: '900', color: '#ffffff' },
-  learnButton: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
+  learnButton: { borderRadius: theme.radius.pill, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border },
   learnButtonText: { fontSize: 12, fontWeight: '900', color: 'rgba(255,255,255,0.9)' },
-  status: { borderRadius: 16, padding: 13, gap: 5, borderWidth: 1 },
-  statusGood: { backgroundColor: 'rgba(8, 145, 178, 0.13)', borderColor: 'rgba(103, 232, 249, 0.34)' },
-  statusCaution: { backgroundColor: 'rgba(217, 119, 6, 0.12)', borderColor: 'rgba(251, 191, 36, 0.36)' },
+  status: { borderRadius: theme.radius.lg, padding: 13, gap: 5, borderWidth: 1, backgroundColor: theme.semantic.glass.subtle },
+  statusGood: { borderColor: theme.semantic.glass.border },
+  statusCaution: { borderColor: theme.semantic.glass.border },
   statusTitle: { fontSize: 13, fontWeight: '900', color: '#f8fafc' },
   statusCopy: { fontSize: 13, lineHeight: 19, fontWeight: '700', color: 'rgba(226, 232, 240, 0.86)' },
-  metadata: { flexDirection: 'row', gap: 10 },
-  metadataItem: { flex: 1, minWidth: 0, borderRadius: 15, padding: 12, gap: 4, backgroundColor: 'rgba(15, 33, 62, 0.95)', borderWidth: 1, borderColor: 'rgba(148, 163, 184, 0.16)' },
-  metadataLabel: { fontSize: 10, letterSpacing: 1.25, fontWeight: '900', color: 'rgba(148, 163, 184, 0.92)' },
-  metadataValue: { fontSize: 14, lineHeight: 19, fontWeight: '900', color: '#f8fafc' },
-  metadataSub: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(186, 230, 253, 0.78)' },
+  contextRow: { gap: 2 },
+  contextCopy: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(186, 230, 253, 0.72)' },
   metricList: { gap: 9 },
-  metric: { borderRadius: 16, padding: 13, gap: 8, backgroundColor: 'rgba(10, 31, 58, 0.94)', borderWidth: 1, borderColor: 'rgba(71, 85, 105, 0.34)' },
+  metric: { borderRadius: theme.radius.lg, padding: 13, gap: 8, backgroundColor: theme.semantic.glass.subtle, borderWidth: 1, borderColor: theme.semantic.glass.border },
   metricHeading: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   metricLabel: { fontSize: 12, letterSpacing: 1.1, fontWeight: '900', color: 'rgba(186, 230, 253, 0.92)' },
   difference: { fontSize: 15, fontWeight: '900', color: '#67e8f9' },
@@ -226,9 +218,7 @@ const styles = StyleSheet.create({
   value: { fontSize: 20, fontWeight: '900', color: '#ffffff' },
   rule: { width: 1, height: 34, backgroundColor: 'rgba(148, 163, 184, 0.32)' },
   metricExplanation: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: 'rgba(226, 232, 240, 0.77)' },
-  nwsBand: { borderRadius: 15, padding: 12, gap: 3, backgroundColor: 'rgba(2, 6, 23, 0.42)', borderWidth: 1, borderColor: 'rgba(56, 189, 248, 0.16)' },
-  nwsLabel: { fontSize: 10, letterSpacing: 1.25, fontWeight: '900', color: 'rgba(147, 197, 253, 0.92)' },
-  nwsValue: { fontSize: 16, fontWeight: '900', color: '#f8fafc' },
-  nwsCopy: { fontSize: 12, lineHeight: 17, fontWeight: '700', color: 'rgba(203, 213, 225, 0.76)' },
-  disclaimer: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(148, 163, 184, 0.85)' },
+  nwsContext: { fontSize: 11, lineHeight: 16, fontWeight: '700', color: 'rgba(203, 213, 225, 0.66)' },
+  methodLink: { alignSelf: 'flex-start', paddingVertical: 2 },
+  methodLinkText: { fontSize: 11, lineHeight: 16, fontWeight: '900', color: '#67e8f9' },
 });

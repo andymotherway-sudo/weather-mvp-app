@@ -8,6 +8,18 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it('keeps the WeatherPower sounding probe internal', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const response = await SELF.fetch(new Request('https://omniwx.test/internal/weatherpower/sounding-probe'));
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({ ok: false, error: 'weatherpower-probe-unauthorized' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('serves compact widget weather through the cached current route', async () => {
     // Clear this deterministic cache key so repeated local or CI runs exercise
     // the current Worker route and its cache behavior independently.
@@ -60,10 +72,168 @@ describe('worker module', () => {
     }
   });
 
+  it('returns cached official NWS forecast periods without treating model text as NWS text', async () => {
+    const url = 'https://omniwx.test/api/nws/forecast?lat=33.456&lon=-111.834';
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=33.45&lon=-111.85&v=nws-forecast-periods-v1');
+    await caches.default.delete(cacheKey);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const upstreamUrl = input instanceof Request ? input.url : String(input);
+      if (upstreamUrl.includes('/points/33.4560,-111.8340')) {
+        return new Response(JSON.stringify({
+          properties: { forecast: 'https://api.weather.gov/gridpoints/PSR/1,2/forecast' },
+        }), { headers: { 'content-type': 'application/geo+json' } });
+      }
+      if (upstreamUrl.includes('/gridpoints/PSR/1,2/forecast')) {
+        return new Response(JSON.stringify({
+          properties: {
+            updated: '2026-12-20T15:00:00+00:00',
+            periods: [{
+              name: 'Tonight',
+              startTime: '2026-12-20T18:00:00-07:00',
+              endTime: '2026-12-21T06:00:00-07:00',
+              isDaytime: false,
+              temperature: 48,
+              temperatureUnit: 'F',
+              windSpeed: '5 to 10 mph',
+              windDirection: 'North',
+              shortForecast: 'Clear',
+              detailedForecast: 'Clear, with a low around 48. North wind 5 to 10 mph.',
+              probabilityOfPrecipitation: { value: 0 },
+            }],
+          },
+        }), { headers: { 'content-type': 'application/geo+json' } });
+      }
+      throw new Error(`Unexpected upstream request: ${upstreamUrl}`);
+    });
+
+    try {
+      const first = await SELF.fetch(new Request(url));
+      const second = await SELF.fetch(new Request(url));
+      const json = await first.json() as any;
+
+      expect(first.status).toBe(200);
+      expect(json.coverage).toBe('available');
+      expect(json.source).toBe('NOAA / NWS');
+      expect(json.periods).toEqual([expect.objectContaining({
+        name: 'Tonight',
+        shortForecast: 'Clear',
+        detailedForecast: 'Clear, with a low around 48. North wind 5 to 10 mph.',
+        precipitationChancePct: 0,
+      })]);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      fetchSpy.mockRestore();
+      await caches.default.delete(cacheKey);
+    }
+  });
+
+  it('returns an empty NWS forecast response outside supported coverage', async () => {
+    const url = 'https://omniwx.test/api/nws/forecast?lat=0&lon=0';
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=0&lon=0&v=nws-forecast-periods-v1');
+    await caches.default.delete(cacheKey);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('not found', { status: 404 }));
+
+    try {
+      const response = await SELF.fetch(new Request(url));
+      const json = await response.json() as any;
+
+      expect(response.status).toBe(200);
+      expect(json.coverage).toBe('unavailable');
+      expect(json.periods).toEqual([]);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchSpy.mockRestore();
+      await caches.default.delete(cacheKey);
+    }
+  });
+
   it('responds through the Cloudflare Worker runtime', async () => {
     const res = await SELF.fetch(new Request('https://omniwx.test/health'));
 
     expect(res.status).toBe(200);
+  });
+
+  it('labels marine model time as a forecast-valid time, not an observation', async () => {
+    const url = 'https://omniwx.test/api/marine/conditions?lat=37.8&lon=-122.4';
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/marine/conditions?lat=37.8&lon=-122.4');
+    await caches.default.delete(cacheKey);
+    const marineFixture = {
+      hourly: {
+        time: ['2026-12-18T00:00', '2026-12-18T01:00'],
+        wave_height: [1.2, 1.3],
+        wave_period: [8, 8],
+        wave_direction: [280, 280],
+        wind_speed_10m: [6, 7],
+        wind_gusts_10m: [9, 10],
+        wind_direction_10m: [290, 290],
+        sea_surface_temperature: [13, 13],
+        ocean_current_velocity: [2, 2],
+        ocean_current_direction: [180, 180],
+        sea_level_height_msl: [0.1, 0.1],
+      },
+    };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify(marineFixture), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    try {
+      const response = await SELF.fetch(new Request(url));
+      const raw = await response.text();
+      const json = JSON.parse(raw) as any;
+
+      expect(response.status, raw).toBe(200);
+      expect(json.conditions.validAt).toMatch(/^2026-12-18T/);
+      expect(json.conditions).not.toHaveProperty('observedAt');
+      expect(json.conditions.significantWaveHeightM).toBeGreaterThan(0);
+      expect(json.conditions.primarySwellHeightM).toBeNull();
+    } finally {
+      fetchSpy.mockRestore();
+      await caches.default.delete(cacheKey);
+    }
+  });
+
+  it('serves only the approved atmospheric-analysis product manifest and cached imagery', async () => {
+    const manifestUrl = 'https://omniwx.test/api/nws/atmospheric-analysis?lat=33.45&lon=-111.83';
+    const imageUrl = 'https://omniwx.test/api/nws/atmospheric-analysis/image?id=spc-precipitable-water';
+    const manifestCacheKey = new Request('https://omniwx.test/__cache__/api/nws/atmospheric-analysis?conus=1&v=atmospheric-analysis-v1');
+    const imageCacheKey = new Request('https://omniwx.test/__cache__/api/nws/atmospheric-analysis/image?id=spc-precipitable-water&v=atmospheric-analysis-v1');
+    await caches.default.delete(manifestCacheKey);
+    await caches.default.delete(imageCacheKey);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const upstreamUrl = input instanceof Request ? input.url : String(input);
+      const isHead = init?.method === 'HEAD';
+      return new Response(isHead ? null : new Uint8Array([71, 73, 70, 56]), {
+        status: 200,
+        headers: { 'content-type': 'image/gif', 'last-modified': 'Thu, 18 Dec 2026 12:00:00 GMT' },
+      });
+    });
+
+    try {
+      const manifest = await SELF.fetch(new Request(manifestUrl));
+      const json = await manifest.json() as any;
+      const image = await SELF.fetch(new Request(imageUrl));
+
+      expect(manifest.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(json.products.map((product: any) => product.id)).toEqual(expect.arrayContaining([
+        'wpc-surface-analysis',
+        'spc-precipitable-water',
+        'spc-surface-cape',
+        'spc-pressure-tendency',
+        'spc-mid-level-lapse-rates',
+      ]));
+      expect(json.products.every((product: any) => product.imageUrl.includes('/api/nws/atmospheric-analysis/image?id='))).toBe(true);
+      expect(json.products.every((product: any) => product.validAt === '2026-12-18T12:00:00.000Z')).toBe(true);
+      expect(image.status).toBe(200);
+      expect(image.headers.get('content-type')).toBe('image/gif');
+    } finally {
+      fetchSpy.mockRestore();
+      await caches.default.delete(manifestCacheKey);
+      await caches.default.delete(imageCacheKey);
+    }
   });
 
   it('returns health with request safety headers', async () => {

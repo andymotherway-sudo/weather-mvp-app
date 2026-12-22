@@ -61,9 +61,11 @@ export type NwsDesk = {
     day: 1;
     categorical: {
       code: number | null;
+      officialCode: string | null;
       label: string;
       valid: string | null;
       expires: string | null;
+      issuedAt: string | null;
     };
     probabilities: {
       tornadoPct: number | null;

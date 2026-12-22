@@ -1,0 +1,12 @@
+{
+  "latitude": 33.4484,
+  "longitude": -112.074,
+  "timezone": "America/Phoenix",
+  "hourly": {
+    "time": [],
+    "wave_height": []
+  },
+  "hourly_units": {
+    "wave_height": "m"
+  }
+}

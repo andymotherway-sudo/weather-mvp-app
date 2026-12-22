@@ -9,6 +9,7 @@ import { UK_SHIPPING_FORECAST_ZONES } from "./ukShippingForecastZones.generated"
 import { pruneRadarManifests, readLatestRadarManifest, upsertRadarManifest } from "./services/radarManifest";
 import { readRadarPipelineRun, recordRadarPipelineRun } from "./services/radarPipelineStatus";
 import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services/radarSiteActivity";
+import { probeWeatherPowerSounding } from "./services/weatherPower";
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
 import { createRequestContext } from "./middleware/requestId";
@@ -350,7 +351,7 @@ type MarineConditionsResponse = {
     oceanCurrentKts?: number | null;
     oceanCurrentDirectionDeg?: number | null;
     seaLevelHeightMslM?: number | null;
-    observedAt: string | null;
+    validAt: string | null;
     modelSource: string | null;
   } | null;
   generatedAt: string;
@@ -1159,6 +1160,12 @@ const SPACE_WEATHER_TIMEOUT_MS = 9000;
 const NWS_DESK_TTL_SECONDS = 20 * 60;
 const NWS_DESK_STALE_SECONDS = 6 * 3600;
 const NWS_DESK_CACHE_VERSION = "nws-desk-v9";
+const NWS_FORECAST_TTL_SECONDS = 20 * 60;
+const NWS_FORECAST_STALE_SECONDS = 6 * 3600;
+const NWS_FORECAST_CACHE_VERSION = "nws-forecast-periods-v1";
+const ATMOSPHERIC_ANALYSIS_TTL_SECONDS = 10 * 60;
+const ATMOSPHERIC_ANALYSIS_STALE_SECONDS = 2 * 3600;
+const ATMOSPHERIC_ANALYSIS_CACHE_VERSION = "atmospheric-analysis-v1";
 const NWS_STORM_REPORTS_TTL_SECONDS = 15 * 60;
 const NWS_STORM_REPORTS_STALE_SECONDS = 6 * 3600;
 const NWS_STORM_REPORTS_CACHE_VERSION = "nws-lsr-v1";
@@ -2105,7 +2112,7 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
       // Wave/SST/current data is still useful if the atmospheric fallback is unavailable.
     }
   }
-  const observedAt = idx >= 0 && typeof times[idx] === "string" ? safeIsoString(times[idx]) : null;
+  const validAt = idx >= 0 && typeof times[idx] === "string" ? safeIsoString(times[idx]) : null;
   const hasAny =
     waveHeightM != null ||
     wavePeriodS != null ||
@@ -2125,7 +2132,10 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
     conditions: hasAny
       ? {
           significantWaveHeightM: waveHeightM,
-          primarySwellHeightM: waveHeightM,
+          // `wave_height` is total significant wave height, not primary swell.
+          // Keep swell unavailable until the upstream request supplies its own
+          // `swell_wave_*` component fields.
+          primarySwellHeightM: null,
           primarySwellPeriodS: wavePeriodS,
           primarySwellDirectionDeg: waveDirectionDeg,
           windSpeedKts: windSpeedMs != null ? windSpeedMs * MS_TO_KTS : null,
@@ -2137,7 +2147,7 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
           oceanCurrentKts: oceanCurrentKph != null ? oceanCurrentKph / 1.852 : null,
           oceanCurrentDirectionDeg,
           seaLevelHeightMslM,
-          observedAt,
+          validAt,
           modelSource: "Open-Meteo Marine",
         }
       : null,
@@ -3332,7 +3342,7 @@ async function buildMarineExtremesPayload(): Promise<MarineExtremesResponse> {
           kind: "wave" as MarineExtremeKind,
           value: c.significantWaveHeightM ?? 0,
           units: "m",
-          updatedAt: c.observedAt,
+          updatedAt: c.validAt,
           source: c.modelSource ?? "Open-Meteo Marine",
           waveHeightM: c.significantWaveHeightM,
           windSpeedKts: c.windSpeedKts,
@@ -6193,9 +6203,11 @@ type NwsDeskPayload = {
     day: 1;
     categorical: {
       code: number | null;
+      officialCode: string | null;
       label: string;
       valid: string | null;
       expires: string | null;
+      issuedAt: string | null;
     };
     probabilities: {
       tornadoPct: number | null;
@@ -6259,6 +6271,63 @@ type NwsStormReportsPayload = {
   errors: string[];
 };
 
+type NwsForecastPeriod = {
+  name: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  isDaytime: boolean | null;
+  temperature: number | null;
+  temperatureUnit: string | null;
+  windSpeed: string | null;
+  windDirection: string | null;
+  precipitationChancePct: number | null;
+  shortForecast: string | null;
+  detailedForecast: string | null;
+};
+
+type NwsForecastPeriodsPayload = {
+  ok: true;
+  version: string;
+  source: "NOAA / NWS";
+  generatedAt: string;
+  updatedAt: string | null;
+  sourceUrl: string | null;
+  coverage: "available" | "unavailable";
+  periods: NwsForecastPeriod[];
+};
+
+type AtmosphericAnalysisProductId =
+  | "wpc-surface-analysis"
+  | "spc-precipitable-water"
+  | "spc-surface-cape"
+  | "spc-pressure-tendency"
+  | "spc-mid-level-lapse-rates";
+
+type AtmosphericAnalysisProduct = {
+  id: AtmosphericAnalysisProductId;
+  name: string;
+  shortName: string;
+  group: "surface" | "diagnostic";
+  source: string;
+  sourceUrl: string;
+  imageUrl: string;
+  validAt: string | null;
+  fetchedAt: string;
+  stale: boolean;
+  coverage: "north-america" | "continental-us" | "regional-sector";
+  availability: "available" | "unavailable";
+  unavailableReason: string | null;
+  learnTopicId: string;
+  afdKeywords: string[];
+};
+
+type AtmosphericAnalysisPayload = {
+  ok: true;
+  version: string;
+  generatedAt: string;
+  products: AtmosphericAnalysisProduct[];
+};
+
 function buildNwsDeskCacheKey(reqUrl: URL, lat: number, lon: number) {
   const keyUrl = new URL(reqUrl.toString());
   keyUrl.pathname = "/__cache__/api/nws/desk";
@@ -6278,6 +6347,156 @@ function buildNwsStormReportsCacheKey(reqUrl: URL, lat: number, lon: number, hou
   keyUrl.searchParams.set("hours", String(hours));
   keyUrl.searchParams.set("v", NWS_STORM_REPORTS_CACHE_VERSION);
   return new Request(keyUrl.toString(), { method: "GET" });
+}
+
+function buildNwsForecastCacheKey(reqUrl: URL, lat: number, lon: number) {
+  const keyUrl = new URL(reqUrl.toString());
+  keyUrl.pathname = "/__cache__/api/nws/forecast";
+  keyUrl.search = "";
+  keyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.05)));
+  keyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.05)));
+  keyUrl.searchParams.set("v", NWS_FORECAST_CACHE_VERSION);
+  return new Request(keyUrl.toString(), { method: "GET" });
+}
+
+const ATMOSPHERIC_ANALYSIS_PRODUCTS: Array<Omit<AtmosphericAnalysisProduct, "validAt" | "fetchedAt" | "stale" | "availability" | "unavailableReason" | "imageUrl"> & { upstreamUrl: string }> = [
+  {
+    id: "wpc-surface-analysis",
+    name: "Surface Analysis",
+    shortName: "Surface",
+    group: "surface",
+    source: "NOAA WPC",
+    sourceUrl: "https://www.wpc.ncep.noaa.gov/html/sfc2.shtml",
+    upstreamUrl: "https://www.wpc.ncep.noaa.gov/sfc/90fwbg.gif",
+    coverage: "north-america",
+    learnTopicId: "front-types",
+    afdKeywords: ["front", "boundary", "surface high", "surface low", "pressure gradient"],
+  },
+  {
+    id: "spc-precipitable-water",
+    name: "Precipitable Water",
+    shortName: "PWAT",
+    group: "diagnostic",
+    source: "NOAA SPC RAP Mesoanalysis",
+    sourceUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/",
+    upstreamUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/s15/pwtr/pwtr_sf.gif",
+    // SPC's s15 feed is a fixed regional sector, not a CONUS product.
+    coverage: "regional-sector",
+    learnTopicId: "precipitable-water",
+    afdKeywords: ["moisture", "precipitable water", "pw", "monsoon"],
+  },
+  {
+    id: "spc-surface-cape",
+    name: "Surface-Based CAPE",
+    shortName: "SBCAPE",
+    group: "diagnostic",
+    source: "NOAA SPC RAP Mesoanalysis",
+    sourceUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/",
+    upstreamUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/s15/sbcp/sbcp_sf.gif",
+    coverage: "regional-sector",
+    learnTopicId: "surface-based-cape",
+    afdKeywords: ["instability", "cape", "thunderstorm", "convection"],
+  },
+  {
+    id: "spc-pressure-tendency",
+    name: "Pressure Tendency",
+    shortName: "3-h pressure change",
+    group: "diagnostic",
+    source: "NOAA SPC RAP Mesoanalysis",
+    sourceUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/",
+    upstreamUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/s15/pchg/pchg.gif",
+    coverage: "regional-sector",
+    learnTopicId: "pressure-tendency",
+    afdKeywords: ["pressure", "gradient", "high pressure", "low pressure"],
+  },
+  {
+    id: "spc-mid-level-lapse-rates",
+    name: "700–500 hPa Lapse Rates",
+    shortName: "Mid-level lapse rates",
+    group: "diagnostic",
+    source: "NOAA SPC RAP Mesoanalysis",
+    sourceUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/",
+    upstreamUrl: "https://www.spc.noaa.gov/exper/mesoanalysis/s15/laps/laps_sf.gif",
+    coverage: "regional-sector",
+    learnTopicId: "mid-level-lapse-rates",
+    afdKeywords: ["lapse rate", "instability", "cooling aloft", "steep lapse"],
+  },
+];
+
+function atmosphericAnalysisProduct(id: string | null) {
+  return ATMOSPHERIC_ANALYSIS_PRODUCTS.find((product) => product.id === id) ?? null;
+}
+
+function withinConus(lat: number, lon: number) {
+  return lat >= 24 && lat <= 50 && lon >= -125 && lon <= -66;
+}
+
+function buildAtmosphericAnalysisCacheKey(reqUrl: URL, lat: number, lon: number) {
+  const keyUrl = new URL(reqUrl.toString());
+  keyUrl.pathname = "/__cache__/api/nws/atmospheric-analysis";
+  keyUrl.search = "";
+  keyUrl.searchParams.set("conus", withinConus(lat, lon) ? "1" : "0");
+  keyUrl.searchParams.set("v", ATMOSPHERIC_ANALYSIS_CACHE_VERSION);
+  return new Request(keyUrl.toString(), { method: "GET" });
+}
+
+function buildAtmosphericAnalysisImageCacheKey(reqUrl: URL, id: AtmosphericAnalysisProductId) {
+  const keyUrl = new URL(reqUrl.toString());
+  keyUrl.pathname = "/__cache__/api/nws/atmospheric-analysis/image";
+  keyUrl.search = "";
+  keyUrl.searchParams.set("id", id);
+  keyUrl.searchParams.set("v", ATMOSPHERIC_ANALYSIS_CACHE_VERSION);
+  return new Request(keyUrl.toString(), { method: "GET" });
+}
+
+async function inspectAtmosphericProduct(product: (typeof ATMOSPHERIC_ANALYSIS_PRODUCTS)[number]) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch(product.upstreamUrl, {
+      method: "HEAD",
+      signal: controller.signal,
+      headers: { "User-Agent": WEATHER_FALLBACK_USER_AGENT },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const lastModified = response.headers.get("last-modified");
+    const validAt = lastModified && Number.isFinite(Date.parse(lastModified)) ? new Date(lastModified).toISOString() : null;
+    return { validAt, available: true as const, unavailableReason: null };
+  } catch {
+    return { validAt: null, available: false as const, unavailableReason: "Current product unavailable" };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function buildAtmosphericAnalysisPayload(reqUrl: URL, lat: number, lon: number): Promise<AtmosphericAnalysisPayload> {
+  const generatedAt = new Date().toISOString();
+  const conus = withinConus(lat, lon);
+  const inspections = await Promise.all(ATMOSPHERIC_ANALYSIS_PRODUCTS.map((product) => inspectAtmosphericProduct(product)));
+  const products = ATMOSPHERIC_ANALYSIS_PRODUCTS.map((product, index) => {
+    const inspection = inspections[index];
+    const coverageUnavailable = (product.coverage === "continental-us" && !conus) || product.coverage === "regional-sector";
+    return {
+      id: product.id,
+      name: product.name,
+      shortName: product.shortName,
+      group: product.group,
+      source: product.source,
+      sourceUrl: product.sourceUrl,
+      imageUrl: `${reqUrl.origin}/api/nws/atmospheric-analysis/image?id=${encodeURIComponent(product.id)}`,
+      validAt: inspection.validAt,
+      fetchedAt: generatedAt,
+      stale: false,
+      coverage: product.coverage,
+      availability: coverageUnavailable || !inspection.available ? "unavailable" : "available",
+      unavailableReason: product.coverage === "regional-sector"
+        ? "This regional SPC sector is not verified for your location"
+        : coverageUnavailable ? "Available over the continental United States" : inspection.unavailableReason,
+      learnTopicId: product.learnTopicId,
+      afdKeywords: product.afdKeywords,
+    } satisfies AtmosphericAnalysisProduct;
+  });
+  return { ok: true, version: ATMOSPHERIC_ANALYSIS_CACHE_VERSION, generatedAt, products };
 }
 
 function normalizeNwsProductText(text: unknown) {
@@ -6345,6 +6564,70 @@ function parseNwsWindMph(value: unknown) {
   const high = match[2] ? Number(match[2]) : low;
   if (!Number.isFinite(low) || !Number.isFinite(high)) return null;
   return Math.round(((low + high) / 2) * 10) / 10;
+}
+
+function normalizeNwsForecastPeriod(period: any): NwsForecastPeriod {
+  return {
+    name: typeof period?.name === "string" ? period.name : null,
+    startTime: typeof period?.startTime === "string" ? period.startTime : null,
+    endTime: typeof period?.endTime === "string" ? period.endTime : null,
+    isDaytime: typeof period?.isDaytime === "boolean" ? period.isDaytime : null,
+    temperature: safeNum(period?.temperature),
+    temperatureUnit: typeof period?.temperatureUnit === "string" ? period.temperatureUnit : null,
+    windSpeed: typeof period?.windSpeed === "string" ? period.windSpeed : null,
+    windDirection: typeof period?.windDirection === "string" ? period.windDirection : null,
+    precipitationChancePct: nwsValueUnit(period?.probabilityOfPrecipitation),
+    shortForecast: typeof period?.shortForecast === "string" ? period.shortForecast : null,
+    detailedForecast: typeof period?.detailedForecast === "string" ? period.detailedForecast : null,
+  };
+}
+
+async function buildNwsForecastPeriodsPayload(lat: number, lon: number): Promise<NwsForecastPeriodsPayload> {
+  const headers = { "User-Agent": WEATHER_FALLBACK_USER_AGENT };
+  const generatedAt = new Date().toISOString();
+  try {
+    const pointsUrl = `https://api.weather.gov/points/${encodeURIComponent(lat.toFixed(4))},${encodeURIComponent(lon.toFixed(4))}`;
+    const points = await fetchJsonWithTimeout(pointsUrl, 9000, headers);
+    const forecastUrl = typeof points?.properties?.forecast === "string" ? points.properties.forecast : null;
+    if (!forecastUrl) {
+      return {
+        ok: true,
+        version: NWS_FORECAST_CACHE_VERSION,
+        source: "NOAA / NWS",
+        generatedAt,
+        updatedAt: null,
+        sourceUrl: null,
+        coverage: "unavailable",
+        periods: [],
+      };
+    }
+    const forecast = await fetchJsonWithTimeout(forecastUrl, 9000, headers);
+    const periods = Array.isArray(forecast?.properties?.periods)
+      ? forecast.properties.periods.map(normalizeNwsForecastPeriod)
+      : [];
+    return {
+      ok: true,
+      version: NWS_FORECAST_CACHE_VERSION,
+      source: "NOAA / NWS",
+      generatedAt,
+      updatedAt: typeof forecast?.properties?.updated === "string" ? forecast.properties.updated : null,
+      sourceUrl: forecastUrl,
+      coverage: periods.length ? "available" : "unavailable",
+      periods,
+    };
+  } catch {
+    // NWS point forecasts are only available within its supported geographic coverage.
+    return {
+      ok: true,
+      version: NWS_FORECAST_CACHE_VERSION,
+      source: "NOAA / NWS",
+      generatedAt,
+      updatedAt: null,
+      sourceUrl: null,
+      coverage: "unavailable",
+      periods: [],
+    };
+  }
 }
 
 async function fetchNwsDeskVerification(
@@ -6450,6 +6733,16 @@ const SPC_OUTLOOK_SERVICE =
 
 function spcCategoryLabel(code: number | null, rawLabel: unknown) {
   const label = String(rawLabel ?? "").trim();
+  const normalized = label.toUpperCase();
+  const officialLabels: Record<string, string> = {
+    TSTM: "General thunderstorms",
+    MRGL: "Marginal risk",
+    SLGT: "Slight risk",
+    ENH: "Enhanced risk",
+    MDT: "Moderate risk",
+    HIGH: "High risk",
+  };
+  if (officialLabels[normalized]) return officialLabels[normalized];
   if (label) return label;
   switch (code) {
     case 2:
@@ -6467,6 +6760,12 @@ function spcCategoryLabel(code: number | null, rawLabel: unknown) {
     default:
       return "No organized severe risk";
   }
+}
+
+function spcOfficialCode(code: number | null, rawLabel: unknown) {
+  const label = String(rawLabel ?? "").trim().toUpperCase();
+  if (/^(?:TSTM|MRGL|SLGT|ENH|MDT|HIGH)$/.test(label)) return label;
+  return ({ 2: "TSTM", 3: "MRGL", 4: "SLGT", 5: "ENH", 6: "MDT", 8: "HIGH" } as Record<number, string>)[code ?? -1] ?? null;
 }
 
 async function querySpcPointLayer(layerId: number, lat: number, lon: number) {
@@ -6518,7 +6817,8 @@ async function fetchSpcSevereSetup(
   if (!category && !tornado && !hail && !wind) return null;
 
   const categoryCode = safeNum(category?.dn);
-  const categoricalLabel = spcCategoryLabel(categoryCode, category?.label ?? category?.label2);
+  const rawCategoryLabel = category?.label ?? category?.label2;
+  const categoricalLabel = spcCategoryLabel(categoryCode, rawCategoryLabel);
   const tornadoPct = safeNum(tornado?.dn);
   const hailPct = safeNum(hail?.dn);
   const windPct = safeNum(wind?.dn);
@@ -6548,9 +6848,11 @@ async function fetchSpcSevereSetup(
     day: 1,
     categorical: {
       code: categoryCode == null ? null : Math.round(categoryCode),
+      officialCode: spcOfficialCode(categoryCode, rawCategoryLabel),
       label: categoricalLabel,
       valid: typeof category?.valid === "string" ? category.valid : null,
       expires: typeof category?.expire === "string" ? category.expire : null,
+      issuedAt: typeof category?.issued === "string" ? category.issued : typeof category?.issue === "string" ? category.issue : null,
     },
     probabilities: { tornadoPct, hailPct, windPct },
     primaryHazard,
@@ -10409,6 +10711,20 @@ function radarMaintenanceUnauthorizedResponse() {
   });
 }
 
+function isWeatherPowerProbeAuthorized(request: Request, env: Env) {
+  const expected = String(env.WEATHERPOWER_PROBE_TOKEN ?? "").trim();
+  const authorization = request.headers.get("authorization") ?? "";
+  const provided = authorization.replace(/^Bearer\s+/i, "").trim();
+  return Boolean(expected) && fixedTimeEquals(provided, expected);
+}
+
+function weatherPowerProbeUnauthorizedResponse() {
+  return new Response(JSON.stringify({ ok: false, error: "weatherpower-probe-unauthorized" }), {
+    status: 401,
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+  });
+}
+
 function isLevel3Enabled(env: Env) {
   const raw = String((env as any).LEVEL3_ENABLED ?? "").trim().toLowerCase();
   return raw === "1" || raw === "true" || raw === "yes" || raw === "on";
@@ -12699,6 +13015,23 @@ async function handleWorkerRequest(
       });
     }
 
+    if (url.pathname === "/internal/weatherpower/sounding-probe") {
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "method-not-allowed" }), {
+          status: 405,
+          headers: { "allow": "GET", "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
+      if (!isWeatherPowerProbeAuthorized(request, env)) return weatherPowerProbeUnauthorizedResponse();
+
+      // Fixed coordinates prevent this internal connectivity check from becoming a sounding proxy.
+      const probe = await probeWeatherPowerSounding(env, { lat: 35.22, lon: -97.44, model: "hrrr" });
+      return new Response(JSON.stringify(probe), {
+        status: probe.ok ? 200 : 502,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+
     const userResponse = await handleUserRoute(request, url, requestContext, env);
     if (userResponse) return userResponse;
 
@@ -13776,6 +14109,89 @@ async function handleWorkerRequest(
       });
     }
 
+    if (url.pathname === "/api/nws/atmospheric-analysis" || url.pathname === "/v1/nws/atmospheric-analysis") {
+      const lat = Number(url.searchParams.get("lat"));
+      const lon = Number(url.searchParams.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return new Response(JSON.stringify({ ok: false, error: "lat and lon are required numbers" }), {
+          status: 400,
+          headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+      const payload = await swrFetchObject(
+        ctx,
+        buildAtmosphericAnalysisCacheKey(url, lat, lon),
+        ATMOSPHERIC_ANALYSIS_TTL_SECONDS,
+        ATMOSPHERIC_ANALYSIS_STALE_SECONDS,
+        () => buildAtmosphericAnalysisPayload(url, lat, lon),
+      );
+      return new Response(JSON.stringify(payload), {
+        headers: withCors({
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": `public, max-age=${ATMOSPHERIC_ANALYSIS_TTL_SECONDS}, stale-while-revalidate=${ATMOSPHERIC_ANALYSIS_STALE_SECONDS}`,
+        }),
+      });
+    }
+
+    if (url.pathname === "/api/nws/atmospheric-analysis/image" || url.pathname === "/v1/nws/atmospheric-analysis/image") {
+      const product = atmosphericAnalysisProduct(url.searchParams.get("id"));
+      if (!product) {
+        return new Response(JSON.stringify({ ok: false, error: "unknown atmospheric analysis product" }), {
+          status: 400,
+          headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+      return swrFetchJson(request, ctx, {
+        cacheKey: buildAtmosphericAnalysisImageCacheKey(url, product.id),
+        ttlSeconds: ATMOSPHERIC_ANALYSIS_TTL_SECONDS,
+        staleSeconds: ATMOSPHERIC_ANALYSIS_STALE_SECONDS,
+        fetchUpstream: async () => {
+          const upstream = await fetch(product.upstreamUrl, { headers: { "User-Agent": WEATHER_FALLBACK_USER_AGENT } });
+          const contentType = upstream.headers.get("content-type") ?? "";
+          if (!upstream.ok || !contentType.startsWith("image/")) {
+            return new Response(JSON.stringify({ ok: false, error: "Atmospheric product image unavailable" }), {
+              status: upstream.ok ? 502 : upstream.status,
+              headers: { "content-type": "application/json; charset=utf-8" },
+            });
+          }
+          return new Response(upstream.body, {
+            status: 200,
+            headers: {
+              "content-type": contentType,
+              "last-modified": upstream.headers.get("last-modified") ?? "",
+              "x-omni-source": product.source,
+            },
+          });
+        },
+      });
+    }
+
+    if (url.pathname === "/api/nws/forecast" || url.pathname === "/v1/nws/forecast") {
+      const lat = Number(url.searchParams.get("lat"));
+      const lon = Number(url.searchParams.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return new Response(JSON.stringify({ ok: false, error: "lat and lon are required numbers" }), {
+          status: 400,
+          headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+
+      const cacheKey = buildNwsForecastCacheKey(url, lat, lon);
+      const payload = await swrFetchObject(
+        ctx,
+        cacheKey,
+        NWS_FORECAST_TTL_SECONDS,
+        NWS_FORECAST_STALE_SECONDS,
+        () => buildNwsForecastPeriodsPayload(lat, lon),
+      );
+      return new Response(JSON.stringify(payload), {
+        headers: withCors({
+          "content-type": "application/json; charset=utf-8",
+          "cache-control": `public, max-age=${NWS_FORECAST_TTL_SECONDS}, stale-while-revalidate=${NWS_FORECAST_STALE_SECONDS}`,
+        }),
+      });
+    }
+
     if (url.pathname === "/api/nws/desk" || url.pathname === "/v1/nws/desk") {
       const lat = Number(url.searchParams.get("lat"));
       const lon = Number(url.searchParams.get("lon"));
@@ -14120,8 +14536,8 @@ async function handleWorkerRequest(
               "x-omni-radar-source": "r2-owned",
             }),
           });
-        }
       }
+    }
 
       return swrFetchJson(request, ctx, {
         cacheKey: built.cacheKey,

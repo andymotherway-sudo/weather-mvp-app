@@ -33,6 +33,7 @@ type BuoyLike = {
 };
 
 type ConditionsLike = {
+  validAt?: string | null;
   observedAt?: string | null;
   modelSource?: string | null;
 
@@ -50,7 +51,7 @@ type ConditionsLike = {
 type MarineForecastLike = {
   id: string; // zone id
   headline: string;
-  issuedAt: string;
+  issuedAt: string | null;
   source: string;
 };
 
@@ -323,8 +324,8 @@ export function buildNerdyData({
   const seaSurfaceTempC =
     buoy?.waterTempC ?? conditions?.seaSurfaceTempC ?? null;
 
-  const observedAt =
-    buoy?.updatedAt ?? conditions?.observedAt ?? null;
+  const observedAt = buoy?.updatedAt ?? null;
+  const modelValidAt = conditions?.validAt ?? conditions?.observedAt ?? null;
 
   const now = isoNow();
   const obsAgeMin = minutesBetween(now, observedAt);
@@ -450,7 +451,7 @@ export function buildNerdyData({
       kind: forecast.source?.includes('tgftp') ? 'NWS_MARINE_ZONE_TEXT' : 'NWS_API',
       id: forecast.id,
       name: forecast.source,
-      updatedAt: forecast.issuedAt,
+      updatedAt: forecast.issuedAt ?? undefined,
     });
   }
 
@@ -458,8 +459,8 @@ export function buildNerdyData({
     sources.push({
       kind: 'MODEL_WAVE',
       name: conditions.modelSource,
-      updatedAt: conditions.observedAt ?? undefined,
-      notes: 'Model-derived sea state/conditions',
+      updatedAt: modelValidAt ?? undefined,
+      notes: 'Model-derived sea state/conditions; valid at the listed forecast time',
     });
   }
 

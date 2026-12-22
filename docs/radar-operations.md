@@ -7,6 +7,72 @@ The app can use approved existing paths and cached outputs, but no schedule,
 worker, or deployment should reactivate radar writes without an explicit
 operational decision and the evidence below.
 
+## Prospective WeatherPower Provider
+
+WeatherPower is a prospective external radar provider. Phase 1 validated a
+Worker-held API credential against its free sounding endpoint in the
+non-production Worker. It does not switch client traffic, enable paid radar
+products, reactivate owned pipelines, or deploy production code.
+
+- Store `WEATHERPOWER_API_KEY` only as a Cloudflare Worker secret. It must not
+  appear in the Android app, source tree, local `.dev.vars`, browser requests,
+  or logs.
+- A diagnostic may return only a redacted result: status, latency, content type,
+  and a structural response summary. It must not return the API key or upstream
+  response body.
+- An authenticated sounding probe must be protected by an internal access
+  control before it is deployed. Do not expose a general-purpose WeatherPower
+  proxy or use a fixed public URL as a substitute for access control.
+- Written terms received from WeatherPower on December 16, 2026 authorize
+  commercial Android/iOS display to free and paid users, Cloudflare Worker and
+  app caching, and screenshots/MP4 exports when `Data: WeatherPower` remains
+  visible. OMNIwx must not resell raw access or share provider keys.
+- The quoted $120 one-time unlimited-use offer remains pending payment and the
+  provider's key upgrade. Until then, do not call paid radar endpoints.
+
+### Proposed Frame Cache Strategy
+
+WeatherPower confirmed that immutable frame tile keys may be cached through the
+Worker and in the app. After paid-product approval, the Worker should obtain a
+shared MRMS timeline once per minute with
+`/v1/mrms/history?product=reflectivity&minutes=60&step=4`, then cache 256 px
+tiles under `/v1/mrms/tile/{key}/{z}/{x}/{y}.png`. A tile for a given key never
+changes. The Worker should deliberately write its own public cache policy,
+preserve `Data: WeatherPower`, scan time, and freshness metadata, and use a
+bounded local retention window.
+
+Do not cache a mutable `latest` tile using an immutable key. Historical loops
+are available for one to 180 minutes for mosaics and single radars. Build the
+client animation from one raster source per immutable frame and fade between
+sources; do not reload a single layer. Preserve the returned frame validity
+time so a newer image can never be labelled as an older scan.
+
+### Confirmed Product Envelope
+
+- National mosaics update every two minutes: base reflectivity, composite
+  reflectivity, and rain rate.
+- MRMS also includes MESH hail size, low/mid-level rotation tracks, one to
+  72-hour rainfall totals, and echo tops. MRMS native resolution is about
+  1 km, with tiles through zoom 14.
+- Level III includes every NEXRAD site, four lowest tilts, reflectivity,
+  velocity, storm-relative velocity, dual-polarization products, echo tops,
+  and VIL. It follows volume scans, typically four to six minutes in
+  precipitation mode, with tiles through zoom 16.
+- The vendor has no formal uptime SLA. Treat its public status page and direct
+  email support as operational dependencies, retain current fallbacks, and
+  keep source and freshness visible.
+
+### Cost And Dependency Watchpoints
+
+- Monitor Worker request volume, Cache API hit rate, cache writes, egress,
+  execution time, and upstream 401/429/5xx results before enabling client
+  traffic.
+- Apply per-product concurrency and timeout limits, and retain current
+  provider-backed fallbacks until WeatherPower has passed an operational trial.
+- Treat WeatherPower availability, rate limits, product coverage, scan cadence,
+  and commercial terms as external dependencies. Surface an accurate source and
+  freshness label rather than synthesizing a replacement image when unavailable.
+
 ## Time-Bounded Production Trial
 
 A production trial may run only when each pipeline has both its schedule flag

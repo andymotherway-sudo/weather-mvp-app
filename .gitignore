@@ -5,6 +5,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+omniwx-api/.dev.vars
+omniwx-api/.dev.vars.*
 
 # Android signing secrets
 *.jks

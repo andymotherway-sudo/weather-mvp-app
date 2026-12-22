@@ -11,6 +11,13 @@ export interface TidePrediction {
   height: number;
 }
 
+/** A NOAA interval tide prediction; never synthesized from high/low events. */
+export interface TideSeriesPoint {
+  time: string;
+  /** Height in feet relative to the NOAA-requested datum. */
+  height: number;
+}
+
 /**
  * Detailed marine conditions a mariner cares about.
  * All fields are nullable so we can safely populate them gradually.
@@ -39,8 +46,13 @@ export interface MarineConditions {
   /** Sea-level pressure in hPa / mb */
   pressureHpa: number | null;
 
-  /** When these conditions were observed/valid (ISO timestamp) */
-  observedAt: string | null;
+  /** Forecast hour represented by model conditions (ISO timestamp). */
+  validAt: string | null;
+  /**
+   * Legacy Worker field. Read only for compatibility with an older deployed
+   * Worker; it must never be presented as a buoy observation.
+   */
+  observedAt?: string | null;
   /** Short label for where this came from, e.g. "NDBC", "WW3", "GFS marine" */
   modelSource: string | null;
 }
@@ -57,6 +69,8 @@ export interface NauticalSummary {
 
   /** High / Low tides for today (can be empty if none available) */
   predictions: TidePrediction[];
+  /** Actual NOAA interval predictions for a 48-hour chart, when supported. */
+  tideSeries: TideSeriesPoint[];
 
   /**
    * Optional detailed marine conditions (waves, wind, SST, etc.).

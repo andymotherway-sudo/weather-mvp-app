@@ -13,8 +13,8 @@ test('storm reports do not imply detail that the NWS source did not publish', as
   assert.match(land, /function hasStormReportDetail/);
   assert.match(land, /Published without a location, magnitude, or narrative/);
   assert.match(land, /This NWS record contains no published location, magnitude, or narrative/);
-  assert.match(briefing, /buildWeatherDevelopments/);
-  assert.match(briefing, /Weather developments/);
+  assert.match(briefing, /buildForecastersDeskNarrative/);
+  assert.match(briefing, /What to Expect/);
   assert.match(land, /reportPickerList/);
 });
 

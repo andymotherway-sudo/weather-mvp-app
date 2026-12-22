@@ -6,6 +6,7 @@ import type {
   MarineConditions,
   NauticalSummary,
   TidePrediction,
+  TideSeriesPoint,
 } from './types';
 import { apiUrl } from '../net/apiBase';
 
@@ -15,58 +16,86 @@ const MS_TO_KTS = 1.94384;
 
 const NOAA_TIDES_BASE =
   'https://api.tidesandcurrents.noaa.gov/api/prod/datagetter';
+const TIDE_CACHE_TTL_MS = 15 * 60 * 1000;
+type TidePayload = {
+  stationName: string;
+  predictions: TidePrediction[];
+  tideSeries: TideSeriesPoint[];
+  latitude?: number;
+  longitude?: number;
+};
+const tideCache = new Map<string, { expiresAt: number; value: TidePayload }>();
 
 async function fetchTidePredictions(
   station: NauticalStation,
-): Promise<{
-  stationName: string;
-  predictions: TidePrediction[];
-  latitude?: number;
-  longitude?: number;
-}> {
+): Promise<TidePayload> {
   // Real station id (NOAA tide station) – we keep station.id as that
   const stationId = station.id;
+  const cached = tideCache.get(stationId);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
 
   const now = new Date();
-  const yyyy = now.getFullYear();
-  const mm = String(now.getMonth() + 1).padStart(2, '0');
-  const dd = String(now.getDate()).padStart(2, '0');
-  const today = `${yyyy}${mm}${dd}`;
+  const end = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+  const dateToken = (value: Date) => `${value.getUTCFullYear()}${String(value.getUTCMonth() + 1).padStart(2, '0')}${String(value.getUTCDate()).padStart(2, '0')}`;
+  const parseNoaaUtc = (value: unknown) => {
+    if (typeof value !== 'string') return null;
+    const parsed = Date.parse(`${value.replace(' ', 'T')}Z`);
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+  };
 
   try {
-    const params = new URLSearchParams({
+    const base = {
       station: stationId,
       product: 'predictions',
       datum: 'MLLW',
-      interval: 'hilo',
-      time_zone: 'lst_ldt',
       units: 'english',
       format: 'json',
-      begin_date: today,
-      end_date: today,
-    });
+      begin_date: dateToken(now),
+      end_date: dateToken(end),
+      time_zone: 'gmt',
+    };
+    const [eventsResponse, seriesResponse] = await Promise.all([
+      fetch(`${NOAA_TIDES_BASE}?${new URLSearchParams({ ...base, interval: 'hilo' }).toString()}`),
+      fetch(`${NOAA_TIDES_BASE}?${new URLSearchParams({ ...base, interval: '15' }).toString()}`),
+    ]);
+    if (!eventsResponse.ok) throw new Error('NOAA tide events unavailable');
 
-    const res = await fetch(`${NOAA_TIDES_BASE}?${params.toString()}`);
-
-    if (!res.ok) throw new Error('NOAA tides not ok');
-
-    const json = await res.json();
-    const rawPreds = Array.isArray(json.predictions)
-      ? json.predictions
+    const json: unknown = await eventsResponse.json();
+    const rawPreds: unknown[] = Array.isArray((json as { predictions?: unknown })?.predictions)
+      ? (json as { predictions: unknown[] }).predictions
       : [];
 
-    const predictions: TidePrediction[] = rawPreds.map((p: any) => ({
-      time: new Date(p.t).toISOString(),
-      type: p.type === 'H' ? 'H' : 'L',
-      height: parseFloat(p.v),
-    }));
+    const predictions = rawPreds.reduce((items: TidePrediction[], raw) => {
+      const p = raw as { t?: unknown; v?: unknown; type?: unknown };
+      const time = parseNoaaUtc(p.t);
+      const height = parseFloat(typeof p.v === 'string' || typeof p.v === 'number' ? String(p.v) : '');
+      if (time && Number.isFinite(height)) items.push({ time, type: p.type === 'H' ? 'H' : 'L', height });
+      return items;
+    }, []);
+    const seriesJson: unknown = seriesResponse.ok ? await seriesResponse.json() : null;
+    const rawSeries: unknown[] = Array.isArray((seriesJson as { predictions?: unknown })?.predictions)
+      ? (seriesJson as { predictions: unknown[] }).predictions
+      : [];
+    const tideSeries = rawSeries
+      .reduce((items: TideSeriesPoint[], raw) => {
+        const p = raw as { t?: unknown; v?: unknown };
+        const time = parseNoaaUtc(p.t);
+        const height = parseFloat(typeof p.v === 'string' || typeof p.v === 'number' ? String(p.v) : '');
+        if (time && Number.isFinite(height) && Date.parse(time) >= now.getTime() && Date.parse(time) <= end.getTime()) {
+          items.push({ time, height });
+        }
+        return items;
+      }, []);
 
-    return {
+    const value: TidePayload = {
       stationName: station.name,
       latitude: station.latitude,
       longitude: station.longitude,
       predictions,
+      tideSeries,
     };
+    tideCache.set(stationId, { expiresAt: Date.now() + TIDE_CACHE_TTL_MS, value });
+    return value;
   } catch {
     // A plausible-looking tide curve is worse than an unavailable state. The
     // caller already renders an empty prediction set without claiming a tide.
@@ -75,6 +104,7 @@ async function fetchTidePredictions(
       latitude: station.latitude,
       longitude: station.longitude,
       predictions: [],
+      tideSeries: [],
     };
   }
 }
@@ -194,14 +224,14 @@ export async function fetchNauticalSummary(
           visibilityNm: null,
           pressureHpa: null,
 
-          observedAt: fallbackWind.observedAt,
+          validAt: fallbackWind.observedAt,
           modelSource: fallbackWind.source,
         };
       } else {
         if (conditions.windSpeedKts == null) conditions.windSpeedKts = fallbackWind.windSpeedKts;
         if (conditions.windGustKts == null) conditions.windGustKts = fallbackWind.windGustKts;
         if (conditions.windDirectionDeg == null) conditions.windDirectionDeg = fallbackWind.windDirectionDeg;
-        if (!conditions.observedAt) conditions.observedAt = fallbackWind.observedAt;
+        if (!conditions.validAt) conditions.validAt = fallbackWind.observedAt;
 
         conditions.modelSource =
           conditions.modelSource && conditions.modelSource !== fallbackWind.source
@@ -217,6 +247,7 @@ export async function fetchNauticalSummary(
     latitude: tides.latitude ?? (lat ?? undefined),
     longitude: tides.longitude ?? (lon ?? undefined),
     predictions: tides.predictions ?? [],
+    tideSeries: tides.tideSeries ?? [],
     conditions,
     generatedAt: new Date().toISOString(),
   };

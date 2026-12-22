@@ -29,6 +29,8 @@ import { useLocationAstroForecast } from '../lib/astro/locationAstro';
 import { useFireContext } from '../lib/fire/useFireContext';
 import { apiUrl } from '../lib/net/apiBase';
 import { useNwsDesk, useNwsStormReports, type NwsStormReport, type NwsStormReports } from '../lib/nws/useNwsDesk';
+import { useNwsForecastPeriods, type NwsForecastPeriods } from '../lib/nws/useNwsForecastPeriods';
+import { useAtmosphericAnalysis } from '../lib/nws/useAtmosphericAnalysis';
 import { useOpenMeteoForecast } from '../lib/openmeteo/hooks';
 import { fetchFavoritePreviewBatch, fetchHourlyForecastBatch, nearestTimeIndex } from '../lib/weather/batch';
 import { useAppChrome } from '../lib/theme/useAppChrome';
@@ -56,6 +58,7 @@ import { dewPointBandF, gustFactor, heatIndexF, windChillF } from '../lib/land/n
 import { AlertBanner } from '../../components/alerts/AlertBanner';
 import { ForecastVerification } from '../../components/wxlab/ForecastVerification';
 import { MeteorologistBriefing } from '../../components/wxlab/MeteorologistBriefing';
+import { AtmosphericAnalysisBoard } from '../../components/wxlab/AtmosphericAnalysisBoard';
 import { RegionalStormIntelligence } from '../../components/wxlab/RegionalStormIntelligence';
 import { useNwsAlerts } from '../lib/alerts/useNwsAlerts';
 
@@ -695,6 +698,65 @@ function DayMoonArc({
         </View>
       ) : null}
       {!hasSun && (!showMoon || !hasMoon) ? <Text style={styles.dayArcPending}>Arc timing pending</Text> : null}
+    </View>
+  );
+}
+
+function CompactSunArc({
+  sunrise,
+  sunset,
+  timeZone,
+}: {
+  sunrise?: string | null;
+  sunset?: string | null;
+  timeZone?: string | null;
+}) {
+  const width = 300;
+  const height = 54;
+  const margin = 14;
+  const baseline = 39;
+  const arcHeight = 25;
+  const sunStart = minutesFromClockIsoForZone(sunrise, timeZone);
+  const sunEnd = minutesFromClockIsoForZone(sunset, timeZone);
+  const sunSegments = dayArcSegments(sunStart, sunEnd);
+  const sunStartX = dayArcEndpoint(sunSegments, 'start', { width, margin });
+  const sunEndX = dayArcEndpoint(sunSegments, 'end', { width, margin });
+
+  return (
+    <View style={styles.nextDaySunArc}>
+      <View style={styles.nextDaySunArcHeader}>
+        <Text style={styles.nextDaySunArcTitle}>Sun path</Text>
+        <View style={styles.nextDaySunArcTimes}>
+          <Text style={styles.nextDaySunArcTime}>Sunrise {formatClockForZone(sunrise, timeZone)}</Text>
+          <Text style={styles.nextDaySunArcSeparator}>·</Text>
+          <Text style={styles.nextDaySunArcTime}>Sunset {formatClockForZone(sunset, timeZone)}</Text>
+        </View>
+      </View>
+      <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}>
+        <Path
+          d={`M ${margin} ${baseline} L ${width - margin} ${baseline}`}
+          stroke="rgba(255,255,255,0.14)"
+          strokeWidth={1.5}
+          strokeLinecap="round"
+        />
+        {sunSegments.map((segment, idx) => (
+          <Path
+            key={`compact-sun-${idx}`}
+            d={buildArcPath(segment.displayStart, segment.displayEnd, segment.cycleStart, segment.cycleEnd, {
+              width,
+              margin,
+              baseline,
+              height: arcHeight,
+            })}
+            stroke="rgba(255, 198, 89, 0.96)"
+            strokeWidth={3.5}
+            strokeLinecap="round"
+            fill="none"
+          />
+        ))}
+        {sunStartX != null ? <Circle cx={sunStartX} cy={baseline} r={3.5} fill="rgba(255, 198, 89, 1)" /> : null}
+        {sunEndX != null ? <Circle cx={sunEndX} cy={baseline} r={3.5} fill="rgba(255, 198, 89, 1)" /> : null}
+      </Svg>
     </View>
   );
 }
@@ -2662,6 +2724,7 @@ function SimpleDailyOverview({
   moonDays,
   timeZone,
   tempUnit,
+  nwsForecast,
 }: {
   tempF: number | null;
   condition: string;
@@ -2690,10 +2753,12 @@ function SimpleDailyOverview({
   }>;
   timeZone?: string | null;
   tempUnit: TemperatureUnit;
+  nwsForecast?: NwsForecastPeriods | null;
 }) {
   const { chrome } = useAppChrome();
   const today = daily[0] ?? null;
   const [visibleForecastDays, setVisibleForecastDays] = React.useState(7);
+  const [expandedForecastKey, setExpandedForecastKey] = React.useState<string | null>(null);
   // Today is represented by the current-conditions card. Keep the rest of the
   // 15-day response available behind a deliberate continuation control.
   const outlookDays = daily.slice(1, 15);
@@ -2895,11 +2960,44 @@ function SimpleDailyOverview({
           ]
             .filter(Boolean)
             .join(' • ');
+          const humidity =
+            safeNum(day?.humidityMaxPct ?? day?.relativeHumidityMaxPct ?? day?.humidityPct ?? day?.humidity) ?? null;
+          const dewPoint =
+            safeNum(day?.dewPointMaxF ?? day?.dewpointMaxF ?? day?.dewPointF ?? day?.dewpointF) ?? null;
+          const cloudCover =
+            safeNum(day?.cloudCoverAvgPct ?? day?.cloudCoverPct ?? day?.cloudcover ?? day?.cloudCover) ?? null;
+          const sunrise = typeof day?.sunrise === 'string' ? day.sunrise : null;
+          const sunset = typeof day?.sunset === 'string' ? day.sunset : null;
+          const expanded = expandedForecastKey === key;
+          const dayDateKey = key.slice(0, 10);
+          const availableNwsForecast = nwsForecast?.coverage === 'available' ? nwsForecast : null;
+          const nwsPeriods = availableNwsForecast
+            ? availableNwsForecast.periods.filter((period) => period.startTime?.slice(0, 10) === dayDateKey && period.detailedForecast)
+            : [];
+          const detailParts = [
+            `${conditionLabel}.`,
+            hi != null && lo != null ? `High near ${Math.round(hi)}°, low near ${Math.round(lo)}°.` : null,
+            pop != null
+              ? pop >= 60
+                ? `${Math.round(pop)}% chance of precipitation.`
+                : pop > 10
+                  ? `A ${Math.round(pop)}% chance of precipitation.`
+                  : 'Dry conditions are favored.'
+              : null,
+            wind != null ? `${Math.round(wind)} mph winds${gust != null ? `, with gusts near ${Math.round(gust)} mph` : ''}.` : null,
+          ]
+            .filter(Boolean)
+            .join(' ');
           return (
-            <View
+            <Pressable
               key={key}
+              accessibilityRole="button"
+              accessibilityLabel={`${label} forecast details`}
+              accessibilityState={{ expanded }}
+              onPress={() => setExpandedForecastKey((current) => (current === key ? null : key))}
               style={[
                 styles.nextDayRow,
+                expanded && styles.nextDayRowExpanded,
                 { backgroundColor: chrome.cardStrong, borderColor: chrome.border },
               ]}
             >
@@ -2927,9 +3025,39 @@ function SimpleDailyOverview({
                 <View style={styles.dailyForecastSide}>
                   <Text style={styles.dailyForecastSideValue}>{pop != null ? `${Math.round(pop)}%` : '—'}</Text>
                   <Text style={styles.dailyForecastSideLabel}>Precip</Text>
+                  <Text style={styles.dailyForecastChevron}>{expanded ? '⌃' : '⌄'}</Text>
                 </View>
               </View>
-            </View>
+              {expanded ? (
+                <View style={[styles.nextDayDetails, { backgroundColor: chrome.pill, borderColor: chrome.border }]}>
+                  {nwsPeriods.length ? (
+                    <>
+                      <Text style={styles.nextDayDetailsLabel}>Official NWS forecast</Text>
+                      {nwsPeriods.map((period, periodIndex) => (
+                        <View key={`${period.startTime ?? periodIndex}`} style={periodIndex > 0 ? styles.nextDayNwsPeriod : undefined}>
+                          {period.name ? <Text style={styles.nextDayNwsPeriodName}>{period.name}</Text> : null}
+                          <Text style={styles.nextDayDetailsNarrative}>{period.detailedForecast}</Text>
+                        </View>
+                      ))}
+                      <Text style={styles.nextDayNwsSource}>
+                        NOAA / NWS{availableNwsForecast?.updatedAt ? ` · Updated ${formatUpdatedTime(availableNwsForecast.updatedAt, timeZone)}` : ''}
+                      </Text>
+                    </>
+                  ) : (
+                    <>
+                      <Text style={styles.nextDayDetailsLabel}>Model outlook</Text>
+                      <Text style={styles.nextDayDetailsNarrative}>{detailParts}</Text>
+                    </>
+                  )}
+                  <View style={styles.nextDayDetailMetrics}>
+                    <Text style={styles.nextDayDetailMetric}>Dew point {displayTemperature(dewPoint, tempUnit)}</Text>
+                    <Text style={styles.nextDayDetailMetric}>Humidity {humidity != null ? `${Math.round(humidity)}%` : '—'}</Text>
+                    <Text style={styles.nextDayDetailMetric}>Clouds {cloudCover != null ? `${Math.round(cloudCover)}%` : '—'}</Text>
+                  </View>
+                  {sunrise || sunset ? <CompactSunArc sunrise={sunrise} sunset={sunset} timeZone={timeZone} /> : null}
+                </View>
+              ) : null}
+            </Pressable>
           );
         })}
         {canContinueForecast ? (
@@ -3732,6 +3860,21 @@ function SevereSetupCard({
         { label: 'Wind', value: setup.probabilities.windPct },
       ]
     : [];
+  const availableProbabilities = probabilities.filter((item) => item.value != null);
+  const outlookMeaning = setup?.categorical.officialCode === 'TSTM'
+    ? 'The SPC places this area in its broad general-thunderstorm outlook. It is not a severe-weather category or a site-specific thunderstorm forecast.'
+    : setup?.categorical.label === 'No organized severe risk'
+      ? 'The SPC has not assigned a categorical severe-weather risk for the selected area. This does not rule out ordinary thunderstorms.'
+      : setup
+        ? `${setup.categorical.label} applies to the selected area during the current Day 1 outlook.`
+        : null;
+  const outlookTiming = setup
+    ? [
+        setup.categorical.valid ? `Valid ${formatUpdatedTime(setup.categorical.valid)}` : null,
+        setup.categorical.expires ? `Ends ${formatUpdatedTime(setup.categorical.expires)}` : null,
+        setup.categorical.issuedAt ? `Issued ${formatUpdatedTime(setup.categorical.issuedAt)}` : null,
+      ].filter(Boolean).join(' · ')
+    : null;
 
   return (
     <View style={nwd.card}>
@@ -3750,8 +3893,8 @@ function SevereSetupCard({
           <View style={nwd.severeHero}>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={nwd.factLabel}>DAY 1 OUTLOOK</Text>
-              <Text style={nwd.severeRisk}>{setup.categorical.label}</Text>
-              <Text style={nwd.factSub}>Primary hazard: {setup.primaryHazard}</Text>
+              <Text style={nwd.severeRisk}>{setup.categorical.officialCode === 'TSTM' ? 'No organized severe weather risk' : setup.categorical.label}</Text>
+              <Text style={nwd.factSub}>{setup.categorical.officialCode === 'TSTM' ? 'SPC general thunderstorm area (TSTM)' : setup.categorical.officialCode ? `SPC category ${setup.categorical.officialCode}` : 'Official SPC categorical outlook'}</Text>
             </View>
             {setup.activeWatch ? (
               <View style={nwd.watchPill}>
@@ -3760,16 +3903,17 @@ function SevereSetupCard({
             ) : null}
           </View>
 
-          <Text style={nwd.summary}>{setup.summary}</Text>
+          {outlookMeaning ? <Text style={nwd.summary}>{outlookMeaning}</Text> : null}
+          {outlookTiming ? <Text style={nwd.meta}>{outlookTiming}</Text> : null}
 
-          <View style={nwd.probabilityGrid}>
-            {probabilities.map((item) => (
+          {availableProbabilities.length ? <View style={nwd.probabilityGrid}>
+            {availableProbabilities.map((item) => (
               <View key={item.label} style={nwd.probabilityTile}>
                 <Text style={nwd.factLabel}>{item.label}</Text>
-                <Text style={nwd.probabilityValue}>{item.value == null ? '—' : `${Math.round(item.value)}%`}</Text>
+                <Text style={nwd.probabilityValue}>{`${Math.round(item.value ?? 0)}%`}</Text>
               </View>
             ))}
-          </View>
+          </View> : <Text style={nwd.meta}>SPC point probability fields are unavailable for this outlook.</Text>}
           <Text style={nwd.source}>Source: {setup.source}</Text>
         </>
       ) : null}
@@ -3777,7 +3921,7 @@ function SevereSetupCard({
       {changes.length ? (
         <View style={nwd.alertChangeBox}>
           <View style={nwd.rawHeader}>
-            <Text style={nwd.rawTitle}>Alert changes</Text>
+            <Text style={nwd.rawTitle}>Recent NWS alert updates</Text>
             <Text style={nwd.meta}>{changes.length} active</Text>
           </View>
           <View style={nwd.reportList}>
@@ -5415,11 +5559,31 @@ function LandWeatherWithCoords({
   });
 
   const {
+    data: nwsForecastPeriods,
+    refresh: nwsForecastPeriodsRefresh,
+  } = useNwsForecastPeriods({
+    lat: coords.lat,
+    lon: coords.lon,
+    enabled,
+  });
+
+  const {
     data: nwsDesk,
     loading: nwsDeskLoading,
     error: nwsDeskError,
     refresh: nwsDeskRefresh,
   } = useNwsDesk({
+    lat: coords.lat,
+    lon: coords.lon,
+    enabled: enabled && wxLab,
+  });
+
+  const {
+    data: atmosphericAnalysis,
+    loading: atmosphericAnalysisLoading,
+    error: atmosphericAnalysisError,
+    refresh: atmosphericAnalysisRefresh,
+  } = useAtmosphericAnalysis({
     lat: coords.lat,
     lon: coords.lon,
     enabled: enabled && wxLab,
@@ -5444,7 +5608,7 @@ function LandWeatherWithCoords({
     forecastRefreshing ||
     astroRefreshing ||
     fireContextRefreshing ||
-    (wxLab && (nwsDeskLoading || nwsStormReportsLoading));
+    (wxLab && (nwsDeskLoading || nwsStormReportsLoading || atmosphericAnalysisLoading));
 
   const onRefresh = () => {
     if (!enabled) return;
@@ -5453,8 +5617,10 @@ function LandWeatherWithCoords({
     if (currentFallbackEnabled) currentHookRefresh?.();
     astroRefresh?.();
     fireContextRefresh?.();
+    nwsForecastPeriodsRefresh?.();
     if (wxLab) nwsDeskRefresh?.();
     if (wxLab) nwsStormReportsRefresh?.();
+    if (wxLab) atmosphericAnalysisRefresh?.();
   };
 
   const wx: any = currentData ?? {};
@@ -5911,6 +6077,7 @@ function LandWeatherWithCoords({
           moonDays={astroData?.moonDays}
           timeZone={forecastTimeZone}
           tempUnit={tempUnit}
+          nwsForecast={nwsForecastPeriods}
         />
 
         {updatedText ? <Text style={styles.updatedText}>{updatedText}</Text> : null}
@@ -6098,6 +6265,15 @@ function LandWeatherWithCoords({
           hours={stormReportHours}
           onHoursChange={setStormReportHours}
           center={coords}
+          onOpenLearnTopic={openLearnTopic}
+        />
+      ) : null}
+
+      {wxLab ? (
+        <AtmosphericAnalysisBoard
+          analysis={atmosphericAnalysis}
+          loading={atmosphericAnalysisLoading}
+          error={atmosphericAnalysisError}
           onOpenLearnTopic={openLearnTopic}
         />
       ) : null}
@@ -7392,6 +7568,91 @@ const styles = StyleSheet.create({
     backgroundColor: GLASS_PANEL_BG_STRONG,
     borderColor: GLASS_BORDER,
   },
+  nextDayDetails: {
+    marginTop: 16,
+    padding: 14,
+    borderRadius: 18,
+    borderWidth: 1,
+  },
+  nextDayDetailsLabel: {
+    color: 'rgba(118,215,255,0.92)',
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.7,
+    textTransform: 'uppercase',
+  },
+  nextDayDetailsNarrative: {
+    marginTop: 6,
+    color: 'rgba(255,255,255,0.92)',
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 20,
+  },
+  nextDayNwsPeriod: {
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  nextDayNwsPeriodName: {
+    color: 'rgba(255,255,255,0.84)',
+    fontSize: 12,
+    fontWeight: '900',
+  },
+  nextDayNwsSource: {
+    marginTop: 12,
+    color: 'rgba(255,255,255,0.56)',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  nextDayDetailMetrics: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  nextDayDetailMetric: {
+    color: 'rgba(255,255,255,0.70)',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  nextDaySunArc: {
+    marginTop: 12,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.10)',
+  },
+  nextDaySunArcHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  nextDaySunArcTitle: {
+    color: 'rgba(255,255,255,0.56)',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+  },
+  nextDaySunArcTimes: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  nextDaySunArcTime: {
+    color: 'rgba(255, 216, 132, 0.92)',
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  nextDaySunArcSeparator: {
+    color: 'rgba(255,255,255,0.40)',
+    fontSize: 11,
+    fontWeight: '800',
+  },
   nextDayTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -7739,6 +8000,12 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.52)',
     fontSize: 11,
     fontWeight: '800',
+  },
+  dailyForecastChevron: {
+    marginTop: 7,
+    color: 'rgba(118,215,255,0.90)',
+    fontSize: 16,
+    fontWeight: '900',
   },
 
   dailyMetricRow: {

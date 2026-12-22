@@ -82,6 +82,14 @@ export default function NauticalZoneDetailScreen() {
               />
             ) : null}
 
+            {!forecast && !loading && status === 'stale' ? (
+              <OmniStatusCard
+                tone="unavailable"
+                title="Official marine forecast expired"
+                message="The latest available bulletin is outside its forecast-valid period."
+              />
+            ) : null}
+
             {forecast ? (
               <Card style={styles.forecastCard}>
                 <Text style={[styles.sectionTitle, { color: chrome.textPrimary }]}>Official Marine Forecast</Text>
@@ -99,7 +107,7 @@ export default function NauticalZoneDetailScreen() {
                 ))}
 
                 <Text style={[styles.source, { color: chrome.textMuted }]}>
-                  Issued: {new Date(forecast.issuedAt).toLocaleString()}
+                  Issued: {forecast.issuedAt ? new Date(forecast.issuedAt).toLocaleString() : 'Unavailable'}
                 </Text>
                 <Text style={[styles.sourceSecondary, { color: chrome.textMuted }]}>
                   Source: {forecast.source}

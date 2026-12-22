@@ -57,7 +57,7 @@ export function getMarineConditionSignal(args: {
     return {
       level: 'Unknown',
       completeness: 'none',
-      text: 'Wind and wave inputs are unavailable. Check official forecasts and warnings before making decisions.',
+      text: 'Wind and wave data are unavailable. Check official marine forecasts and advisories before departure.',
     };
   }
 
@@ -68,10 +68,10 @@ export function getMarineConditionSignal(args: {
   const partialSuffix = completeness === 'partial' ? ' One of wind or wave height is unavailable.' : '';
 
   const textByLevel: Record<Exclude<MarineConditionLevel, 'Unknown'>, string> = {
-    Low: 'Lower wind and wave exposure in the available data. Check official warnings and vessel limits.',
-    Moderate: 'Elevated wind or sea-state exposure. Check the official forecast, warnings, and local conditions.',
-    High: 'High wind or sea-state exposure that may challenge small craft. Use official guidance and local knowledge.',
-    Extreme: 'Severe wind or sea-state exposure. Follow official warnings and local authorities.',
+    Low: 'Lower wind and wave exposure in the available data.',
+    Moderate: 'Winds or seas may be uncomfortable for some trips.',
+    High: 'Rougher winds or seas may challenge smaller vessels.',
+    Extreme: 'Severe winds or seas are indicated.',
   };
 
   return {

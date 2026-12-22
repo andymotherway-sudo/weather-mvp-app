@@ -27,7 +27,7 @@ font scaling, and visual radar fidelity still require the device evidence in
 
 | Domain | Current state | Reconciled live baseline | Remaining readiness work |
 | --- | --- | --- | --- |
-| Land and Hourly | 1. Implemented and tested; 2. acceptance pending | Current conditions, daily outlook, 15-day forecast, 24-72 hour forecast, wxLab detail, saved places, units, and source/freshness states are implemented. Derived sky-data contracts are covered. | Verify live-source consistency, empty/stale states, overnight glyphs, large font scale, and current-vs-forecast wording on representative Android devices. |
+| Land and Hourly | 1. Implemented and tested; 2. acceptance pending | Current conditions, a tappable 15-day outlook, 24-72 hour forecast, wxLab detail, saved places, units, and source/freshness states are implemented. Near-term daily expansions use matching official NWS detailed-forecast periods where coverage is available; extended or non-NWS days remain visibly model-derived. Derived sky-data contracts are covered. | Verify live-source consistency, official-period matching, empty/stale states, overnight glyphs, large font scale, and current-vs-forecast wording on representative Android devices. |
 | Almanac | 2. Implemented but acceptance pending | Day selection, climate normals, nearby records, archive-grid context, forecast comparison, and explicit unavailable copy are implemented. | Validate record-token expiry/renewal behavior, source labeling, chart readability, and the widget's today indicator on devices. |
 | Maps and Storm Scope | 1. Implemented and tested; 2. acceptance pending; 5. operational specialist radar blocked | Explore, Animate, and Inspect views; layers; station/product selection; frame timelines; cached fallbacks; and non-forcing camera contracts exist. Map-camera contract tests protect against forced zoom/centering. | Prove pinch/zoom, selection, playback, and provenance on hardware. Production owned MRMS/Level III ingestion remains gated by source rights, artifacts, retention, telemetry, costs, and health checks. |
 | Marine | 3. Partially implemented | Marine observations, tides, bulletins, nautical context, and the native tide widget are present. | Replace the placeholder marine forecast hook with a licensed, normalized wind/wave/current data contract before claiming a PredictWind-style marine weather window or routing decision support. |
@@ -90,11 +90,16 @@ activation.
 | Order | Work package | Dependencies | Completion evidence |
 | --- | --- | --- | --- |
 | P0-A | Device acceptance baseline for Maps, Land/Hourly, Almanac, Widgets, and Auto | Current signed candidate; representative Samsung/Android Auto hardware; controlled online/offline states | Screenshots and a pass/fail matrix for zoom/pinch, camera preservation, radar freshness, text scaling, add/resize/reboot, and Auto unavailable behavior. |
-| P0-B | Correct confirmed fidelity and recovery defects | P0-A reproduction evidence; existing shared status/cache components | Regression tests for each defect plus device proof that no radar decoration appears observational, no destination forces a camera, and recovery keeps the last valid data honest. |
+| P0-B | Correct confirmed fidelity and recovery defects | P0-A reproduction evidence; existing shared status/cache components | Regression tests for each defect plus device proof that no radar decoration appears observational, no destination forces a camera, and recovery keeps the last valid data honest. Nautical P0 now withholds unverifiable or expired official bulletins and separates marine-model valid time from buoy observation time; device acceptance remains pending. |
 | P0-C | Specialty acceptance sweep | P0-A test harness and populated/loading/stale/unavailable fixtures | Aviation long-report and airport-latency evidence; marine source/age states; Astro Map point/time choices; solar/space provider failure and widget recovery. |
-| P1-D | Marine forecast data-contract discovery | Provider rights, cost ceiling, sample payloads, scientific-field definitions | Written provider comparison, normalized contract, TTL/freshness/missing-data policy, and a prototype test fixture. Do not build a PredictWind-style surface before this is approved. |
+| P1-D | Marine forecast data-contract discovery | Provider rights, cost ceiling, sample payloads, scientific-field definitions | Complete: normalized seven-day `marine-forecast-v1` contract and fixture distinguish total/wind/swell components, current direction convention, grid point, valid time, freshness, and unavailable coverage. Open-Meteo remains a prospective commercial provider; no endpoint is active. |
+| P2-A | Seven-day Marine Forecast Foundation | P1-D contract; commercial-provider decision before activation | Complete in code and fixtures: provider-independent Open-Meteo adapter, grid-displacement/missing-field quality context, 60-minute fresh and 12-hour stale cache policy, and weighted-call estimator. The existing one-hour Worker payload now leaves primary swell unavailable unless a true swell component is present. No commercial endpoint, secret, deployment, or new UI is active. |
+| P2-B | Marine Outlook presentation preview | P2-A contract and existing glass primitives | Design-review preview complete: a fixture-only Simple Nautical card reuses `Card` glass hierarchy for lead trend, seven-day total-wave chart, and separate primary-swell/wind-wave panels. It names the test grid and does not use active-location, buoy, or provider data. Live UI activation remains pending commercial licensing, provider configuration, and device acceptance. |
+| P2-D | Marine Outlook activation | Commercial provider selection, accepted terms, configured non-client secret, cache-cost review | Blocked: the presentation contract exists, but no licensed seven-day forecast provider has been selected or activated. Do not show model-derived waves, currents, or sea-state trends until this gate is complete. |
+| P3-D | NOAA tide curve | Selected NOAA-compatible tide station and interval prediction availability | Implemented and repository-tested: a 48-hour curve uses actual 15-minute NOAA interval predictions referenced to MLLW, labels only events in its time domain, and retains high/low events if interval data is unavailable. Android visual/network acceptance remains pending. |
 | P1-E | Aviation reliability and scope decision | P0-C findings; saved-pin persistence contract; provider/safety review for any new data class | Existing airport/route workflow device proof, followed by a separate approved decision on whether official briefing or NOTAM/TFR integrations are in scope. |
 | P1-F | Astronomy planning discovery | P0-C findings; bounded multi-location cache policy; any smoke-provider licensing | Single-location explanation remains correct; approved design for saved-place comparison, with smoke/seeing explicitly unavailable until sourced. |
+| P1-G | WeatherPower radar-provider validation | Complete: written terms; non-production Worker secrets; authenticated free-sounding probe | Confirmed `200` response, redacted object shape (`forecast`, `generatedAt`, `location`, `observed`, `units`), and 4.838 s end-to-end latency. No app exposure, radar switch, paid endpoint use, R2 ingestion, schedule, or production deployment. |
 | P2-G | Advanced Storm Scope operational decision | P0-A/B evidence plus `radar-operations.md` gates | A go/no-go record for owned MRMS/Level III ingestion covering rights, artifacts, retention, cleanup, storage/cost ceilings, telemetry, health, and device animation evidence. |
 | P2-H | Commercial launch gate | All applicable feature packages; `commercial-and-privacy.md` preflight | Attribution, privacy/support, cost, security, and release evidence complete. Publisher, subscription, infrastructure, and migration actions remain explicit approval-only operations. |
 
@@ -112,12 +117,19 @@ activation.
   count.
 - Phase 7 remains discovery work. It must not be presented as shipped product
   capability until its data contracts and operating gates are complete.
+- WeatherPower is a prospective licensed radar provider, not an active source.
+  Phase 1 successfully validated its free sounding endpoint through a
+  Worker-held secret. Written terms cover commercial mobile display, Worker and
+  app caching, immutable historical tiles, and visible `Data: WeatherPower`
+  attribution. Any paid MRMS, Level III, historical-frame, tile-cache, or
+  production rollout still requires payment/key activation and separate Phase 2
+  approval with operational-cost evidence.
 
 ### WxLab Weather Intelligence Center
 
 **Phase 1 complete: Forecaster's Desk.** The Land wxLab briefing is the
 advanced local-NWS workspace, not a simplified forecast card. It keeps the
-complete Area Forecast Discussion expanded by default and retains the complete
+complete Area Forecast Discussion minimized by default and retains the complete
 Hazardous Weather Outlook, WFO, issuance metadata, terminology links, hazard
 context, and source attribution. The synoptic overview is explicitly labeled
 as a conceptual visualization derived only from AFD/HWO language; it never
@@ -125,16 +137,27 @@ claims to be a live surface analysis or upper-air chart. Weather developments
 are organized from distinct NWS discussion sections (for example Synopsis,
 Short Term, Long Term, Aviation, and Marine) rather than a generic sentence
 timeline. Missing sections or pattern signals remain unavailable rather than
-being inferred.
+being inferred. Timeline labels use only meaningful forecast periods rather
+than sentence fragments; the full unmodified AFD remains one tap away.
 
-**Investigated NOAA product path: deferred integration.** The existing Maps
-catalog already includes official NOAA/WPC National Forecast Chart front
-layers, so a no-paid-dependency route exists for a future Desk-to-Map synoptic
-product. Surface-analysis and upper-air products are not currently supplied by
-the NWS Desk contract. Any direct integration must first define product
-availability, source timestamp parsing, cache duration, projection/rendering,
-and an explicit unavailable state; it must not use an unlabeled static image or
-present stale imagery as current analysis.
+**Atmospheric Analysis package implemented; device acceptance pending.** The
+Desk now adds a separate graphical workstation without changing the shared
+glass system or NWS narrative contract. It renders the official WPC Surface
+Analysis as the primary visual and the current SPC RAP Mesoanalysis products
+for precipitable water, surface-based CAPE, pressure tendency, and 700–500 hPa
+lapse rates in a compact grid. The Worker permits only this source allowlist,
+proxies image responses, checks provider timestamps, caches metadata and
+imagery with stale-while-revalidate behavior, and labels unavailable products
+or non-CONUS SPC coverage explicitly. Product viewers preserve source legends
+and units and use isolated pinch/pan gestures. The raw AFD now has section
+navigation that filters only the view of the original source text; it does not
+rewrite the product.
+
+**Still deferred.** GRIB decoding, live 500 hPa rendering, upper-air soundings
+and Skew-T diagrams, temperature-anomaly derivation, historical pressure
+tendencies, and model-intelligence verification remain out of scope pending
+their separately approved source, storage, operating-cost, and validation
+work packages.
 
 **Phase 2 implemented; device acceptance pending: Forecast Verification.** The wxLab comparison now aligns
 the NWS grid period and selected-model hourly value to the nearby station's
@@ -379,9 +402,82 @@ replacement for professional marine forecasts.
 hooks, official marine forecast hook, and marine-area UI provide the context.
 The current generic `useMarineConditions` model contract is intentionally a
 placeholder, so a production window first needs a validated, timestamped
-24-48-hour marine time-series API with field-level provenance. Forecast zones,
-global coverage, model licensing, unit normalization, and warning attribution
-must be settled before broader rollout.
+seven-day hourly marine time-series API with field-level provenance. Forecast
+zones, global coverage, model licensing, unit normalization, and warning
+attribution must be settled before broader rollout.
+
+**P1-D provider and contract decision record (implementation pending).**
+
+- `marine-forecast-v1` is the normalized contract. Each hourly row preserves
+  total wave, wind wave, primary swell, optional secondary swell, wind/gust,
+  optional current, and sea-surface temperature independently. Wave directions
+  are *from* true north; current direction is *toward* true north. No component
+  may be inferred from another component.
+- Open-Meteo Marine is the leading candidate for a global model forecast. Its
+  documented API provides the required hourly wave components, SST, currents,
+  and a seven-day default forecast. Its grid varies by selected model; currents
+  and modeled tides are roughly 0.08 degrees and explicitly unsuitable for
+  coastal navigation. Secondary swell is model-dependent. See
+  [Marine API documentation](https://open-meteo.com/en/docs/marine-weather-api).
+- The current free Open-Meteo endpoint is **not eligible** for OMNIwx
+  commercial distribution. Commercial use requires a paid subscription and the
+  `customer-api.open-meteo.com` endpoint with a Worker-held key. The published
+  Standard plan allowance is 1M calls/month; actual subscription cost and an
+  acceptable spend ceiling must be approved before activation. See
+  [terms](https://open-meteo.com/en/terms) and
+  [pricing](https://open-meteo.com/en/pricing).
+- NOAA CO-OPS remains the first-party US station source for interval tide
+  predictions and station-specific current predictions. It is not a global
+  wave/current model and availability is station/product/bin dependent. Query
+  only selected stations and respect its throttling guidance. See the
+  [CO-OPS Data Retrieval API](https://api.tidesandcurrents.noaa.gov/api/prod/).
+- NOAA/NDBC remains the preferred observation source where a reporting buoy is
+  available. It supplements a model forecast; it does not replace it outside
+  the station's observation set.
+
+**Proposed cache and freshness policy.** Request a 168-hour payload only for a
+selected marine area or explicitly selected buoy context. Cache by provider,
+selected model, requested coordinate, returned grid coordinate, local timezone,
+and forecast-cycle validity. A fresh payload may be served for 60 minutes; a
+previous payload may be presented for up to 12 hours only with its stale state
+and original valid time visible. Do not schedule speculative background fetches
+or retry storms. If the provider reports no usable marine grid, return
+`out_of_coverage`; do not silently substitute an inland or distant-ocean grid.
+Provider request count, cache hit rate, upstream error rate, response age, and
+selected grid displacement are required telemetry before public activation.
+
+**Phase 2A foundation status.** `openMeteoMarineAdapter.ts` maps only explicit
+provider fields into `marine-forecast-v1`: `wave_*` remains total significant
+wave height, `wind_wave_*` is wind sea, and `swell_wave_*` is primary swell.
+The adapter preserves a missing secondary swell or current as unavailable,
+records returned grid displacement, and treats an empty hourly series as
+`out_of_coverage`. Its pure fixture boundary deliberately performs no fetches.
+The cache helper generates a 0.01-degree coordinate identity without replacing
+the original requested point in provenance, serves data fresh for 60 minutes,
+and permits a visibly stale response for at most 12 hours.
+
+**Planning call estimates.** The estimates below assume eight Marine Outlook
+opens per monthly active user, on-demand requests only, one 168-hour request
+per cache miss, and cache-hit rates of 70%, 85%, and 92% as locality increases.
+They are planning ranges, not provider billing commitments: Open-Meteo’s
+weighted accounting depends on the final variable set and plan.
+
+| MAU | Forecast views/month | Cached upstream requests | Weighted-call range at 1x–2x | No-cache range at 1x–2x |
+| --- | ---: | ---: | ---: | ---: |
+| 100 | 800 | 240 | 240–480 | 800–1,600 |
+| 1,000 | 8,000 | 1,200 | 1,200–2,400 | 8,000–16,000 |
+| 10,000 | 80,000 | 6,400 | 6,400–12,800 | 80,000–160,000 |
+
+**Phase 2B proposal — Marine Outlook UI (approval required).** Reuse the
+existing `Card` glass primitive and Astronomy dashboard hierarchy: a single
+Marine Outlook lead card with selected area, forecast model, valid time,
+freshness, and source grid context; a full-width seven-day total-wave trend;
+then compact paired cards for primary swell and wind waves. A source-backed
+hourly detail sheet can show direction, period, wind/gust, current, and SST
+only where supplied. Latest buoy observations stay in their existing separate
+surface and are visually labeled as observations, never blended into the model
+curve. `out_of_coverage`, partial component, stale, and distant-grid states
+will use the existing status-card treatments. No map changes are proposed.
 
 **Estimated effort.** Data-contract and provider spike: 1-2 weeks. A US-first,
 source-aware window with observation comparison: 3-5 weeks after the spike.
