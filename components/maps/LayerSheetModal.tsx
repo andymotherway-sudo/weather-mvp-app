@@ -22,6 +22,7 @@ export function LayerSheetModal(props: {
   onOpenStandardMap?: () => void;
   onOpenAstroMap?: () => void;
   onOpenAviationMap?: () => void;
+  onOpenNauticalMap?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const {
@@ -35,6 +36,7 @@ export function LayerSheetModal(props: {
     onOpenStandardMap,
     onOpenAstroMap,
     onOpenAviationMap,
+    onOpenNauticalMap,
   } = props;
 
   const [mode, setMode] = useState<LayerSheetMode>('standard');
@@ -137,6 +139,14 @@ export function LayerSheetModal(props: {
                   label="Aviation"
                   active={mode === 'aviation'}
                   onPress={() => handleSelectMode('aviation')}
+                />
+                <SegmentButton
+                  label="Nautical"
+                  active={state.viewId === 'mariner'}
+                  onPress={() => {
+                    onOpenNauticalMap?.();
+                    onClose();
+                  }}
                 />
                 <SegmentButton
                   label="Astronomy"

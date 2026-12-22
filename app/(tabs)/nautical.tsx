@@ -3,7 +3,7 @@
 // Driven by a selected marine area (from Buoy Map) + buoy / station search.
 // Also supports "zone mode" when launched from polygon world map.
 
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
@@ -632,6 +632,7 @@ function explainFor(key: ExplainKey) {
 
 export default function NauticalScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const params = useLocalSearchParams<{
     areaId?: string;
     zoneId?: string;
@@ -701,6 +702,19 @@ export default function NauticalScreen() {
   const [selectedPlaceLabel, setSelectedPlaceLabel] = useState<string | null>(null);
   const [placeResults, setPlaceResults] = useState<GeocodeResult[]>([]);
   const [placeSearchLoading, setPlaceSearchLoading] = useState(false);
+
+  const openMarineForecastMap = useCallback(() => {
+    const center = areaCenter(area);
+    router.push({
+      pathname: '/maps',
+      params: {
+        view: 'mariner',
+        lat: String(active?.lat ?? center.lat),
+        lon: String(active?.lon ?? center.lon),
+        label: selectedPlaceLabel ?? active?.name ?? area.name,
+      },
+    } as any);
+  }, [active?.lat, active?.lon, active?.name, area, router, selectedPlaceLabel]);
 
   // Data hooks
   const { data, loading, error, refreshing, refresh } =
@@ -1221,6 +1235,25 @@ export default function NauticalScreen() {
               </Pressable>
             ))}
           </View>
+        )}
+
+        {!searchActive && (
+          <Card style={styles.forecastMapCard}>
+            <Text style={styles.sectionLabel}>Marine forecast map</Text>
+            <Text style={styles.forecastMapTitle}>Explore the seven-day forecast</Text>
+            <Text style={styles.forecastMapDetail}>
+              Scrub the available forecast times, then tap offshore waters to inspect the selected forecast grid point.
+            </Text>
+            <Pressable
+              onPress={openMarineForecastMap}
+              style={styles.forecastMapButton}
+              accessibilityRole="button"
+              accessibilityLabel="Open the marine forecast map"
+            >
+              <Text style={styles.forecastMapButtonText}>Open forecast map</Text>
+              <Text style={styles.forecastMapChevron}>{'>'}</Text>
+            </Pressable>
+          </Card>
         )}
 
         {/* Loading */}
@@ -1783,6 +1816,46 @@ const styles = StyleSheet.create({
   contextCard: {
     marginTop: theme.spacing.lg,
     marginBottom: 0,
+  },
+  forecastMapCard: {
+    marginTop: theme.spacing.lg,
+    marginBottom: 0,
+  },
+  forecastMapTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  forecastMapDetail: {
+    color: theme.colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+    lineHeight: 18,
+    marginTop: 5,
+  },
+  forecastMapButton: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: 'rgba(34,211,238,0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(103,232,249,0.30)',
+  },
+  forecastMapButtonText: {
+    color: theme.colors.accent,
+    fontSize: 13,
+    fontWeight: '900',
+  },
+  forecastMapChevron: {
+    color: theme.colors.accent,
+    fontSize: 18,
+    fontWeight: '800',
+    lineHeight: 18,
   },
   contextValue: {
     color: theme.colors.textPrimary,

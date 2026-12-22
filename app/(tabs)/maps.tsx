@@ -7486,6 +7486,9 @@ export default function MapsScreen() {
           onOpenAviationMap={() => {
             dispatch({ type: 'SET_VIEW', viewId: 'aviation' });
           }}
+          onOpenNauticalMap={() => {
+            dispatch({ type: 'SET_VIEW', viewId: 'mariner' });
+          }}
           />
         ) : null}
 

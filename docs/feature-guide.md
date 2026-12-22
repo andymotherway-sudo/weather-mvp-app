@@ -174,11 +174,12 @@ and available official marine forecast context.
   area, a buoy, or a live forecast. Its hierarchy preserves separate total
   wave height, primary swell, and wind-wave displays for the later licensed
   Marine Outlook activation.
-- The Marine map includes a clearly marked fixture-only timeline for interaction
-  review. It steps through the source fixture's actual valid times and shows
-  point values only. Wind, total-wave, primary-swell, and current map-layer
-  controls remain unavailable until a licensed spatial forecast product is
-  connected; the fixture never colors or recenters the map.
+- **Marine forecast map** is available from the Nautical screen and through
+  the Maps Layers selector's **Nautical** preset. Its clearly marked
+  fixture-only timeline steps through the source fixture's actual valid times
+  and shows point values only. Wind, total-wave, primary-swell, and current
+  map-layer controls remain unavailable until a licensed spatial forecast
+  product is connected; the fixture never colors or recenters the map.
 - A fixture-only point inspector can be opened from a bare Marine-map tap. It
   reports the requested coordinate, returned grid point, grid distance, model
   identity, valid time, and separate wind, wave, swell, and current trends.
