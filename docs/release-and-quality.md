@@ -9,9 +9,9 @@
 | Scope | Adds fixture-only Nautical timeline, point-inspection, comparison, and weather-window controls; refines Nautical source-aware risk and tide presentation; improves Forecaster's Desk revisions and atmospheric evidence; and documents the Phase 6 acceptance protocol. No provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.359-10377.aab` |
-| Built | 2026-12-22 06:40:45 -07:00 |
-| Size | 171,768,758 bytes |
-| SHA-256 | CDF83148A2A4F5A625599F353E1694FFA21B16478FBC22E15BB233E8C5050B12 |
+| Built | 2026-12-22 10:35:50 -07:00 |
+| Size | 171,794,965 bytes |
+| SHA-256 | 39703EBCBEB542C548851620084BE6DF3C38A52AB24CD0CA41D8EF0093C08E25 |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
