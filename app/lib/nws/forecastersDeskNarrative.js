@@ -56,7 +56,7 @@ function sourceSentences(products) {
     for (const [recordSection, text] of sectionText) {
       for (const sentence of text.split(/(?<=[.!?])\s+/).map(cleanText)) {
         if (sentence.length < 38 || !/[.!?]$/.test(sentence) || sentence.includes('...')) continue;
-        records.push({ source, section: recordSection, text: sentence });
+        records.push({ source, section: recordSection, text: sentence, issuedAt: product?.issuedAt ?? null });
       }
     }
   }
@@ -67,6 +67,19 @@ function sourceSentences(products) {
     seen.add(key);
     return true;
   });
+}
+
+function hasExpiredRelativeTiming(timing, issuedAt, nowMs) {
+  if (!timing || !issuedAt || !Number.isFinite(nowMs)) return false;
+  const issued = Date.parse(issuedAt);
+  if (!Number.isFinite(issued)) return false;
+  const normalized = timing.toLowerCase();
+  // These terms are tied to the discussion's issuance date. Do not keep an
+  // overnight event in the future after its stated overnight window has passed.
+  if (/\b(?:late tonight|early tonight|tonight|overnight)\b/.test(normalized)) {
+    return nowMs > issued + 18 * 60 * 60 * 1000;
+  }
+  return false;
 }
 
 function impactCategories(text) {
@@ -264,15 +277,17 @@ function mechanismRecords(records) {
 /**
  * @param {{ afd?: { text?: string | null } | null, hwo?: { text?: string | null } | null }} products
  */
-function buildForecastersDeskNarrative(products) {
+function buildForecastersDeskNarrative(products, options = {}) {
+  const nowMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const records = sourceSentences(products);
   const baseline = pickBaseline(candidateRecords(records));
   const selected = [];
   const seen = new Set();
   for (const candidate of candidateRecords(records)) {
+    if (hasExpiredRelativeTiming(candidate.timing, candidate.issuedAt, nowMs)) continue;
     if (baseline && (candidate === baseline || (candidate.category === 'sky' && baseline.category === 'sky' && skyRegime(candidate.text) === skyRegime(baseline.text)) || (candidate.category === baseline.category && sharesMeaning(candidate.text, baseline.text)))) continue;
     const key = storyKey(candidate);
-    if (seen.has(key) || selected.some((event) => event.sourceReference.text === candidate.text || (sharesMeaning(event.sourceReference.text, candidate.text) && event.category === candidate.category))) continue;
+    if (seen.has(key) || selected.some((event) => event.sourceReference.text === candidate.text || (sharesMeaning(event.sourceReference.text, candidate.text) && event.category === candidate.category) || (event.category === 'temperature' && candidate.category === 'temperature' && temperatureTrend(event.sourceReference.text) === temperatureTrend(candidate.text)))) continue;
     seen.add(key);
     selected.push({
       id: key,

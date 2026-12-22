@@ -6,6 +6,13 @@ export interface OmniwxEnv {
   NASA_API_KEY: string;
   WEATHERPOWER_API_KEY?: string;
   WEATHERPOWER_PROBE_TOKEN?: string;
+  /** Disabled until commercial approval; key must be a Worker secret. */
+  MARINE_FORECAST_PROVIDER?: string;
+  OPEN_METEO_MARINE_API_KEY?: string;
+  OPEN_METEO_MARINE_BASE_URL?: string;
+  MARINE_FORECAST_LIMITER?: {
+    limit(args: { key: string; delta?: number }): Promise<{ success: boolean }>;
+  };
   AIRNOW_API_KEY?: string;
   NASA_FIRMS_MAP_KEY?: string;
   RADAR_IEM_WMS_BASE?: string;

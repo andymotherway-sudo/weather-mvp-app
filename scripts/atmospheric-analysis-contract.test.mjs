@@ -33,9 +33,10 @@ test('atmospheric analysis is image-first, source-bound, and uses the shared gla
   assert.match(worker, /spc-mid-level-lapse-rates/);
   assert.match(worker, /coverage: "regional-sector"/);
   assert.match(worker, /This regional SPC sector is not verified for your location/);
-  assert.match(board, /Regional SPC diagnostics are withheld/);
   assert.match(board, /product\.group === 'diagnostic' && product\.availability === 'available'/);
-  assert.match(board, /No location-verified regional diagnostic maps are available right now/);
+  assert.match(board, /Regional diagnostics unavailable for this location/);
+  assert.doesNotMatch(board, /No location-verified regional diagnostic maps are available right now/);
+  assert.doesNotMatch(board, /surfaceScrim/);
   assert.match(worker, /withinConus/);
   assert.match(worker, /atmospheric-analysis\/image/);
   assert.match(worker, /contentType\.startsWith\("image\/"\)/);

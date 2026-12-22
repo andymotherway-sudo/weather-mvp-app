@@ -61,12 +61,15 @@ export function estimateMarineForecastCalls({
   const forecastViews = Math.max(0, Math.round(mau * viewsPerMau));
   const hitRate = Math.max(0, Math.min(1, cacheHitRate));
   const multiplier = Math.max(1, weightedRequestMultiplier);
+  // Keep binary floating-point noise from turning an exact 40-call estimate
+  // into 41 before applying the conservative ceiling.
+  const ceiling = (value: number) => Math.ceil(Number(value.toFixed(8)));
   return {
     mau,
     forecastViews,
     cacheHitRate: hitRate,
     weightedRequestMultiplier: multiplier,
-    weightedCalls: Math.ceil(forecastViews * (1 - hitRate) * multiplier),
-    noCacheWeightedCalls: Math.ceil(forecastViews * multiplier),
+    weightedCalls: ceiling(forecastViews * (1 - hitRate) * multiplier),
+    noCacheWeightedCalls: ceiling(forecastViews * multiplier),
   };
 }

@@ -10,6 +10,7 @@ import { pruneRadarManifests, readLatestRadarManifest, upsertRadarManifest } fro
 import { readRadarPipelineRun, recordRadarPipelineRun } from "./services/radarPipelineStatus";
 import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services/radarSiteActivity";
 import { probeWeatherPowerSounding } from "./services/weatherPower";
+import { configuredMarineForecastProvider, fetchOpenMeteoMarineForecast } from "./services/marineForecast";
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
 import { createRequestContext } from "./middleware/requestId";
@@ -1175,6 +1176,9 @@ const GLOBAL_ALERTS_TTL_SECONDS = 5 * 60;
 const GLOBAL_ALERTS_STALE_SECONDS = 6 * 3600;
 const MARINE_CONDITIONS_TTL_SECONDS = 15 * 60;
 const MARINE_CONDITIONS_STALE_SECONDS = 12 * 3600;
+const MARINE_FORECAST_TTL_SECONDS = 60 * 60;
+const MARINE_FORECAST_STALE_SECONDS = 12 * 3600;
+const MARINE_FORECAST_CACHE_VERSION = "marine-forecast-v1";
 const FIRE_HOTSPOTS_TTL_SECONDS = 20 * 60;
 const FIRE_HOTSPOTS_STALE_SECONDS = 12 * 3600;
 const FIRE_HOTSPOTS_CACHE_VERSION = "firms-v3";
@@ -6881,8 +6885,15 @@ async function fetchSpcSevereSetup(
 }
 
 function buildAlertChanges(alerts: GlobalAlert[]): NwsDeskPayload["alertChanges"] {
+  const now = Date.now();
   return alerts
     .filter((alert) => alert.source === "weather.gov" && !alert.derived)
+    // The active point feed normally excludes expired alerts, but preserve the
+    // contract if a cached or delayed upstream item outlives its end time.
+    .filter((alert) => {
+      const ends = Date.parse(alert.ends ?? alert.expires ?? "");
+      return !Number.isFinite(ends) || ends > now;
+    })
     .sort((a, b) => Date.parse(b.sent ?? "") - Date.parse(a.sent ?? ""))
     .slice(0, 5)
     .map((alert) => ({
@@ -14863,6 +14874,64 @@ async function handleWorkerRequest(
             status: 200,
             headers: { "content-type": "application/json; charset=utf-8" },
           });
+        },
+      });
+    }
+
+    if (url.pathname === "/api/marine/forecast" || url.pathname === "/v1/marine/forecast") {
+      const lat = Number(url.searchParams.get("lat"));
+      const lon = Number(url.searchParams.get("lon"));
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        return new Response(JSON.stringify({ ok: false, error: "lat and lon must be valid coordinates" }), {
+          status: 400,
+          headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+
+      const provider = configuredMarineForecastProvider(env);
+      // This route ships disabled. A commercial provider, its Worker secret,
+      // and a fail-closed rate limiter are all required before any traffic flows.
+      if (!provider || !env.MARINE_FORECAST_LIMITER) {
+        return new Response(JSON.stringify({ ok: false, error: "marine-forecast-not-enabled" }), {
+          status: 503,
+          headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+
+      const limit = await checkRateLimit(env.MARINE_FORECAST_LIMITER, requestRateLimitSubject(request, "marine-forecast"), {
+        retryAfterSeconds: 60,
+      });
+      if (!limit.allowed) {
+        return new Response(JSON.stringify({ ok: false, error: "marine-forecast-rate-limited" }), {
+          status: 429,
+          headers: withCors({ "content-type": "application/json", "retry-after": String(limit.retryAfterSeconds ?? 60) }),
+        });
+      }
+
+      const cacheKeyUrl = new URL(request.url);
+      cacheKeyUrl.pathname = "/__cache__/api/marine/forecast";
+      cacheKeyUrl.searchParams.set("provider", provider);
+      cacheKeyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.01)));
+      cacheKeyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.01)));
+      cacheKeyUrl.searchParams.set("v", MARINE_FORECAST_CACHE_VERSION);
+      const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
+
+      return swrFetchJson(request, ctx, {
+        cacheKey,
+        ttlSeconds: MARINE_FORECAST_TTL_SECONDS,
+        staleSeconds: MARINE_FORECAST_STALE_SECONDS,
+        fetchUpstream: async () => {
+          const response = await fetchOpenMeteoMarineForecast(env, { lat, lon });
+          if (!response.ok) return response;
+          const payload = await response.json();
+          return new Response(JSON.stringify({
+            ok: true,
+            provider,
+            requestedPoint: { lat, lon },
+            fetchedAt: new Date().toISOString(),
+            sourceUpdatedAt: null,
+            payload,
+          }), { headers: { "content-type": "application/json; charset=utf-8" } });
         },
       });
     }

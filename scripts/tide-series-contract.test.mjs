@@ -21,8 +21,15 @@ test('tide curve uses NOAA interval predictions instead of an inferred wave', as
 });
 
 test('only tide events within the interval series domain are labeled', async () => {
-  const chart = await readFile(chartUrl, 'utf8');
+  const [chart, nautical] = await Promise.all([
+    readFile(chartUrl, 'utf8'),
+    readFile(new URL('../app/(tabs)/nautical.tsx', import.meta.url), 'utf8'),
+  ]);
 
   assert.match(chart, /eventTime >= start && eventTime <= end/);
   assert.match(chart, /visibleEvents/);
+  assert.match(nautical, /const tidePredictionsToShow = showAllTideEvents/);
+  assert.match(nautical, /upcomingTidePredictions\.slice\(0, 4\)/);
+  assert.match(nautical, /Show all \$\{upcomingTidePredictions\.length\} upcoming events/);
+  assert.match(nautical, /Tide Predictions \(wxLab\)<\/Text>\n            <TidePredictionChart/);
 });

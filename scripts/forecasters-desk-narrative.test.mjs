@@ -121,3 +121,15 @@ This system will continue through the entire western CONUS, bringing colder temp
   assert.ok(!times.some((time) => /by possible|through the entire/.test(time)));
   assert.ok(narrative.developments.some((event) => /cooler temperatures/i.test(event.headline)));
 });
+
+test('expired overnight wording and repeated cooling do not create future duplicate developments', () => {
+  const narrative = buildForecastersDeskNarrative({
+    afd: {
+      issuedAt: '2026-12-21T23:00:00Z',
+      text: `.SHORT TERM...\nLight desert rain showers will end overnight.\nCooler temperatures continue through Thursday.\nCooler temperatures arrive Wednesday in the lower deserts.`,
+    },
+    hwo: null,
+  }, { nowMs: Date.parse('2026-12-22T18:00:00Z') });
+  assert.equal(narrative.developments.some((event) => /rain|snow/i.test(event.headline)), false);
+  assert.equal(narrative.developments.filter((event) => event.category === 'temperature').length, 1);
+});

@@ -20,6 +20,18 @@ describe('worker module', () => {
     }
   });
 
+  it('keeps the seven-day marine forecast route disabled before commercial activation', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const response = await SELF.fetch(new Request('https://omniwx.test/api/marine/forecast?lat=32.866&lon=-117.257'));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ ok: false, error: 'marine-forecast-not-enabled' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('serves compact widget weather through the cached current route', async () => {
     // Clear this deterministic cache key so repeated local or CI runs exercise
     // the current Worker route and its cache behavior independently.

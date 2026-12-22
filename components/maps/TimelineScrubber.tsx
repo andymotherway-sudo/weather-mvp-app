@@ -79,6 +79,13 @@ type TimelineScrubberProps = {
   density?: 'comfortable' | 'compact' | 'ultraCompact';
   expanded?: boolean;
   onToggleExpanded?: () => void;
+  formatFrameLabel?: (iso: string) => string;
+  formatFrameMeta?: (iso: string, index: number, count: number) => string;
+  formatEndpointLabel?: (iso: string) => string;
+  formatEndpointDetail?: (iso: string) => string;
+  latestBadgeLabel?: string;
+  nonLatestBadgeLabel?: string;
+  playAccessibilityLabel?: (playing: boolean) => string;
 };
 
 function TimelineScrubberInner(props: TimelineScrubberProps) {
@@ -97,6 +104,13 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
     density = 'comfortable',
     expanded = true,
     onToggleExpanded,
+    formatFrameLabel = formatRadarFrameLabel,
+    formatFrameMeta,
+    formatEndpointLabel = formatRadarFrameLabel,
+    formatEndpointDetail = formatRelativeFrameAge,
+    latestBadgeLabel = 'LIVE',
+    nonLatestBadgeLabel = 'HISTORY',
+    playAccessibilityLabel = (isPlaying) => (isPlaying ? 'Pause radar loop' : 'Play radar loop'),
   } = props;
 
   const fallbackFrames = useMemo(() => buildFallbackFrames({ minutesBack: 120, stepMinutes: 5 }), []);
@@ -120,8 +134,8 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
     if (frameCount === 0) return 'Latest';
     const frame = effectiveFrames[idxForUI];
     if (!frame?.iso) return `Frame ${idxForUI + 1}`;
-    return formatRadarFrameLabel(frame.iso);
-  }, [effectiveFrames, idxForUI, frameCount]);
+    return formatFrameLabel(frame.iso);
+  }, [effectiveFrames, formatFrameLabel, idxForUI, frameCount]);
 
   const latestIndex = Math.max(0, frameCount - 1);
   const activeFrameAge = useMemo(() => {
@@ -131,19 +145,19 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
 
   const statusBadgeLabel = useMemo(() => {
     if (scrubbing) return 'SCRUB';
-    if (idxForUI === latestIndex) return 'LIVE';
-    return 'HISTORY';
-  }, [idxForUI, latestIndex, scrubbing]);
+    if (idxForUI === latestIndex) return latestBadgeLabel;
+    return nonLatestBadgeLabel;
+  }, [idxForUI, latestBadgeLabel, latestIndex, nonLatestBadgeLabel, scrubbing]);
 
   const oldestLabel = useMemo(() => {
     if (frameCount === 0) return 'Past';
-    return formatRadarFrameLabel(effectiveFrames[0]?.iso ?? '');
-  }, [effectiveFrames, frameCount]);
+    return formatEndpointLabel(effectiveFrames[0]?.iso ?? '');
+  }, [effectiveFrames, formatEndpointLabel, frameCount]);
 
   const latestLabel = useMemo(() => {
     if (frameCount === 0) return 'Now';
-    return formatRadarFrameLabel(effectiveFrames[frameCount - 1]?.iso ?? '');
-  }, [effectiveFrames, frameCount]);
+    return formatEndpointLabel(effectiveFrames[frameCount - 1]?.iso ?? '');
+  }, [effectiveFrames, formatEndpointLabel, frameCount]);
 
   const onTrackLayout = (e: LayoutChangeEvent) => {
     setTrackW(Math.max(0, Math.floor(e.nativeEvent.layout.width)));
@@ -219,7 +233,7 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
     return (
       <View style={styles.collapsedContainer}>
         <Pressable
-          accessibilityLabel={playing ? 'Pause radar loop' : 'Play radar loop'}
+          accessibilityLabel={playAccessibilityLabel(playing)}
           onPress={() => onSetPlaying(!playing)}
           disabled={playDisabled}
           style={[styles.collapsedPlayButton, playing ? styles.controlButtonActive : null, playDisabled ? styles.disabled : null]}
@@ -304,7 +318,9 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
             </View>
           </View>
           <Text style={styles.secondaryLabel}>
-            {frameCount > 0 ? `Frame ${idxForUI + 1} of ${frameCount} · ${activeFrameAge}` : 'No frames'}
+            {frameCount > 0
+              ? formatFrameMeta?.(effectiveFrames[idxForUI]?.iso ?? '', idxForUI, frameCount) ?? `Frame ${idxForUI + 1} of ${frameCount} · ${activeFrameAge}`
+              : 'No frames'}
           </Text>
           <Text style={styles.tertiaryLabel}>
             {scrubbing ? 'Scrubbing timeline' : playing ? (modeLabel ?? 'Loop active') : 'Playback paused'}
@@ -341,8 +357,8 @@ function TimelineScrubberInner(props: TimelineScrubberProps) {
         </View>
 
         <View style={styles.footerRow}>
-          <Text style={styles.footerLabel}>{`${oldestLabel}  ${formatRelativeFrameAge(effectiveFrames[0]?.iso ?? '')}`.trim()}</Text>
-          <Text style={styles.footerLabel}>{`${latestLabel}  ${formatRelativeFrameAge(effectiveFrames[frameCount - 1]?.iso ?? '')}`.trim()}</Text>
+          <Text style={styles.footerLabel}>{`${oldestLabel}  ${formatEndpointDetail(effectiveFrames[0]?.iso ?? '')}`.trim()}</Text>
+          <Text style={styles.footerLabel}>{`${latestLabel}  ${formatEndpointDetail(effectiveFrames[frameCount - 1]?.iso ?? '')}`.trim()}</Text>
         </View>
       </View>
     </View>

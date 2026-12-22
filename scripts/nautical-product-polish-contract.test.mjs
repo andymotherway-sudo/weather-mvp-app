@@ -23,6 +23,8 @@ test('Nautical wxLab retains scientific groups without duplicate total-wave labe
   }
   assert.match(nautical, /k="Primary swell height"/);
   assert.match(nautical, /k="Significant wave height"/);
+  assert.match(nautical, /Composite exposure/);
+  assert.match(nautical, /Data confidence/);
   assert.match(nautical, /showWhenUnavailable/);
   assert.match(nautical, /maximumFractionDigits: 2/);
 });
@@ -34,5 +36,8 @@ test('Nautical risk language remains a planning aid rather than an official advi
   ]);
 
   assert.match(nautical, /This risk summary is a planning aid\. Check official marine forecasts and advisories before departure\./);
+  assert.match(signal, /drivers: \('waves' \| 'wind'\)\[\]/);
+  assert.match(signal, /Very large seas are indicated; wind is a secondary factor/);
+  assert.match(signal, /Severe winds are indicated; seas are a secondary factor/);
   assert.match(signal, /text: 'Wind and wave data are unavailable\. Check official marine forecasts and advisories before departure\.'/);
 });

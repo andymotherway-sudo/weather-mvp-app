@@ -29,6 +29,7 @@ import { useLocationAstroForecast } from '../lib/astro/locationAstro';
 import { useFireContext } from '../lib/fire/useFireContext';
 import { apiUrl } from '../lib/net/apiBase';
 import { useNwsDesk, useNwsStormReports, type NwsStormReport, type NwsStormReports } from '../lib/nws/useNwsDesk';
+import { useNwsDeskHistory } from '../lib/nws/useNwsDeskHistory';
 import { useNwsForecastPeriods, type NwsForecastPeriods } from '../lib/nws/useNwsForecastPeriods';
 import { useAtmosphericAnalysis } from '../lib/nws/useAtmosphericAnalysis';
 import { useOpenMeteoForecast } from '../lib/openmeteo/hooks';
@@ -294,6 +295,13 @@ function findClosestHour(hours: any[], targetMs: number, timeZone?: string | nul
   }
 
   return best;
+}
+
+function formatAlertExpiry(value: string | null, timeZone?: string | null) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: timeZone || undefined });
 }
 
 function hourlyTimeOffsetMinutes(hour: any, targetMs: number, timeZone?: string | null) {
@@ -3845,9 +3853,11 @@ function ForecastConfidenceCard({
 
 function SevereSetupCard({
   desk,
+  timeZone,
   onOpenLearnTopic,
 }: {
   desk: ReturnType<typeof useNwsDesk>['data'];
+  timeZone?: string | null;
   onOpenLearnTopic: (topicId?: string) => void;
 }) {
   const setup = desk?.severeSetup ?? null;
@@ -3935,7 +3945,7 @@ function SevereSetupCard({
               >
                 <View style={nwd.alertChangeTop}>
                   <Text style={nwd.alertChangeType}>{change.changeType}</Text>
-                  {change.sent ? <Text style={nwd.meta}>{formatUpdatedTime(change.sent)}</Text> : null}
+                  {change.ends ? <Text style={nwd.meta}>Ends {formatAlertExpiry(change.ends, timeZone)}</Text> : change.sent ? <Text style={nwd.meta}>{formatUpdatedTime(change.sent, timeZone)}</Text> : null}
                 </View>
                 <Text style={nwd.reportEvent}>{change.event}</Text>
                 {change.headline ? <Text style={nwd.reportDetail} numberOfLines={2}>{change.headline}</Text> : null}
@@ -5579,6 +5589,7 @@ function LandWeatherWithCoords({
     lon: coords.lon,
     enabled: enabled && wxLab,
   });
+  const previousNwsDesk = useNwsDeskHistory(nwsDesk);
 
   const {
     data: atmosphericAnalysis,
@@ -6237,6 +6248,8 @@ function LandWeatherWithCoords({
       {wxLab ? (
         <MeteorologistBriefing
           desk={nwsDesk}
+          previousDesk={previousNwsDesk}
+          analysis={atmosphericAnalysis}
           loading={nwsDeskLoading}
           error={nwsDeskError}
           onOpenLearnTopic={openLearnTopic}
@@ -6246,6 +6259,7 @@ function LandWeatherWithCoords({
       {wxLab ? (
         <SevereSetupCard
           desk={nwsDesk}
+          timeZone={forecastTimeZone}
           onOpenLearnTopic={openLearnTopic}
         />
       ) : null}

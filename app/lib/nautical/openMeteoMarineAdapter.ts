@@ -11,6 +11,8 @@ export type OpenMeteoMarinePayload = {
   latitude?: number;
   longitude?: number;
   timezone?: string;
+  /** Offset for local hourly timestamps when the provider is queried with timezone=auto. */
+  utc_offset_seconds?: number;
   hourly?: {
     time?: (string | number | null | undefined)[];
     wave_height?: NumericArray;
@@ -43,11 +45,18 @@ function numberAt(values: NumericArray | undefined, index: number) {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function isoTime(value: string | number | null | undefined) {
+function isoTime(value: string | number | null | undefined, utcOffsetSeconds = 0) {
   if (typeof value === 'number') return new Date(value * 1000).toISOString();
   if (typeof value !== 'string') return null;
-  const normalized = value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`;
-  const parsed = Date.parse(normalized);
+  if (value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value)) {
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+  }
+
+  // Open-Meteo returns local wall-clock strings for timezone=auto. Convert
+  // through the response offset instead of mislabeling them as UTC.
+  const localUtc = Date.parse(`${value}Z`);
+  const parsed = localUtc - utcOffsetSeconds * 1000;
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
 
@@ -117,7 +126,7 @@ export function adaptOpenMeteoMarineForecast({
     ? { lat: payload.latitude as number, lon: payload.longitude as number }
     : null;
   const hours = times.reduce((items: MarineForecastHour[], time, index) => {
-    const validAt = isoTime(time);
+    const validAt = isoTime(time, payload.utc_offset_seconds ?? 0);
     if (!validAt) return items;
     const secondaryHeight = numberAt(hourly.secondary_swell_wave_height, index);
     const currentSpeedKts = knots(numberAt(hourly.ocean_current_velocity, index), units.ocean_current_velocity);

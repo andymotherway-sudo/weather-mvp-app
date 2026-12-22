@@ -37,6 +37,13 @@ wind, humidity, sunrise, sunset, daylight, and a daily forecast.
   NWS products remain available whenever more detail is useful. The original
   AFD also exposes its available operational sections as navigation chips;
   selecting one changes only the view of the unmodified source text.
+  After the app has received two dated AFDs for the same WFO, **What's
+  Changed?** compares their structured, source-bound local developments for
+  timing, added emphasis, and newly explicit uncertainty. It is omitted until
+  that prior source exists; prose-only rewrites do not become forecast changes.
+  Conditional wording remains visible as forecaster language, not a numeric
+  confidence score. Expanded mechanism rows may link to a currently available,
+  keyword-relevant official analysis product with its source and valid time.
 - wxLab's **Severe Setup** appears only for an organized SPC severe-weather
   category at the selected location. A broad SPC general-thunderstorm (`TSTM`)
   area is not presented as local severe guidance; active local NWS alerts
@@ -158,11 +165,34 @@ and available official marine forecast context.
   separate; missing fields remain unavailable rather than being inferred. A
   commercial-provider selection is still required before live forecast traffic
   is enabled.
+- The Worker integration is prepared but disabled by default. It needs an
+  approved Open-Meteo commercial plan, an edge-only API-key secret, a
+  fail-closed request limiter, and an explicit deployment before the existing
+  Marine Outlook can receive live forecasts.
 - The design-review **Seven-day preview** is intentionally kept out of the live
   Nautical screen so fixture data cannot be mistaken for the selected marine
   area, a buoy, or a live forecast. Its hierarchy preserves separate total
   wave height, primary swell, and wind-wave displays for the later licensed
   Marine Outlook activation.
+- The Marine map includes a clearly marked fixture-only timeline for interaction
+  review. It steps through the source fixture's actual valid times and shows
+  point values only. Wind, total-wave, primary-swell, and current map-layer
+  controls remain unavailable until a licensed spatial forecast product is
+  connected; the fixture never colors or recenters the map.
+- A fixture-only point inspector can be opened from a bare Marine-map tap. It
+  reports the requested coordinate, returned grid point, grid distance, model
+  identity, valid time, and separate wind, wave, swell, and current trends.
+  It remains unavailable outside the fixture's declared coverage. No second
+  independent live model or time-aligned buoy observation is connected, so the
+  model-comparison and buoy-verification sections deliberately remain
+  unavailable rather than implying agreement or accuracy.
+- The Marine Weather Window explorer screens upcoming fixture intervals against
+  saved personal preferences for wind, wave height, and wave period, with an
+  optional daypart filter. It explains which forecast values exceed a selected
+  preference and can move the existing Marine map timeline to that interval.
+  This is exploratory decision support only: it does not determine whether a
+  vessel may depart, route offshore, or meet a safety standard. Missing wind,
+  gust, wave, period, or direction values produce an incomplete interval.
 - Where NOAA supports it, Nautical renders a 48-hour tide curve from actual
   15-minute interval predictions in the station's MLLW datum. Stations without
   interval coverage retain their official high/low event list rather than an

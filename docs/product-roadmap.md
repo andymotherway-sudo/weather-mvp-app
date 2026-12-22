@@ -96,6 +96,9 @@ activation.
 | P2-A | Seven-day Marine Forecast Foundation | P1-D contract; commercial-provider decision before activation | Complete in code and fixtures: provider-independent Open-Meteo adapter, grid-displacement/missing-field quality context, 60-minute fresh and 12-hour stale cache policy, and weighted-call estimator. The existing one-hour Worker payload now leaves primary swell unavailable unless a true swell component is present. No commercial endpoint, secret, deployment, or new UI is active. |
 | P2-B | Marine Outlook presentation preview | P2-A contract and existing glass primitives | Design-review preview complete: a fixture-only Simple Nautical card reuses `Card` glass hierarchy for lead trend, seven-day total-wave chart, and separate primary-swell/wind-wave panels. It names the test grid and does not use active-location, buoy, or provider data. Live UI activation remains pending commercial licensing, provider configuration, and device acceptance. |
 | P2-D | Marine Outlook activation | Commercial provider selection, accepted terms, configured non-client secret, cache-cost review | Blocked: the presentation contract exists, but no licensed seven-day forecast provider has been selected or activated. Do not show model-derived waves, currents, or sea-state trends until this gate is complete. |
+| P2-E | Nautical map forecast timeline | Verified spatial raster/vector provider with valid-time metadata, licensing, and coverage review | Fixture control implementation complete: the Marine map can scrub, step, and play the existing seven real design-review timestamps without camera writes or imagery downloads. Wind, total-wave, primary-swell, and current map layers remain intentionally unavailable because the current contract is a point forecast, not a spatial field. |
+| P2-F | Marine point forecast and comparison | Activated provider plus independently sourced second model and compatible buoy feeds | Fixture-only point inspection is implemented: bare Marine-map taps preserve selected coordinates, returned grid point, distance, valid time, and separate wind/wave/swell/current charts. Strict utilities reject out-of-coverage or stale forecasts and require compatible variables plus a 30-minute time match for buoy comparison. The second-model selector remains unavailable until genuinely independent provider data is licensed and aligned. |
+| P2-G | Marine Weather Window explorer | Activated licensed marine forecast data and device acceptance | Fixture-only preference screening is implemented for wind, gusts, wave height, period, direction relationship, and currents when available. It persists personal comparison preferences, marks missing core values incomplete, and selects the matching existing map timeline frame without camera writes. It does not provide routing, vessel calculations, or safety authorization. |
 | P3-D | NOAA tide curve | Selected NOAA-compatible tide station and interval prediction availability | Implemented and repository-tested: a 48-hour curve uses actual 15-minute NOAA interval predictions referenced to MLLW, labels only events in its time domain, and retains high/low events if interval data is unavailable. Android visual/network acceptance remains pending. |
 | P1-E | Aviation reliability and scope decision | P0-C findings; saved-pin persistence contract; provider/safety review for any new data class | Existing airport/route workflow device proof, followed by a separate approved decision on whether official briefing or NOTAM/TFR integrations are in scope. |
 | P1-F | Astronomy planning discovery | P0-C findings; bounded multi-location cache policy; any smoke-provider licensing | Single-location explanation remains correct; approved design for saved-place comparison, with smoke/seeing explicitly unavailable until sourced. |
@@ -139,6 +142,92 @@ Short Term, Long Term, Aviation, and Marine) rather than a generic sentence
 timeline. Missing sections or pattern signals remain unavailable rather than
 being inferred. Timeline labels use only meaningful forecast periods rather
 than sentence fragments; the full unmodified AFD remains one tap away.
+
+**Phase 5 implemented; device acceptance pending: Forecaster's Desk
+Intelligence.** The client retains the two most recent dated AFD/HWO source
+snapshots per WFO and compares only structured, source-bound developments.
+The compact **What's Changed?** section is shown only when a reliable prior
+discussion exists and reports meaningful timing, emphasis, or uncertainty
+changes without treating wording edits as forecast revisions. NWS confidence
+qualifiers remain qualitative. Expanded atmospheric mechanisms can link to an
+available official product only when its verified keywords match the cited
+mechanism; product source, valid time, original legend, and units remain
+preserved in the analysis viewer.
+
+### Phase 6: Nautical and Forecaster's Desk Acceptance
+
+**Status: ready to run; no feature work authorized.** This is a focused,
+moderated usability and data-integrity exercise for the completed Nautical and
+Forecaster's Desk work. Developer, automated, fixture, and device checks
+remain valuable regression evidence, but they are not evidence that users
+understand the product. Findings from this exercise are the gate for further
+redesign work in these areas.
+
+#### Participants and Setup
+
+Recruit 6-9 people: 2-3 coastal boaters, 2-3 weather enthusiasts, and 2-3
+advanced users who regularly read maps, charts, or official weather products.
+Include at least two Android users and record the device model, Android
+version, app build/version code, font scale, network type, selected location,
+and whether the session used live data or a controlled fixture. Do not coach
+participants beyond reading each task verbatim. Encourage think-aloud feedback
+and record the first path they attempt before offering help.
+
+Before every session, record the selected land location, selected marine area,
+buoy, tide station, forecast-provider mode, forecast valid time, observation
+time/age, and NWS product issuance time. For fixture-only Marine timeline,
+point-inspector, model comparison, and weather-window states, label the
+session as a controlled prototype test and do not treat it as evidence of live
+provider coverage or forecast accuracy.
+
+#### Scenario Script
+
+| Area | Task | Success evidence | Integrity check |
+| --- | --- | --- | --- |
+| Nautical | Find a marine area and identify the selected area, buoy, and tide station. | Participant names each source role without equating a remote buoy with the selected location. | Record buoy distance, observation age, and tide-prediction datum/source. |
+| Nautical | Explain total wave height, period, direction, and wind from the current view. | Participant identifies the primary condition and distinguishes swell from wind waves when shown. | Confirm unavailable components are not described as zero or observed. |
+| Nautical map | Scrub, step, and play forecast frames while retaining map context. | Participant changes time and returns to the intended frame without losing camera or selected location. | Verify the displayed valid time, legend, point values, and layer remain synchronized. |
+| Nautical map | Inspect an offshore point. | Participant finds coordinates, provider, actual grid point, grid distance, valid time, and unavailable state where applicable. | Confirm no forecast grid point is described as an exact observation. |
+| Nautical map | Compare models and nearby buoy observations when supported. | Participant explains which data are comparable and why a disabled comparison is unavailable. | Confirm model comparison is offered only for independent aligned outputs and buoy matching retains time/distance context. |
+| Nautical | Find less demanding periods using personal preferences. | Participant adjusts preferences, identifies a lower-demand interval, and opens that interval on the map. | Confirm language remains preference screening, not a safety or departure recommendation; missing data cannot look favorable. |
+| Nautical | Find source, age, and limitations. | Participant can locate provider/source, valid or observed time, freshness, and a relevant limitation. | Record any ambiguity between forecast, buoy observation, tide prediction, or fixture data. |
+| Forecaster's Desk | Identify the main weather story and the next material changes. | Participant summarizes the Big Picture and two distinct timeline developments with timing. | Check that the selected AFD is current and no expired development is displayed as upcoming. |
+| Forecaster's Desk | Explain why the pattern is changing and inspect evidence. | Participant opens a mechanism, recognizes it as forecaster context, and opens an official product or wxLearn explanation. | Confirm source, valid time, coverage, legend, and observation-versus-forecast status are legible. |
+| Forecaster's Desk | Recognize uncertainty and changes between discussions. | Participant distinguishes a qualified forecast from a confirmed statement and correctly interprets What's Changed. | Confirm a revision is shown only when two dated products are available; wording-only differences are not framed as forecast changes. |
+| Forecaster's Desk | Access the full NWS discussion and forecast verification. | Participant opens the original AFD/HWO, finds a section, and explains a valid comparison or why it is unavailable. | Confirm source text is unmodified and verification retains station, time, distance, forecast-period alignment, and freshness. |
+
+#### Evidence Record
+
+Create one record for every attempted task:
+
+| Field | Required record |
+| --- | --- |
+| Session | Participant category, anonymized identifier, date, facilitator, device model, Android version, app version/build code, font scale, and network state. |
+| Context | Land location, marine area, buoy, tide station, WFO, provider/fixture mode, forecast valid time, observation time/age, and source issuance/fetch time. |
+| Outcome | Success, partial success, failure, completion time, first interaction path, prompts required, and whether the participant self-corrected. |
+| Friction | Confusing control, misread label/value, user error, missing information, accessibility/readability issue, and direct participant wording. |
+| Integrity | Stale/unavailable state, source mismatch, time-zone issue, forecast-versus-observation ambiguity, grid displacement, map-camera change, or unsupported safety interpretation. |
+| Evidence | Redacted screen recording or screenshot, reproduction steps, network state, and relevant source identifiers/timestamps. |
+
+Use median completion time by participant group as a signal, not as a standalone
+pass/fail metric. A task is ready to advance only when participants can
+complete it without misleading interpretation and the displayed data retain
+their correct source, valid time, freshness, and limitations.
+
+#### Triage After Sessions
+
+| Priority | Classification | Required response |
+| --- | --- | --- |
+| P0 | Incorrect, stale, mismatched, unsafe, or materially misleading weather/marine information; loss of map camera; broken core interaction; source or time provenance failure. | Reproduce, protect with a regression test where practical, correct before release/promotion, and repeat the affected participant scenario. |
+| P1 | A supported task is difficult to discover, routinely misunderstood, unreadable at normal/increased font size, or requires facilitator help. | Prioritize a focused usability correction after evidence review; retest with at least two relevant participants. |
+| P2 | Enhancement request that does not impair correctness or supported-task comprehension. | Add to this roadmap only after confirming it does not mask a P0/P1 issue. |
+| Deferred specialist capability | Requires live licensed spatial marine data, independent model outputs, routing/vessel modeling, new official products, or an unapproved provider/cost decision. | Keep explicitly unavailable; do not simulate it for acceptance or describe it as shipped. |
+
+The final Phase 6 evidence packet must include the completed task records,
+aggregated completion/time results, prioritized findings, screenshots or
+recordings where consent permits, source-freshness notes, and an explicit list
+of scenarios not testable because their provider gate remains closed. No new
+Nautical or Forecaster's Desk redesign begins until those findings are reviewed.
 
 **Atmospheric Analysis package implemented; device acceptance pending.** The
 Desk now adds a separate graphical workstation without changing the shared
@@ -455,6 +544,18 @@ records returned grid displacement, and treats an empty hourly series as
 The cache helper generates a 0.01-degree coordinate identity without replacing
 the original requested point in provenance, serves data fresh for 60 minutes,
 and permits a visibly stale response for at most 12 hours.
+
+**Worker activation preparation.** The dormant `/api/marine/forecast` route
+uses the same 60-minute fresh and 12-hour stale-while-revalidate policy and
+keys cache entries by provider plus a 0.01-degree requested coordinate. It
+will not make an upstream call until all three activation controls exist: the
+approved `MARINE_FORECAST_PROVIDER=open-meteo` setting, the Worker-only
+`OPEN_METEO_MARINE_API_KEY` secret, and a fail-closed
+`MARINE_FORECAST_LIMITER` binding. Its seven-day request asks for explicit
+total-wave, wind-wave, swell, secondary-swell, wind, current, and SST fields;
+the existing app adapter remains the single place that normalizes that payload
+into `marine-forecast-v1`. The live Nautical screen still does not import this
+client or show model forecast data.
 
 **Planning call estimates.** The estimates below assume eight Marine Outlook
 opens per monthly active user, on-demand requests only, one 168-hour request

@@ -4,6 +4,8 @@ export type MarineConditionSignal = {
   level: MarineConditionLevel;
   text: string;
   completeness: 'none' | 'partial' | 'complete';
+  /** The measurements that set the scan-level condition badge. */
+  drivers: ('waves' | 'wind')[];
 };
 
 function severityForWaveHeight(waveM: number | null | undefined): MarineConditionLevel | null {
@@ -57,6 +59,7 @@ export function getMarineConditionSignal(args: {
     return {
       level: 'Unknown',
       completeness: 'none',
+      drivers: [],
       text: 'Wind and wave data are unavailable. Check official marine forecasts and advisories before departure.',
     };
   }
@@ -67,16 +70,32 @@ export function getMarineConditionSignal(args: {
   const completeness = waveLevel && windLevel ? 'complete' : 'partial';
   const partialSuffix = completeness === 'partial' ? ' One of wind or wave height is unavailable.' : '';
 
-  const textByLevel: Record<Exclude<MarineConditionLevel, 'Unknown'>, string> = {
-    Low: 'Lower wind and wave exposure in the available data.',
-    Moderate: 'Winds or seas may be uncomfortable for some trips.',
-    High: 'Rougher winds or seas may challenge smaller vessels.',
-    Extreme: 'Severe winds or seas are indicated.',
-  };
+  const drivers = [
+    ...(waveLevel === level ? ['waves' as const] : []),
+    ...(windLevel === level ? ['wind' as const] : []),
+  ];
+
+  const text =
+    level === 'Extreme' && drivers.length === 1 && drivers[0] === 'waves'
+      ? 'Very large seas are indicated; wind is a secondary factor in the available data.'
+      : level === 'Extreme' && drivers.length === 1 && drivers[0] === 'wind'
+        ? 'Severe winds are indicated; seas are a secondary factor in the available data.'
+        : level === 'Extreme'
+          ? 'Very large seas and severe winds are indicated.'
+          : level === 'High' && drivers.length === 1 && drivers[0] === 'waves'
+            ? 'Rough seas may challenge smaller vessels.'
+            : level === 'High' && drivers.length === 1 && drivers[0] === 'wind'
+              ? 'Strong winds may challenge smaller vessels.'
+              : level === 'High'
+                ? 'Rough winds or seas may challenge smaller vessels.'
+                : level === 'Moderate'
+                  ? 'Winds or seas may be uncomfortable for some trips.'
+                  : 'Lower wind and wave exposure in the available data.';
 
   return {
     level,
     completeness,
-    text: `${textByLevel[level]}${partialSuffix}`,
+    drivers,
+    text: `${text}${partialSuffix}`,
   };
 }

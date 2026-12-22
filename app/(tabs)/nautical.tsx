@@ -521,11 +521,6 @@ function displayMetric(value: number | null | undefined, unit: string, digits = 
   return n === '-' ? '-' : `${n} ${unit}`;
 }
 
-function displayCompass(deg: number | null | undefined) {
-  const dir = degToCompass(deg);
-  return dir === '-' ? '-' : dir;
-}
-
 // ---------- Nerdy "Explain" content ---------------------------------
 
 type ExplainKey =
@@ -655,6 +650,7 @@ export default function NauticalScreen() {
   const isZoneMode = !!zoneId;
 
   const [mode, setMode] = useState<Mode>('simple');
+  const [showAllTideEvents, setShowAllTideEvents] = useState(false);
   const { active } = usePlace();
   const { tempUnit } = useSettings();
   const lastAutoCoastPlaceKeyRef = useRef<string | null>(null);
@@ -711,7 +707,7 @@ export default function NauticalScreen() {
     useNauticalSummary(station);
 
   const { data: allBuoyData } = useAllBuoyDetails();
-  const allBuoys: BuoyDetailData[] = allBuoyData ?? [];
+  const allBuoys: BuoyDetailData[] = useMemo(() => allBuoyData ?? [], [allBuoyData]);
 
   // station.id is a tide station id, not a buoy id.
   const stationBuoyId = station.buoyId ?? null;
@@ -979,7 +975,6 @@ export default function NauticalScreen() {
   const sourceLabel = buoyData
     ? 'Live buoy observation'
     : conditions?.modelSource ?? 'Marine model';
-  const dataTimestamp = observedTs ?? modelValidAt;
   const dataTimeLabel = observedTs
     ? formatObservationAge(observedTs)
     : modelValidAt
@@ -1028,6 +1023,13 @@ export default function NauticalScreen() {
   const predictions = (data?.predictions ?? []) as TidePrediction[];
   const tideSeries = data?.tideSeries ?? [];
   const forecastPeriods = (forecast?.periods ?? []) as ForecastPeriod[];
+  const upcomingTidePredictions = predictions.filter((prediction) => {
+    const time = Date.parse(prediction.time);
+    return Number.isFinite(time) && time >= Date.now();
+  });
+  const tidePredictionsToShow = showAllTideEvents
+    ? upcomingTidePredictions
+    : upcomingTidePredictions.slice(0, 4);
 
   // Nerdy model (typed)
   const nerdy = buildNerdyData({
@@ -1268,11 +1270,6 @@ export default function NauticalScreen() {
             <View style={styles.riskRow}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.sectionLabel}>Sea State</Text>
-                {activeBuoy && (
-                  <Text style={styles.simpleMeta}>
-                    Buoy source: {activeBuoy.name ?? activeBuoy.id} ({activeBuoy.id})
-                  </Text>
-                )}
               </View>
               <View style={[styles.riskBadge, riskStyle]}>
                 <Text style={styles.riskBadgeText}>{seaRisk.level}</Text>
@@ -1295,34 +1292,15 @@ export default function NauticalScreen() {
               Wind {windSpeedKts != null ? `${Math.round(windSpeedKts)} kt` : '-'}
               {windGustKts != null ? ` (gust ${Math.round(windGustKts)} kt)` : ''}
               {windDirDeg != null ? ` @ ${windDir} (${Math.round(windDirDeg)} deg)` : ''}
+              {beaufort.force != null ? ` · Beaufort F${beaufort.force}` : ''}
             </Text>
 
             <Text style={styles.simpleMeta}>
-              Beaufort {beaufort.force != null ? `F${beaufort.force}` : '-'} ·{' '}
-              {beaufort.label}
+              Sea surface {formatTemp(waterTempC, tempUnit)}
+              {airTempC != null ? ` · Air ${formatTemp(airTempC, tempUnit)}` : ''}
+              {visibilityNm != null ? ` · Visibility ${displayNumber(visibilityNm, 1)} nm` : ''}
+              {pressureHpa != null ? ` · ${displayNumber(pressureHpa, 0)} hPa` : ''}
             </Text>
-
-            <Text style={styles.simpleMeta}>
-              Sea surface temp {formatTemp(waterTempC, tempUnit)}
-            </Text>
-
-            {airTempC != null && (
-              <Text style={styles.simpleMeta}>
-                Air temp {formatTemp(airTempC, tempUnit)}
-              </Text>
-            )}
-
-            {visibilityNm != null && (
-              <Text style={styles.simpleMeta}>
-                Visibility {visibilityNm.toFixed(1)} nm
-              </Text>
-            )}
-
-            {pressureHpa != null && (
-              <Text style={styles.simpleMeta}>
-                Pressure {Math.round(pressureHpa)} hPa
-              </Text>
-            )}
 
             <Text style={styles.simpleMeta}>{seaRisk.text}</Text>
             <Text style={styles.riskLimit}>
@@ -1344,11 +1322,11 @@ export default function NauticalScreen() {
 
             <View style={styles.nerdySummaryGrid}>
               <Pressable style={styles.nerdySummaryTile} onPress={() => openLearnTopic('marine-risk-score')}>
-                <Text style={styles.nerdySummaryLabel}>Risk</Text>
+                <Text style={styles.nerdySummaryLabel}>Composite exposure</Text>
                 <Text style={styles.nerdySummaryValue}>
                   {nerdy.riskScore != null ? `${nerdy.riskScore}/100` : seaRisk.level}
                 </Text>
-                <Text style={styles.nerdySummaryMeta}>{nerdy.riskLevel ?? seaRisk.level}</Text>
+                <Text style={styles.nerdySummaryMeta}>{nerdy.riskLevel ?? seaRisk.level} · weighted heuristic</Text>
               </Pressable>
               <Pressable style={styles.nerdySummaryTile} onPress={() => openLearnTopic('significant-wave-height')}>
                 <Text style={styles.nerdySummaryLabel}>Seas</Text>
@@ -1364,7 +1342,7 @@ export default function NauticalScreen() {
                 <Text style={styles.nerdySummaryMeta}>Hs</Text>
               </Pressable>
               <Pressable style={styles.nerdySummaryTile} onPress={() => openLearnTopic('marine-confidence')}>
-                <Text style={styles.nerdySummaryLabel}>Confidence</Text>
+                <Text style={styles.nerdySummaryLabel}>Data confidence</Text>
                 <Text style={styles.nerdySummaryValue}>{fmt(nerdy.confidence?.level ?? '-')}</Text>
                 <Text style={styles.nerdySummaryMeta}>source quality</Text>
               </Pressable>
@@ -1374,7 +1352,7 @@ export default function NauticalScreen() {
               <Text style={styles.nerdySectionTitle}>Overview</Text>
 
               <NerdyRow
-                k="Risk summary"
+                k="Composite exposure"
                 v={fmt(
                   nerdy.riskScore != null
                     ? `${nerdy.riskScore}/100 · ${nerdy.riskLevel ?? '-'}`
@@ -1382,7 +1360,7 @@ export default function NauticalScreen() {
                 )}
                 explainKey="riskScore"
                 learnTopicId="marine-risk-score"
-                hint="planning aid, not an official advisory"
+                hint="weighted wind, waves, and interaction"
               />
 
               <NerdyRow
@@ -1392,11 +1370,11 @@ export default function NauticalScreen() {
               />
 
               <NerdyRow
-                k="Confidence"
+                k="Data confidence"
                 v={fmt(nerdy.confidence?.level ?? nerdy.confidence?.score01 ?? '-')}
                 explainKey="confidence"
                 learnTopicId="marine-confidence"
-                hint="source freshness and completeness"
+                hint="input freshness and completeness"
               />
             </View>
 
@@ -1576,7 +1554,7 @@ export default function NauticalScreen() {
               NOAA predictions for {station.name} · MLLW datum · Not a live water-level observation
             </Text>
 
-            {predictions.length ? predictions.map((p) => (
+            {upcomingTidePredictions.length ? tidePredictionsToShow.map((p) => (
               <View key={p.time} style={styles.simpleRow}>
                 <Text style={styles.tideType}>
                   {p.type === 'H' ? 'High Tide' : 'Low Tide'}
@@ -1589,6 +1567,19 @@ export default function NauticalScreen() {
               <Text style={styles.tideUnavailable}>NOAA tide predictions are unavailable for this station right now.</Text>
             )}
 
+            {upcomingTidePredictions.length > 4 && (
+              <Pressable
+                style={styles.tideExpandButton}
+                onPress={() => setShowAllTideEvents((showing) => !showing)}
+                accessibilityRole="button"
+                accessibilityLabel={showAllTideEvents ? 'Show the next four tide events' : 'Show all upcoming tide events'}
+              >
+                <Text style={styles.tideExpandText}>
+                  {showAllTideEvents ? 'Show next four events' : `Show all ${upcomingTidePredictions.length} upcoming events`}
+                </Text>
+              </Pressable>
+            )}
+
             <Text style={styles.updatedText}>
               Retrieved {formatTime(data.generatedAt)}
             </Text>
@@ -1598,6 +1589,7 @@ export default function NauticalScreen() {
         {supportsTides && mode === 'nerdy' && data && (
           <Card style={styles.mainCard}>
             <Text style={styles.sectionLabel}>Tide Predictions (wxLab)</Text>
+            <TidePredictionChart series={tideSeries} events={predictions} />
             <Text style={styles.tideSource}>
               NOAA predictions for {station.name} · MLLW datum · Not a live water-level observation
             </Text>
@@ -1879,6 +1871,17 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 16,
     marginTop: theme.spacing.sm,
+  },
+  tideExpandButton: {
+    alignSelf: 'flex-start',
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
+  },
+  tideExpandText: {
+    color: theme.colors.accent,
+    fontFamily: typography.body.fontFamily,
+    fontSize: 13,
+    fontWeight: '700',
   },
   nerdyRow: {
     marginBottom: theme.spacing.sm,

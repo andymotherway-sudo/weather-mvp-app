@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react';
 import type { Ionicons } from '@expo/vector-icons';
 
-type DeskProduct = { text?: string | null } | null | undefined;
+type DeskProduct = { text?: string | null; issuedAt?: string | null } | null | undefined;
 
 export type ForecastersDeskDevelopment = {
   id: string;
@@ -28,4 +28,4 @@ export type ForecastersDeskNarrative = {
   sourceRecords: Array<{ source: 'afd' | 'hwo'; section: string; text: string }>;
 };
 
-export function buildForecastersDeskNarrative(products: { afd?: DeskProduct; hwo?: DeskProduct }): ForecastersDeskNarrative;
+export function buildForecastersDeskNarrative(products: { afd?: DeskProduct; hwo?: DeskProduct }, options?: { nowMs?: number }): ForecastersDeskNarrative;

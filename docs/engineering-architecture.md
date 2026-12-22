@@ -37,6 +37,26 @@ stale, unavailable, loading, and error states must be explicit.
 - Separate observed, forecast, modeled, and derived values in UI copy.
 - Safety-sensitive aviation and marine views are supplemental informational
   tools, not primary navigation or safety instruments.
+- The inactive seven-day Marine Outlook pipeline keeps licensed provider keys
+  only in the Worker, caches a selected marine point for one hour with up to
+  twelve hours of explicitly stale fallback, and preserves the requested and
+  returned grid points separately. The app normalizes the provider response
+  through `marine-forecast-v1`; it never infers swell or current components.
+- The Marine map forecast timeline is control-only until a licensed spatial
+  raster or vector provider is approved. It may scrub actual point-forecast
+  valid times for fixture review, but it must not construct a colored map or
+  activate a layer from a single returned grid point. Timeline state never
+  writes to MapLibre camera state.
+- Marine point inspection preserves both the user-selected coordinate and the
+  provider-returned grid point. Buoy comparison requires a compatible physical
+  variable and a matched valid time; model comparison requires independently
+  sourced, alignable fields. Absent either condition, the UI shows an
+  unavailable state and no consensus or skill claim.
+- Marine weather-window screening is preference-based, not a risk certification.
+  It requires wind, gust, wave height, swell period, and direction before an
+  interval can be labeled lower demand; missing fields are incomplete. Interval
+  selection writes only the existing forecast timeline frame and never changes
+  camera, map location, or routing state.
 
 ## UI System
 
@@ -57,6 +77,11 @@ Use shared tokens and components instead of screen-specific one-offs:
 - Map and animated-background work must pause or throttle when not visible.
 - GeoColor and other imagery requests are bounded by concurrency and cache
   rules; use existing cached imagery before requesting a provider again.
+- Marine forecasts are on-demand only. Activation requires an approved
+  commercial provider, Worker secret, rate-limit binding, provider telemetry,
+  and a separate deployment decision.
+- Future marine map playback may prefetch only adjacent valid-time frames; it
+  must not fetch a seven-day imagery set during timeline scrubbing.
 - Long video exports run in native user-initiated background execution with
   progress, durable job state, cached source frames, and completion notices.
 - Profile device behavior before attributing app slowness to a visual change.

@@ -147,12 +147,21 @@ export function ForecastVerification({
   ];
   const comparableMetrics = metrics.filter((metric) => metric.forecast != null && metric.observed != null);
   const metricCount = comparableMetrics.length;
+  const alignmentReason = !station
+    ? 'No nearby NWS station reading is available yet.'
+    : !observationFresh
+      ? 'The latest station reading is older than the two-hour verification window.'
+      : !modelTimeAligned
+        ? 'The nearest hourly model value is outside the 90-minute matching window.'
+        : !nwsTimeAligned
+          ? 'The current NWS forecast period does not cover the station observation time.'
+          : null;
   const status = !station
     ? 'Waiting for a nearby station reading to compare with the forecast.'
     : !observationFresh
       ? 'Waiting for a recent enough station reading to compare with the forecast.'
       : !nwsTimeAligned || !modelTimeAligned
-        ? 'Waiting for a forecast period that matches the latest station reading.'
+        ? alignmentReason ?? 'Waiting for a forecast period that matches the latest station reading.'
         : metricCount
           ? comparisonLead(comparableMetrics[0])
           : 'Matching forecast and observation values are not available yet.';

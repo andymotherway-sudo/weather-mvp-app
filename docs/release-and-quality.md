@@ -4,44 +4,46 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.357` |
-| Android version code | `10375` |
-| Scope | Corrects Forecaster's Desk list formatting so NWS bullet markers never lead user-facing timeline text. A TSTM-only SPC general-thunderstorm area is no longer shown as local Severe Setup; relevant NWS alerts remain visible as Weather Alerts. No weather calculations, source data, entitlement, radar-ingestion, Worker deployment, or Play publishing change. |
+| App version | `1.1.359` |
+| Android version code | `10377` |
+| Scope | Adds fixture-only Nautical timeline, point-inspection, comparison, and weather-window controls; refines Nautical source-aware risk and tide presentation; improves Forecaster's Desk revisions and atmospheric evidence; and documents the Phase 6 acceptance protocol. No provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.357-10375.aab` |
-| Built | `2026-12-21 6:38:38 PM MST` |
-| Size | `171,767,952 bytes` |
-| SHA-256 | `3492AC0A2F684234ED6547DAE007352D12E8E5844EACD8C7C2104A519E9E4DCF` |
+| Handoff copy | `builds/omniwx-alpha-1.1.359-10377.aab` |
+| Built | 2026-12-22 06:40:45 -07:00 |
+| Size | 171,768,758 bytes |
+| SHA-256 | CDF83148A2A4F5A625599F353E1694FFA21B16478FBC22E15BB233E8C5050B12 |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-The documented production wrapper will complete a fresh signed `bundleRelease`,
-copy the exact canonical AAB to the handoff path above, and verify the archive.
-The wrapper supplies
-`-Djdk.net.unixdomain.tmpdir=NUL`, the established workaround for this host's
-Java loopback-pipe failure. This application-only candidate uses the existing
-production Worker deployment `b8e8c897-37d1-4905-820a-10f0a994c338`; Play
-upload remains out of scope. Build evidence is recorded after the fresh AAB is
-created.
-Validated for this candidate: Forecaster's Desk and Severe Setup contract
-tests, Expo lint, TypeScript, Android `:app:compileReleaseKotlin`, a fresh
-production AAB build, and archive inspection (1,864 entries, manifest and
-`BundleConfig.pb` present). The embedded bundle contains the new `Weather
-Alerts` presentation and no longer contains the former TSTM hero text.
+A fresh signed production bundleRelease --rerun-tasks used
+-Djdk.net.unixdomain.tmpdir=NUL and a non-daemon Gradle process, the
+established workaround for this host's Java loopback-pipe failure. The exact
+canonical AAB was copied to the handoff path above; source and handoff SHA-256
+values match. This application-only candidate uses the existing production
+Worker deployment b8e8c897-37d1-4905-820a-10f0a994c338; Play upload remains out
+of scope.
+
+Validated for this candidate: all 77 repository contract/regression tests,
+Expo lint, TypeScript, Android :app:compileReleaseKotlin, a fresh production
+AAB build, and archive inspection (1,864 entries, manifest and BundleConfig.pb
+present). The embedded bundle retains the corrected Weather Alerts/Severe Setup
+presentation, fixture-only Marine controls, and the Forecaster's Desk
+intelligence changes.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Forecaster's Desk now removes NWS bullet punctuation from timeline copy.
-General-thunderstorm outlook areas no longer appear as local severe setup.
+Nautical adds fixture-only forecast exploration controls alongside clearer risk
+and tide details. Wx Lab adds clearer forecast revisions and official analysis
+context. Live marine-provider activation remains intentionally unavailable.
 
 ### Store-Facing Notes (250 characters)
 
-Cleaner Wx Lab forecast narrative and clearer local severe-weather guidance.
+Clearer Nautical forecast exploration and Wx Lab forecast guidance.
 
 ### Internal Test Focus
 
@@ -82,6 +84,10 @@ Cleaner Wx Lab forecast narrative and clearer local severe-weather guidance.
 11. Before accepting time-aligned comparison data as live, deploy the approved
    Worker change separately and verify the production endpoint returns its new
    alignment fields.
+12. Run the Phase 6 Nautical and Forecaster's Desk acceptance scenarios with
+    real users. Record task outcome, completion time, confusion, device/build,
+    and source-freshness evidence. Fixture-only marine controls must remain
+    labeled as prototypes and cannot be accepted as live-provider validation.
 
 ## MapLibre Camera Incident Runbook
 
