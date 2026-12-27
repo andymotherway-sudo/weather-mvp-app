@@ -90,13 +90,15 @@ export async function probeWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, fet
     const response = await fetchImpl(url.toString(), { headers: { accept: "application/json", "X-API-Key": apiKey }, signal: controller.signal });
     const payload = await response.clone().json().catch(() => null) as Record<string, unknown> | unknown[] | null;
     const object = payload && !Array.isArray(payload) && typeof payload === "object" ? payload as Record<string, unknown> : null;
-    const fields = object ? Object.entries(object).filter(([, value]) => Array.isArray(value)) : [];
+    const fields: Array<[string, unknown[]]> = object
+      ? Object.entries(object).flatMap(([key, value]) => Array.isArray(value) ? [[key, value]] : [])
+      : [];
     return {
       ok: response.ok,
       status: response.status,
       latencyMs: Date.now() - startedAt,
       topLevelKeys: object ? Object.keys(object).sort().slice(0, 40) : Array.isArray(payload) ? ["<array>"] : [],
-      arrayLengths: Object.fromEntries(fields.map(([key, value]) => [key, (value as unknown[]).length])),
+      arrayLengths: Object.fromEntries(fields.map(([key, value]) => [key, value.length])),
       firstItemKeys: Object.fromEntries(fields.map(([key, value]) => [key, value.length && value[0] && typeof value[0] === "object" ? Object.keys(value[0] as Record<string, unknown>).sort().slice(0, 40) : []])),
       error: response.ok ? null : "upstream-error",
     };
