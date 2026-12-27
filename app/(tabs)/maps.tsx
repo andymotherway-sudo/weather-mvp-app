@@ -4229,7 +4229,7 @@ export default function MapsScreen() {
     }
     if (activeRadarProvider === 'mrms' && radarCtl.mrmsLoading) return 'Refreshing MRMS preview';
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 2) {
-      return weatherPowerMrmsActive ? `${ownedMrmsFrameCount} frames / WeatherPower MRMS` : `${ownedMrmsFrameCount} frames / MRMS`;
+      return weatherPowerMrmsActive ? `Data: WeatherPower · ${ownedMrmsFrameCount} frames` : `${ownedMrmsFrameCount} frames / MRMS`;
     }
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0) {
       return 'Building MRMS history';
@@ -6268,6 +6268,13 @@ export default function MapsScreen() {
           </View>
         ) : (
           <View pointerEvents="box-none" style={styles.topChrome}>
+            {weatherPowerMrmsActive && radarCtl.mrmsAttribution && !showRadarInspector ? (
+              <View pointerEvents="none" style={styles.radarSourceAttributionWrap}>
+                <Glass style={styles.astroLegendCard}>
+                  <Text style={styles.restrictionLegendLabel}>{radarCtl.mrmsAttribution}</Text>
+                </Glass>
+              </View>
+            ) : null}
             <View style={styles.topChromeSpacer} />
             <View style={styles.quickActions}>
               <LayersButton count={activeOverlayCount} active={layersSheetOpen} onPress={() => setLayersSheetOpen(true)} />
@@ -8679,6 +8686,13 @@ const styles = StyleSheet.create({
       right: 84,
       left: 12,
     },
+  radarSourceAttributionWrap: {
+    position: 'absolute',
+    top: 8,
+    left: 12,
+    zIndex: 20,
+    elevation: 20,
+  },
   restrictionsLegendWrap: {
       top: 76,
       right: 84,

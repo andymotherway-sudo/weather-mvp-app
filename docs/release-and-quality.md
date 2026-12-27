@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.362` |
-| Android version code | `10380` |
-| Scope | Activates the previously validated WeatherPower MRMS national radar routes in the production Worker for composite reflectivity, base reflectivity, echo tops, and rain rate. The Maps national-radar legend shows `Data: WeatherPower` whenever those frames are active. RainViewer remains the fallback; no owned ingestion pipeline is reactivated. |
+| App version | `1.1.363` |
+| Android version code | `10381` |
+| Scope | Corrects WeatherPower attribution visibility on Maps. `Data: WeatherPower` now remains visible beside active national-radar imagery in Explore and Animate modes as well as Inspect. RainViewer remains the fallback; no Worker behavior, weather calculation, or MapLibre gesture behavior changes. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.362-10380.aab` |
-| Built | December 26, 2026, 5:02 PM MST |
-| Size | `171,795,743` bytes (`163.84 MiB`) |
-| SHA-256 | `852FEE62D07D403FA63B4E163C33FC53C60AE01E517A53C5B462D94E2323CC5D` |
+| Handoff copy | `builds/omniwx-alpha-1.1.363-10381.aab` |
+| Built | December 26, 2026, 6:51 PM MST |
+| Size | `171,795,083` bytes (`163.84 MiB`) |
+| SHA-256 | `19496F9EA0316689B277FE27D7E902041CD84C19E1615C52EF00B065E98BC79A` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -19,12 +19,12 @@ physical-device acceptance remain independent gates.
 ### Build Validation Status
 
 The production Worker deployment `e64b4411-6276-48dd-9985-274877028d3d`
-returned live WeatherPower metadata and PNG tiles for all four approved
-products. The Windows-hosted signed AAB build completed with the documented
-socket workaround; the canonical and handoff copies have identical SHA-256
-hashes. Worker TypeScript and 27 targeted Worker tests, app TypeScript, Expo
-lint, and the MapLibre camera contract passed. Play upload and physical-device
-acceptance remain independent gates.
+continues to serve live WeatherPower metadata and PNG tiles for all four
+approved products. App TypeScript, Expo lint, and the MapLibre camera contract
+passed. The Windows-hosted signed AAB completed with the documented socket
+workaround; canonical and handoff copies have identical SHA-256 hashes.
+Physical-device acceptance must confirm attribution in Explore, Animate, and
+Inspect before Play upload.
 
 ## Internal Testing Release Notes
 
