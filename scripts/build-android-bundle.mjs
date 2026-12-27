@@ -34,7 +34,16 @@ const gradleCmd = process.platform === 'win32' ? 'gradlew.bat' : './gradlew';
 const rerunTasks = process.env.OMNIWX_GRADLE_RERUN_TASKS !== '0';
 // This desktop host can leave a daemon stuck on its local loopback pipe.
 // Release builds are intentionally isolated so a fresh artifact can be proven.
-const gradleArgs = ['bundleRelease', ...(rerunTasks ? ['--rerun-tasks'] : []), '--no-daemon', '--console=plain'];
+const windowsGradleSocketWorkaround = process.platform === 'win32'
+  ? ['-Djdk.net.unixdomain.tmpdir=NUL']
+  : [];
+const gradleArgs = [
+  'bundleRelease',
+  ...windowsGradleSocketWorkaround,
+  ...(rerunTasks ? ['--rerun-tasks'] : []),
+  '--no-daemon',
+  '--console=plain',
+];
 const gradleInvocation = process.platform === 'win32'
   // `cmd /c` does not wait for a batch file unless it is invoked via `call`.
   // Without this, Node can exit while Gradle is still packaging the AAB.

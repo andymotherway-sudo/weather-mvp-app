@@ -11,6 +11,98 @@ The primary lenses are Land, Hourly, Almanac, Maps, Space, Nautical, Aviation,
 Extremes, and wxLearn. Native companion surfaces are Android widgets, Android
 Auto, and exported MP4 weather loops.
 
+## Product Evolution And Intelligence Initiative
+
+**Program status: Phase 0 assessed, December 23, 2026.** This is the
+independently trackable program for evolving OMNIwx into a personalized,
+decision-oriented workstation. It does not replace the baseline, commercial,
+release, radar, or acceptance gates below. An item is not user-facing merely
+because code or a fixture exists: status explicitly distinguishes implemented,
+repository-tested, device-validated, deployed, and commercially available.
+
+### Phase 0 Findings
+
+| Proposed phase | Reusable implementation | Current status and principal dependency |
+| --- | --- | --- |
+| PEI-1 Scientific accuracy | Sky Score, OVATION/space-weather hooks, NWS/AFD contracts, source metadata, activity cards, tide and marine contracts | **P0 defects confirmed.** Aurora presentation renders a Kp-only percentage; activity score normalization is ambiguous; daily activity scoring treats missing essential inputs as favorable; the NWS-period hook can retain data from a prior location. Correctness work precedes intelligence features. |
+| PEI-2 Reliability and providers | Map camera one-shot-command contract, Worker cache/SWR helpers, Android release runner, widgets/Auto/export implementations | **Mixed.** Camera hardening and a documented device matrix exist but need renewed hardware evidence. Release metadata is coherent for 1.1.361, while the fresh signed AAB evidence in `release-and-quality.md` is pending. WeatherPower paid MRMS has four verified national products; Android device evidence and operational telemetry remain pending. |
+| PEI-3 OMNI Briefing | Forecaster's Desk, AFD snapshot history, What's Changed, Forecast vs Reality, alert and wxLearn links | **Partially implemented.** NWS discussion evolution exists. A cross-domain, preference-aware briefing needs a privacy model, deterministic snapshot contract, and responsibility boundaries so it does not duplicate wxLab. |
+| PEI-4 Best Sky Tonight | Location astronomy forecast, Sky Score, darkness/moon cards, Astro Map, saved place infrastructure | **Partially implemented.** Best-window and single-location scoring exist. Multi-location comparisons, observing-interest profiles, notifications, smoke/seeing provenance, and aurora integrity remain unbuilt or blocked. |
+| PEI-5 Marine intelligence | `marine-forecast-v1`, Open-Meteo adapter, cache policy, tide/NOAA buoy UI, fixture timeline, point inspector, weather-window preferences | **Foundation complete, live activation blocked.** Forecast/timeline/point/window code is fixture-only. Commercial provider approval, Worker secret/limiter, live coverage validation, and spatial rendering rights are required. |
+| PEI-6 Storm scope and maps | MapLibre camera contract, radar controller, RainViewer fallback, provider abstractions, WeatherPower Worker probe | **Development validation only.** Paid MRMS maps 15 immutable frames and a representative tile through the development Worker, with conditional app attribution. Production traffic, device rendering, telemetry, and production approval remain incomplete. Owned MRMS and Level III ingestion remain paused. |
+| PEI-7 wxLab and specialist depth | Atmospheric viewer, forecast revision comparison, aviation/map inspectors, wxLearn taxonomy | **Mixed.** Forecaster's Desk is mature; verified model agreement, historical verification, interactive sounding/hodograph, flight briefing expansion, and deeper almanac/extremes work need separate source and safety decisions. |
+| PEI-8 Personalization and navigation | Saved places, map state, mode toggles, activity cards, widget pins, settings context | **Discovery only.** No approved profile schema, migration, entitlement rule, or navigation proposal exists. Do not hide specialist surfaces before a reviewed prototype. |
+| PEI-9 Subscription value | Commercial/privacy gates, future entitlement surface, feature-source metadata | **Discovery only.** No billing activation, entitlement enforcement, retention policy, cost model, or Plus packaging is approved. Essential warnings and core official information remain free. |
+
+### Confirmed Correctness Findings
+
+| ID | Priority | Finding | Evidence | Required acceptance evidence |
+| --- | --- | --- | --- | --- |
+| PEI-1.1 | P0 | Kp is converted directly to a specific aurora viewing percentage. This omits auroral-oval coverage, latitude, darkness, clouds, moonlight, and local horizon. | `app/(tabs)/solar.tsx` `auroraChancePct()` renders 0-98% from Kp alone. | Replace the percent with source-supported activity/visibility factors; add fixtures for high Kp in daylight/cloud, low-latitude darkness, missing OVATION, and stale space-weather inputs. |
+| PEI-1.2 | P0 | Preview normalization converts `1` to `100`, making a valid 0-100 score ambiguous with a fractional score. | `app/(tabs)/index.tsx` `normalizePreviewScore()`. | Explicit typed score domain; tests for `0`, `1`, `0.01`, `1.0`, `50`, `100`, missing, and malformed values. |
+| PEI-1.3 | P0 | Generic activity scoring treats absent precipitation, wind, gust, and some other essential inputs as zero penalty. | `scoreGenericDay()` falls back to `0` for missing fields. | Complete/limited/unavailable states; no favorable activity recommendation from incomplete safety-relevant inputs. |
+| PEI-1.4 | P0 | NWS detailed-period data is not bound to the requested coordinates, so a prior location's data can remain rendered during a location switch or failed next request. | `app/lib/nws/useNwsForecastPeriods.ts` holds `data` across coordinate changes. | Request-key provenance, abort/race tests, same-location cached-fresh behavior, and stale/failed-next-location states. |
+
+### Suspected Issues Requiring Reproduction
+
+| ID | Priority | Scope | Investigation and dependency |
+| --- | --- | --- | --- |
+| PEI-1.5 | P0 | Official NWS versus model forecast consistency | Audit Land, Hourly, detailed periods, and Forecast vs Reality for period alignment, wind descriptions, timezone conversion, and source labels. Preserve original narratives and display disagreement only for comparable values. |
+| PEI-1.6 | P0 | Cross-screen freshness and location integrity | Build a source/location/valid-time matrix for Land, Hourly, Maps, Nautical, Aviation, Astronomy, Space, Almanac, Extremes, and widgets. Treat suspected stale or wrong-place display as a defect only after a reproducible fixture or live capture. |
+| PEI-2.1 | P0 | Android lifecycle reliability | Re-run physical acceptance for MapLibre gestures, background/screen-lock MP4 export, widgets, Android Auto, network recovery, and large font sizes. Automated checks cannot replace this evidence. |
+| PEI-2.2 | P0 | WeatherPower paid MRMS activation | The key remains Worker-only. The development Worker maps four verified 15-frame paid histories: composite/base reflectivity, echo tops, and rain rate. Each has explicit cache/source headers and conditional app attribution. Device rendering, telemetry, production deployment, and cost evidence are still unverified. |
+| PEI-2.3 | P1 | Live marine forecast readiness | Verify provider terms, cost ceiling, Worker secret, rate limiter, payload semantics, coastal/inland coverage, and actual grid displacement before replacing any fixture. |
+
+### Delivery Register
+
+| ID | Priority | Scope and dependency | Status | Acceptance and test requirements |
+| --- | --- | --- | --- | --- |
+| PEI-1.1 | P0 | Aurora scientific integrity; requires current OVATION/astronomy contract audit. | Planned | Unit fixtures and device copy review; no fabricated probability. |
+| PEI-1.2 | P0 | Typed activity score domain and normalization. | Planned | Unit table for score domains; no `1 -> 100` ambiguity. |
+| PEI-1.3 | P0 | Activity data completeness and specialist handoffs. Depends on PEI-1.2. | Planned | Missing-input tests; aviation/marine copy links to specialist screens; no operational authorization language. |
+| PEI-1.4 | P0 | Location-bound data hook contract across core surfaces. | Planned | Abort, race, cache, timezone, and active-location regression tests. |
+| PEI-1.5 | P0 | Official/model separation and comparable-period disagreement. Depends on PEI-1.4. | Planned | NWS/model fixtures, source labels, and preserved original NWS text. |
+| PEI-1.6 | P0 | Cross-application data-integrity matrix. | Planned | Source/observation/forecast/freshness/unit/timezone audit with targeted fixes. |
+| PEI-2.1 | P0 | Device and lifecycle acceptance. | Existing process; evidence pending | `release-and-quality.md` matrix completed on actual hardware. |
+| PEI-2.2 | P0 | WeatherPower national MRMS histories, immutable tiles, attribution, fallback, and spend controls. | Development validation | Four product mappings and shared-cache validation complete. `Data: WeatherPower`, health/usage telemetry, non-production device proof, and production-secret verification remain required before production approval. |
+| PEI-2.3 | P1 | Live marine seven-day point contract. | Commercially gated | Written provider approval, secret/limiter, cache-cost report, live coastal/inland validation. |
+| PEI-3.1 | P1 | Deterministic OMNI Briefing. Depends on PEI-1.4 through PEI-1.6. | Design required | Snapshot-diff fixtures, preference disclosure, deep links, and no duplicated wxLab responsibilities. |
+| PEI-4.1 | P1 | Best Sky Tonight. Depends on PEI-1.1 and astronomy source audit. | Design required | Explainable factor ledger, one scoring engine, unavailable states, saved-place privacy/caching proposal. |
+| PEI-5.1 | P1 | Marine Outlook activation and charts. Depends on PEI-2.3. | Fixture foundation complete | Live provenance, tide/buoy separation, coastal coverage, stale/missing tests, device evidence. |
+| PEI-5.2 | P2 | Spatial marine layers, multi-model comparison, and weather windows. Depends on PEI-5.1 and licensed spatial data. | Fixture-only controls complete | Provider rights, synchronized valid times, no synthetic overlays, map gesture/performance evidence. |
+| PEI-6.1 | P1 | WeatherPower radar operational rollout. Depends on PEI-2.2. | Blocked | Source/product/scan-time attribution, fallback, bounded cache, rate/cost telemetry, and production approval. |
+| PEI-6.2 | P2 | Advanced radar products, warnings, movement, inspection, and exports. Depends on PEI-6.1. | Design required | Per-product semantics, incompatibility timestamps, Android performance, and safety/provenance review. |
+| PEI-7.1 | P2 | Verified wxLab model agreement, historical evolution, soundings, and aviation refinement. | Design required | Independently sourced data, source-valid-time tests, wxLearn, and specialist safety review. |
+| PEI-8.1 | P2 | Personalization and navigation proposal. Depends on a reviewed profile/privacy design. | Discovery | Prototype and migration/accessibility review before changing navigation. |
+| PEI-9.1 | P2 | OMNIwx Plus value, entitlement, costs, privacy, retention, and support. | Discovery | Written commercial design, no billing activation, and free-warning boundary preserved. |
+
+### Recommended Sequence And Cost Posture
+
+1. Complete PEI-1.1 through PEI-1.4 as the correctness foundation, then PEI-1.5 and PEI-1.6 as a source-integrity sweep.
+2. Run PEI-2.1 in parallel only as physical acceptance evidence; it must not be used to mask a correctness failure.
+3. Complete the narrow PEI-2.2 WeatherPower validation before any advanced radar scope. Keep owned ingestion paused.
+4. Decide live marine provider and budget through PEI-2.3 before enabling PEI-5.1. Do not treat fixture work as customer functionality.
+5. Design PEI-3.1 and PEI-4.1 from verified snapshots and existing deterministic data, then revisit navigation and subscriptions only after demonstrated recurring value.
+
+| Workstream | Engineering complexity | Recurring-cost posture |
+| --- | --- | --- |
+| P0 integrity and hook fixes | Medium; broad regression surface, low infrastructure change | Low; primarily engineering/test cost. |
+| Device/lifecycle acceptance | Medium; manual hardware matrix | Low direct cost; requires tester time and devices. |
+| WeatherPower national radar | Medium; proxy/cache/attribution/observability | Variable image-request and edge-cache cost; retain fallback and a kill switch. |
+| Live marine point forecasts | Medium | Provider subscription plus bounded Worker/cache traffic; spatial maps are a separate commercial cost. |
+| OMNI Briefing / Best Sky | Medium | Low if deterministic and cache-backed; notifications add platform/service cost. |
+| Personalization / Plus | High | Entitlement, support, privacy, monitoring, and provider-cost exposure require a business case. |
+
+**Phase 1 implementation proposal.** Limit the next approval to `PEI-1.1` through
+`PEI-1.4`: remove unsupported aurora percentages in favor of factor-based
+availability, make activity-score domains explicit and fail closed on missing
+essential inputs, route flying/boating summaries to their specialist context,
+and bind NWS-period responses to a coordinate request key. This scope changes
+no provider activation, map camera behavior, navigation, commercial entitlement,
+or release process. Every changed user-facing rule requires fixtures and
+regression coverage; the Explore OMNIwx handbook and feature guide update only
+after implementation is approved.
+
 ## Phase 1 Baseline Reconciliation - December 2026
 
 This is the current product baseline at `baff033` (release 1.1.327). It

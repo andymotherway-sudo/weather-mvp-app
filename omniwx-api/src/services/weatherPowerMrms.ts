@@ -1,0 +1,172 @@
+const WEATHERPOWER_RENDER_BASE_URL = "https://weatherpower.app/wpcc-render";
+const WEATHERPOWER_TIMEOUT_MS = 12_000;
+
+export type WeatherPowerMrmsEnv = { WEATHERPOWER_API_KEY?: string };
+export type WeatherPowerMrmsFrame = { key: string; validTime: string };
+type WeatherPowerHistoryResult =
+  | { ok: true; frames: WeatherPowerMrmsFrame[] }
+  | { ok: false; status: number; error: "not-configured" | "upstream-error" | "invalid-response" | "timeout" };
+
+export type WeatherPowerMrmsHistoryProbe = {
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  topLevelKeys: string[];
+  arrayLengths: Record<string, number>;
+  firstItemKeys: Record<string, string[]>;
+  error: "not-configured" | "upstream-error" | "timeout" | null;
+};
+
+export type WeatherPowerMrmsProductsProbe = {
+  ok: boolean;
+  status: number | null;
+  latencyMs: number;
+  topLevelKeys: string[];
+  productCount: number | null;
+  productFields: string[];
+  productIdentifiers: string[];
+  products: Array<{ code: string; label: string | null; units: string | null; windows: string[] }>;
+  error: "not-configured" | "upstream-error" | "timeout" | null;
+};
+
+function normalizeTime(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const milliseconds = value < 100_000_000_000 ? value * 1000 : value;
+    return new Date(milliseconds).toISOString();
+  }
+  const raw = String(value ?? "").trim();
+  if (!raw) return null;
+  const ms = Date.parse(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : `${raw}Z`);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+function extractFrames(payload: unknown): WeatherPowerMrmsFrame[] {
+  const object = payload && typeof payload === "object" ? payload as Record<string, unknown> : null;
+  const candidates = Array.isArray(payload) ? payload : ["frames", "history", "data", "mosaics", "items", "results"].flatMap((field) => Array.isArray(object?.[field]) ? object![field] as unknown[] : []);
+  const seen = new Set<string>();
+  return candidates.flatMap((candidate) => {
+    const item = candidate && typeof candidate === "object" ? candidate as Record<string, unknown> : {};
+    const key = String(item.key ?? item.frame ?? item.id ?? "").trim();
+    const validTime = normalizeTime(item.validTime ?? item.valid ?? item.time ?? item.scanTime ?? item.scan_time ?? item.timestamp ?? item.date);
+    // Frame keys are opaque provider identifiers. They only become a URL path
+    // segment after encodeURIComponent, so reject controls and separators but
+    // do not impose an undocumented character format.
+    if (!key || key.length > 512 || /[\u0000-\u001F/]/.test(key) || !validTime || seen.has(key)) return [];
+    seen.add(key);
+    return [{ key, validTime }];
+  }).sort((a, b) => Date.parse(a.validTime) - Date.parse(b.validTime));
+}
+
+// MRMS frame keys are immutable. The caller supplies only a provider product
+// code that was mapped and validated by the Worker route.
+export async function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch): Promise<WeatherPowerHistoryResult> {
+  const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
+  if (!apiKey) return { ok: false, status: 503, error: "not-configured" };
+  const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history`);
+  url.searchParams.set("product", product);
+  url.searchParams.set("minutes", "60");
+  url.searchParams.set("step", "4");
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WEATHERPOWER_TIMEOUT_MS);
+  try {
+    const response = await fetchImpl(url.toString(), { headers: { accept: "application/json", "X-API-Key": apiKey }, signal: controller.signal });
+    if (!response.ok) return { ok: false, status: response.status, error: "upstream-error" };
+    const frames = extractFrames(await response.json());
+    return frames.length ? { ok: true, frames } : { ok: false, status: 502, error: "invalid-response" };
+  } catch (error) {
+    return { ok: false, status: 502, error: error instanceof DOMException && error.name === "AbortError" ? "timeout" : "upstream-error" };
+  } finally { clearTimeout(timeout); }
+}
+
+// Diagnostic only: expose response structure, never provider payload or credentials.
+export async function probeWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = fetch): Promise<WeatherPowerMrmsHistoryProbe> {
+  const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
+  if (!apiKey) return { ok: false, status: null, latencyMs: 0, topLevelKeys: [], arrayLengths: {}, firstItemKeys: {}, error: "not-configured" };
+  const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history?product=reflectivity&minutes=60&step=4`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WEATHERPOWER_TIMEOUT_MS);
+  const startedAt = Date.now();
+  try {
+    const response = await fetchImpl(url.toString(), { headers: { accept: "application/json", "X-API-Key": apiKey }, signal: controller.signal });
+    const payload = await response.clone().json().catch(() => null) as Record<string, unknown> | unknown[] | null;
+    const object = payload && !Array.isArray(payload) && typeof payload === "object" ? payload as Record<string, unknown> : null;
+    const fields = object ? Object.entries(object).filter(([, value]) => Array.isArray(value)) : [];
+    return {
+      ok: response.ok,
+      status: response.status,
+      latencyMs: Date.now() - startedAt,
+      topLevelKeys: object ? Object.keys(object).sort().slice(0, 40) : Array.isArray(payload) ? ["<array>"] : [],
+      arrayLengths: Object.fromEntries(fields.map(([key, value]) => [key, (value as unknown[]).length])),
+      firstItemKeys: Object.fromEntries(fields.map(([key, value]) => [key, value.length && value[0] && typeof value[0] === "object" ? Object.keys(value[0] as Record<string, unknown>).sort().slice(0, 40) : []])),
+      error: response.ok ? null : "upstream-error",
+    };
+  } catch (error) {
+    return { ok: false, status: null, latencyMs: Date.now() - startedAt, topLevelKeys: [], arrayLengths: {}, firstItemKeys: {}, error: error instanceof DOMException && error.name === "AbortError" ? "timeout" : "upstream-error" };
+  } finally { clearTimeout(timeout); }
+}
+
+// Catalog discovery is diagnostic-only. It validates provider identifiers
+// before a new radar product can be exposed in OMNIwx.
+export async function probeWeatherPowerMrmsProducts(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = fetch): Promise<WeatherPowerMrmsProductsProbe> {
+  const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
+  if (!apiKey) return { ok: false, status: null, latencyMs: 0, topLevelKeys: [], productCount: null, productFields: [], productIdentifiers: [], products: [], error: "not-configured" };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WEATHERPOWER_TIMEOUT_MS);
+  const startedAt = Date.now();
+  try {
+    const response = await fetchImpl(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/products`, {
+      headers: { accept: "application/json", "X-API-Key": apiKey },
+      signal: controller.signal,
+    });
+    const payload = await response.clone().json().catch(() => null) as Record<string, unknown> | unknown[] | null;
+    const object = payload && !Array.isArray(payload) && typeof payload === "object" ? payload as Record<string, unknown> : null;
+    const products = Array.isArray(payload)
+      ? payload
+      : ["products", "data", "items", "results"].flatMap((field) => Array.isArray(object?.[field]) ? object![field] as unknown[] : []);
+    const productFields = products.length && products[0] && typeof products[0] === "object"
+      ? Object.keys(products[0] as Record<string, unknown>).sort().slice(0, 40)
+      : [];
+    const productIdentifiers = products.flatMap((product) => {
+      const item = product && typeof product === "object" ? product as Record<string, unknown> : null;
+      const identifier = item && [item.code, item.id, item.product, item.key, item.name].find((value) => typeof value === "string" && value.trim());
+      return typeof identifier === "string" ? [identifier.trim().slice(0, 120)] : [];
+    }).slice(0, 80);
+    const summaries = products.flatMap((product) => {
+      const item = product && typeof product === "object" ? product as Record<string, unknown> : null;
+      const code = String(item?.code ?? "").trim();
+      if (!code) return [];
+      const windows = Array.isArray(item?.windows)
+        ? item.windows.flatMap((window) => typeof window === "string" || typeof window === "number" ? [String(window).slice(0, 40)] : []).slice(0, 16)
+        : [];
+      return [{
+        code: code.slice(0, 120),
+        label: typeof item?.label === "string" ? item.label.slice(0, 160) : null,
+        units: typeof item?.units === "string" ? item.units.slice(0, 80) : null,
+        windows,
+      }];
+    }).slice(0, 80);
+    return {
+      ok: response.ok,
+      status: response.status,
+      latencyMs: Date.now() - startedAt,
+      topLevelKeys: object ? Object.keys(object).sort().slice(0, 40) : Array.isArray(payload) ? ["<array>"] : [],
+      productCount: products.length || null,
+      productFields,
+      productIdentifiers,
+      products: summaries,
+      error: response.ok ? null : "upstream-error",
+    };
+  } catch (error) {
+    return { ok: false, status: null, latencyMs: Date.now() - startedAt, topLevelKeys: [], productCount: null, productFields: [], productIdentifiers: [], products: [], error: error instanceof DOMException && error.name === "AbortError" ? "timeout" : "upstream-error" };
+  } finally { clearTimeout(timeout); }
+}
+
+export async function fetchWeatherPowerMrmsTile(env: WeatherPowerMrmsEnv, args: { key: string; z: string; x: string; y: string }, fetchImpl: typeof fetch = fetch): Promise<Response> {
+  const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
+  if (!apiKey) return new Response(null, { status: 503 });
+  const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/tile/${encodeURIComponent(args.key)}/${args.z}/${args.x}/${args.y}.png`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), WEATHERPOWER_TIMEOUT_MS);
+  try { return await fetchImpl(url.toString(), { headers: { accept: "image/png", "X-API-Key": apiKey }, signal: controller.signal }); }
+  finally { clearTimeout(timeout); }
+}

@@ -6,6 +6,8 @@ export type MrmsRadarFrame = {
   maxZ: number;
   label: string;
   tileDelivery: string | null;
+  source: 'weatherpower' | 'owned' | 'unknown';
+  attribution: string | null;
 };
 
 const DEFAULT_MRMS_STALE_AFTER_MS = 90 * 60_000;
@@ -18,6 +20,8 @@ type MrmsTimelineResponse = {
   frame?: string;
   minZoom?: number;
   maxZoom?: number;
+  source?: string | null;
+  attribution?: string | null;
     tileCount?: number;
     totalBytes?: number;
     maxFrameAgeMinutes?: number;
@@ -48,7 +52,13 @@ function buildMrmsTileTemplate(product: string, frame?: string | null) {
 
 function safeMaxZoom(value: unknown) {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 4;
-  return Math.max(3, Math.min(10, n));
+  return Math.max(3, Math.min(14, n));
+}
+
+function sourceFromTimeline(value: unknown): MrmsRadarFrame['source'] {
+  if (value === 'weatherpower') return 'weatherpower';
+  if (value === 'owned') return 'owned';
+  return 'unknown';
 }
 
 function normalizeMrmsUtcIso(value: unknown) {
@@ -95,12 +105,13 @@ export async function fetchMrmsFrames(args?: { product?: string; ttlMs?: number;
       if (!iso) return null;
       return {
         iso,
-        // Owned MRMS publishes only non-empty tiles. The Worker route returns
-        // transparent PNGs for empty tiles, avoiding public R2 404 noise in MapLibre.
+        // The Worker owns the provider request and emits a frame-specific URL.
         template: buildMrmsTileTemplate(product, frame.frame),
         maxZ: safeMaxZoom(frame.maxZoom ?? json.maxZoom),
         label: `MRMS ${frame.frame || iso}`,
         tileDelivery: frame.tileDelivery ?? json.tileDelivery ?? null,
+        source: sourceFromTimeline(json.source),
+        attribution: typeof json.attribution === 'string' ? json.attribution : null,
       };
     })
     .filter((frame): frame is MrmsRadarFrame => !!frame)

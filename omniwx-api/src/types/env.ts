@@ -6,6 +6,7 @@ export interface OmniwxEnv {
   NASA_API_KEY: string;
   WEATHERPOWER_API_KEY?: string;
   WEATHERPOWER_PROBE_TOKEN?: string;
+  WEATHERPOWER_MRMS_ENABLED?: string;
   /** Disabled until commercial approval; key must be a Worker secret. */
   MARINE_FORECAST_PROVIDER?: string;
   OPEN_METEO_MARINE_API_KEY?: string;

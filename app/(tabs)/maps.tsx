@@ -109,13 +109,13 @@ const MRMS_PRODUCT_OPTIONS: {
     id: 'MergedReflectivityQCComposite',
     label: 'Comp',
     title: 'Composite reflectivity',
-    note: 'Owned MRMS national reflectivity backbone.',
+    note: 'National composite reflectivity.',
   },
   {
     id: 'ReflectivityAtLowestAltitude',
     label: 'Low',
-    title: 'Lowest-altitude reflectivity',
-    note: 'Preview product; appears when a fresh timeline has been published.',
+    title: 'Base reflectivity',
+    note: 'National base reflectivity mosaic.',
   },
   {
     id: 'EchoTop_18',
@@ -2414,6 +2414,7 @@ export default function MapsScreen() {
   const ownedMrmsHasTemplate = !!radarCtl.mrmsTemplateAvailable || (
     activeRadarProvider === 'mrms' && uiTemplates.some((template) => !!template)
   );
+  const weatherPowerMrmsActive = activeRadarProvider === 'mrms' && radarCtl.mrmsSource === 'weatherpower';
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
   const wideRadarLegendLeft = showingSelectedMrmsProduct
@@ -4228,7 +4229,7 @@ export default function MapsScreen() {
     }
     if (activeRadarProvider === 'mrms' && radarCtl.mrmsLoading) return 'Refreshing MRMS preview';
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 2) {
-      return `${ownedMrmsFrameCount} frames / owned MRMS`;
+      return weatherPowerMrmsActive ? `${ownedMrmsFrameCount} frames / WeatherPower MRMS` : `${ownedMrmsFrameCount} frames / MRMS`;
     }
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0) {
       return 'Building MRMS history';
@@ -4240,6 +4241,7 @@ export default function MapsScreen() {
     return 'Radar history unavailable';
   }, [
     activeRadarProvider,
+    weatherPowerMrmsActive,
     effectiveRadarProvider,
     frameCount,
     radarCtl.iemError,
@@ -6394,13 +6396,13 @@ export default function MapsScreen() {
                   {activeRadarProvider === 'mrms'
                     ? ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate
                       ? wideRadarProvider === 'auto'
-                        ? `Auto radar is using owned NOAA MRMS ${wideMrmsProductMeta.title.toLowerCase()} (${radarCtl.mrmsTileDelivery ?? 'delivery unknown'}). RainViewer stays warm as the fallback.`
-                        : `${wideMrmsProductMeta.note} Owned frames=${ownedMrmsFrameCount}; visible=${frameCount}; delivery=${radarCtl.mrmsTileDelivery ?? 'unknown'}.`
+                        ? `Auto radar is using ${weatherPowerMrmsActive ? 'WeatherPower MRMS' : 'MRMS'} ${wideMrmsProductMeta.title.toLowerCase()} (${radarCtl.mrmsTileDelivery ?? 'delivery unknown'}). RainViewer stays warm as the fallback.`
+                        : `${wideMrmsProductMeta.note} Frames=${ownedMrmsFrameCount}; visible=${frameCount}; delivery=${radarCtl.mrmsTileDelivery ?? 'unknown'}.`
                       : radarCtl.mrmsError
                         ? `MRMS preview unavailable: ${radarCtl.mrmsError} | ownedFrames=${ownedMrmsFrameCount} | visible=${frameCount} | template=${ownedMrmsHasTemplate ? 'mrms' : 'missing'}`
                         : ownedMrmsFrameCount > 0
                           ? `MRMS is building tile templates. ownedFrames=${ownedMrmsFrameCount}; visible=${frameCount}.`
-                          : 'MRMS preview unavailable: no owned MRMS frames are loaded yet.'
+                          : 'MRMS preview unavailable: no frames are loaded yet.'
                     : wideRadarProvider === 'auto'
                       ? mrmsBetaCoverage
                         ? radarCtl.mrmsError
@@ -6409,6 +6411,9 @@ export default function MapsScreen() {
                         : 'Outside MRMS beta coverage. RainViewer remains active here.'
                       : 'RainViewer colors vary slightly by provider frame. Turn on Storm Scope for a dedicated radar workspace.'}
                 </Text>
+                {weatherPowerMrmsActive && radarCtl.mrmsAttribution ? (
+                  <Text style={styles.legendCardMeta}>{radarCtl.mrmsAttribution}</Text>
+                ) : null}
               </Glass>
             )}
           </View>

@@ -10,6 +10,7 @@ import { pruneRadarManifests, readLatestRadarManifest, upsertRadarManifest } fro
 import { readRadarPipelineRun, recordRadarPipelineRun } from "./services/radarPipelineStatus";
 import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services/radarSiteActivity";
 import { probeWeatherPowerSounding } from "./services/weatherPower";
+import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
 import { configuredMarineForecastProvider, fetchOpenMeteoMarineForecast } from "./services/marineForecast";
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
@@ -1148,6 +1149,9 @@ const ASTRO_STALE_SECONDS = 10 * 60;
 
 const RADAR_TILE_TTL_SECONDS = 900;
 const RADAR_TILE_STALE_SECONDS = 24 * 3600;
+const WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS = 60;
+const WEATHERPOWER_MRMS_HISTORY_STALE_SECONDS = 120;
+const WEATHERPOWER_MRMS_TILE_TTL_SECONDS = 365 * 24 * 3600;
 const WMS_TTL_SECONDS = 300;
 const WMS_STALE_SECONDS = 24 * 3600;
 const ALMANAC_TTL_SECONDS = 24 * 3600;
@@ -10789,6 +10793,28 @@ function normalizeMrmsProduct(url: URL) {
   return { ok: true as const, product };
 }
 
+function isWeatherPowerMrmsEnabled(env: Env) {
+  return String(env.WEATHERPOWER_MRMS_ENABLED || "").trim() === "1";
+}
+
+// These are the four visual MRMS products already represented by existing
+// Maps controls. Each label maps to its verified WeatherPower catalog code.
+const WEATHERPOWER_MRMS_PRODUCT_CODES: Record<string, string> = {
+  MergedReflectivityQCComposite: "composite",
+  ReflectivityAtLowestAltitude: "reflectivity",
+  EchoTop_18: "echotop",
+  PrecipRate: "rainrate",
+};
+
+function weatherPowerMrmsProductCode(product: string) {
+  return WEATHERPOWER_MRMS_PRODUCT_CODES[product] ?? null;
+}
+
+function weatherPowerMrmsFrameKey(value: string | null) {
+  const frame = String(value || "").trim();
+  return frame && frame.length <= 512 && !/[\u0000-\u001F/]/.test(frame) ? frame : null;
+}
+
 function normalizeLevel3Site(url: URL) {
   const site = (url.searchParams.get("site") || "IWA").trim().toUpperCase().replace(/^K([A-Z0-9]{3})$/, "$1");
   if (!/^[A-Z0-9]{3}$/.test(site)) {
@@ -13055,6 +13081,36 @@ async function handleWorkerRequest(
       });
     }
 
+    if (url.pathname === "/internal/weatherpower/mrms-history-probe") {
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "method-not-allowed" }), {
+          status: 405,
+          headers: { "allow": "GET", "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
+      if (!isWeatherPowerProbeAuthorized(request, env)) return weatherPowerProbeUnauthorizedResponse();
+      const probe = await probeWeatherPowerMrmsHistory(env);
+      return new Response(JSON.stringify(probe), {
+        status: probe.ok ? 200 : 502,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+
+    if (url.pathname === "/internal/weatherpower/mrms-products-probe") {
+      if (request.method !== "GET") {
+        return new Response(JSON.stringify({ ok: false, error: "method-not-allowed" }), {
+          status: 405,
+          headers: { "allow": "GET", "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+        });
+      }
+      if (!isWeatherPowerProbeAuthorized(request, env)) return weatherPowerProbeUnauthorizedResponse();
+      const probe = await probeWeatherPowerMrmsProducts(env);
+      return new Response(JSON.stringify(probe), {
+        status: probe.ok ? 200 : 502,
+        headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
+      });
+    }
+
     const userResponse = await handleUserRoute(request, url, requestContext, env);
     if (userResponse) return userResponse;
 
@@ -13162,6 +13218,48 @@ async function handleWorkerRequest(
         });
       }
 
+      if (isWeatherPowerMrmsEnabled(env)) {
+        const providerProduct = weatherPowerMrmsProductCode(parsedProduct.product);
+        if (!providerProduct) {
+          return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-product-not-supported" }), {
+            status: 400,
+            headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+          });
+        }
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct}-60m-step4`);
+        return swrFetchJson(request, ctx, {
+          cacheKey,
+          ttlSeconds: WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS,
+          staleSeconds: WEATHERPOWER_MRMS_HISTORY_STALE_SECONDS,
+          fetchUpstream: async () => {
+            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct);
+            if (!history.ok) {
+              return new Response(JSON.stringify({ ok: false, error: `weatherpower-${history.error}` }), {
+                status: history.status,
+                headers: { "content-type": "application/json; charset=utf-8" },
+              });
+            }
+            return new Response(JSON.stringify({
+              ok: true,
+              product: parsedProduct.product,
+              providerProduct,
+              source: "weatherpower",
+              attribution: "Data: WeatherPower",
+              minZoom: 0,
+              maxZoom: 14,
+              maxFrameAgeMinutes: 90,
+              tileDelivery: "weatherpower-immutable-frame",
+              frames: history.frames.map((frame) => ({
+                frame: frame.key,
+                validTime: frame.validTime,
+                maxZoom: 14,
+                tileDelivery: "weatherpower-immutable-frame",
+              })),
+            }), { headers: { "content-type": "application/json; charset=utf-8", "x-omni-radar-source": "weatherpower-mrms" } });
+          },
+        });
+      }
+
       const latest = await readMrmsLatestManifest(env, parsedProduct.product);
       if (!latest.ok) {
         return new Response(JSON.stringify({ ok: false, error: latest.error, key: latest.key ?? null }), {
@@ -13195,6 +13293,42 @@ async function handleWorkerRequest(
         return new Response(JSON.stringify({ ok: false, error: parsedProduct.error }), {
           status: parsedProduct.status,
           headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+        });
+      }
+
+      if (isWeatherPowerMrmsEnabled(env)) {
+        const providerProduct = weatherPowerMrmsProductCode(parsedProduct.product);
+        if (!providerProduct) {
+          return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-product-not-supported" }), {
+            status: 400,
+            headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+          });
+        }
+        const frame = weatherPowerMrmsFrameKey(url.searchParams.get("frame"));
+        const z = Number(tile.z);
+        if (!frame || !Number.isInteger(z) || z < 0 || z > 14) {
+          return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-frame-or-tile-invalid" }), {
+            status: 400,
+            headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+          });
+        }
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/${providerProduct}/${frame}/${tile.z}/${tile.x}/${tile.y}.png`);
+        return swrFetchJson(request, ctx, {
+          cacheKey,
+          ttlSeconds: WEATHERPOWER_MRMS_TILE_TTL_SECONDS,
+          staleSeconds: 0,
+          fetchUpstream: async () => {
+            const upstream = await fetchWeatherPowerMrmsTile(env, { key: frame, ...tile });
+            const body = await upstream.arrayBuffer();
+            return new Response(body, {
+              status: upstream.status,
+              headers: {
+                "content-type": upstream.headers.get("content-type") || "image/png",
+                "x-omni-radar-source": "weatherpower-mrms",
+                "x-omni-radar-frame": frame,
+              },
+            });
+          },
         });
       }
 

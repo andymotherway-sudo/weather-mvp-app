@@ -1528,6 +1528,8 @@ export function useRadarController(args: {
     mrmsFrameCount: mrmsFrames?.length ?? 0,
     mrmsTemplateAvailable: !!mrmsFrames?.some((frame) => !!frame.template),
     mrmsTileDelivery: mrmsFrames?.[mrmsFrames.length - 1]?.tileDelivery ?? null,
+    mrmsSource: mrmsFrames?.[mrmsFrames.length - 1]?.source ?? 'unknown',
+    mrmsAttribution: mrmsFrames?.[mrmsFrames.length - 1]?.attribution ?? null,
     level3Error,
     level3Loading,
     level3Supported,

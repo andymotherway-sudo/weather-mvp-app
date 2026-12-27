@@ -1,5 +1,11 @@
 # Radar Operations
 
+## WeatherPower MRMS activation
+
+The development Worker now maps four verified WeatherPower national MRMS products behind the existing radar routes: composite reflectivity (`composite`), base reflectivity (`reflectivity`), echo tops (`echotop`), and rain rate (`rainrate`). Each returned 15 immutable history frames, correct product/source metadata, and `Data: WeatherPower`; repeat timeline requests were Cloudflare cache hits. The paid catalog also confirms hail, low/mid-level rotation, and multi-sensor rainfall products, but OMNIwx does not expose those products yet. `WEATHERPOWER_API_KEY` remains a Cloudflare Worker secret and must never be placed in the app, repository, logs, or client requests. The Worker requests each active product history at most once per minute, then serves immutable frame tiles through Cloudflare's edge cache for up to one year.
+
+The default and production Wrangler environments enable this route with `WEATHERPOWER_MRMS_ENABLED=1` for the four verified products only. Production deployment `e64b4411-6276-48dd-9985-274877028d3d` returned valid metadata and immutable PNG tiles for each approved product. The Maps radar legend renders `Data: WeatherPower` whenever this provider supplies the active frames. RainViewer remains the fallback. Do not re-enable the retired self-hosted MRMS or Level III publishing pipelines for this integration.
+
 ## Current Operational Posture
 
 MRMS national ingestion and owned Level III ingestion are paused by default.
@@ -9,10 +15,12 @@ operational decision and the evidence below.
 
 ## Prospective WeatherPower Provider
 
-WeatherPower is a prospective external radar provider. Phase 1 validated a
-Worker-held API credential against its free sounding endpoint in the
-non-production Worker. It does not switch client traffic, enable paid radar
-products, reactivate owned pipelines, or deploy production code.
+WeatherPower is a paid external radar provider. Phase 1 validated a
+Worker-held API credential against its free sounding endpoint. Paid MRMS
+histories and immutable tiles for four national products are validated through
+the development Worker. Production activation is limited to those same routes;
+it does not reactivate owned pipelines or enable additional WeatherPower data
+products.
 
 - Store `WEATHERPOWER_API_KEY` only as a Cloudflare Worker secret. It must not
   appear in the Android app, source tree, local `.dev.vars`, browser requests,
@@ -27,19 +35,18 @@ products, reactivate owned pipelines, or deploy production code.
   commercial Android/iOS display to free and paid users, Cloudflare Worker and
   app caching, and screenshots/MP4 exports when `Data: WeatherPower` remains
   visible. OMNIwx must not resell raw access or share provider keys.
-- The quoted $120 one-time unlimited-use offer remains pending payment and the
-  provider's key upgrade. Until then, do not call paid radar endpoints.
+- The quoted $120 one-time unlimited-use offer is reported paid and the key is
+  active for development validation. Production promotion still requires the
+  operational evidence below.
 
 ### Proposed Frame Cache Strategy
 
 WeatherPower confirmed that immutable frame tile keys may be cached through the
-Worker and in the app. After paid-product approval, the Worker should obtain a
-shared MRMS timeline once per minute with
-`/v1/mrms/history?product=reflectivity&minutes=60&step=4`, then cache 256 px
-tiles under `/v1/mrms/tile/{key}/{z}/{x}/{y}.png`. A tile for a given key never
-changes. The Worker should deliberately write its own public cache policy,
-preserve `Data: WeatherPower`, scan time, and freshness metadata, and use a
-bounded local retention window.
+Worker and in the app. The Worker obtains a shared MRMS timeline once per
+minute with `/v1/mrms/history?product={code}&minutes=60&step=4`, then caches
+256 px tiles under `/v1/mrms/tile/{key}/{z}/{x}/{y}.png`. A tile for a given
+key never changes. The Worker writes its own public cache policy and preserves
+`Data: WeatherPower`, scan time, and freshness metadata.
 
 Do not cache a mutable `latest` tile using an immutable key. Historical loops
 are available for one to 180 minutes for mosaics and single radars. Build the

@@ -4,46 +4,38 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.361` |
-| Android version code | `10379` |
-| Scope | Refines the fixture-only Nautical forecast preview into a compact expandable map dock and keeps it development-only. Release users retain the real Nautical map, zones, buoys, and gestures without fixture forecast, point-inspection, comparison, or weather-window controls. No provider activation, weather-calculation, entitlement, radar-ingestion, Worker deployment, or Play publishing change is included. |
+| App version | `1.1.362` |
+| Android version code | `10380` |
+| Scope | Activates the previously validated WeatherPower MRMS national radar routes in the production Worker for composite reflectivity, base reflectivity, echo tops, and rain rate. The Maps national-radar legend shows `Data: WeatherPower` whenever those frames are active. RainViewer remains the fallback; no owned ingestion pipeline is reactivated. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.361-10379.aab` |
-| Built | Pending fresh signed production AAB |
-| Size | Pending |
-| SHA-256 | Pending |
+| Handoff copy | `builds/omniwx-alpha-1.1.362-10380.aab` |
+| Built | December 26, 2026, 5:02 PM MST |
+| Size | `171,795,743` bytes (`163.84 MiB`) |
+| SHA-256 | `852FEE62D07D403FA63B4E163C33FC53C60AE01E517A53C5B462D94E2323CC5D` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-A fresh signed production bundleRelease --rerun-tasks used
--Djdk.net.unixdomain.tmpdir=NUL and a non-daemon Gradle process, the
-established workaround for this host's Java loopback-pipe failure. The exact
-canonical AAB was copied to the handoff path above; source and handoff SHA-256
-values match. This application-only candidate uses the existing production
-Worker deployment b8e8c897-37d1-4905-820a-10f0a994c338; Play upload remains out
-of scope.
-
-Validated for this candidate: all 77 repository contract/regression tests,
-Expo lint, TypeScript, Android :app:compileReleaseKotlin, a fresh production
-AAB build, and archive inspection (1,864 entries, manifest and BundleConfig.pb
-present). The embedded bundle retains the corrected Weather Alerts/Severe Setup
-presentation, fixture-only Marine controls, and the Forecaster's Desk
-intelligence changes.
+The production Worker deployment `e64b4411-6276-48dd-9985-274877028d3d`
+returned live WeatherPower metadata and PNG tiles for all four approved
+products. The Windows-hosted signed AAB build completed with the documented
+socket workaround; the canonical and handoff copies have identical SHA-256
+hashes. Worker TypeScript and 27 targeted Worker tests, app TypeScript, Expo
+lint, and the MapLibre camera contract passed. Play upload and physical-device
+acceptance remain independent gates.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Nautical map controls are more compact and production data safeguards are
-stronger. Live marine forecast layers remain unavailable until a licensed
-spatial provider is approved.
+National radar now uses WeatherPower MRMS when available, with visible source
+attribution and RainViewer fallback coverage.
 
 ### Store-Facing Notes (250 characters)
 
-Improved Nautical map controls and data safeguards.
+WeatherPower national radar with source attribution and fallback coverage.
 
 ### Internal Test Focus
 
@@ -81,10 +73,14 @@ Improved Nautical map controls and data safeguards.
    the full-screen viewer, `View source` opens the stated NOAA page, wxLearn
    returns to the matching explanation, and non-CONUS locations show concise
    coverage handling rather than blank tiles.
-11. Before accepting time-aligned comparison data as live, deploy the approved
+11. In Maps, select National radar and wait for WeatherPower MRMS frames to
+   load. Confirm `Data: WeatherPower` is visible in the radar legend beside
+   the active imagery; switch to Backup and confirm attribution is not carried
+   over to RainViewer imagery.
+12. Before accepting time-aligned comparison data as live, deploy the approved
    Worker change separately and verify the production endpoint returns its new
    alignment fields.
-12. Run the Phase 6 Nautical and Forecaster's Desk acceptance scenarios with
+13. Run the Phase 6 Nautical and Forecaster's Desk acceptance scenarios with
     real users. Record task outcome, completion time, confusion, device/build,
     and source-freshness evidence. Fixture-only marine controls must remain
     labeled as prototypes and cannot be accepted as live-provider validation.
@@ -163,6 +159,33 @@ ownership and one-shot command consumption before changing map behavior.
 
 ## Release Procedure
 
+### Canonical Android Build Host
+
+This Snapdragon Windows ARM64 workstation has two distinct environments. They
+must not be treated as interchangeable for Android releases.
+
+- **Required:** run `npm run build:android:prod` from the Windows checkout at
+  `C:\Users\andym_au640pp\weather-app`. This invokes the Windows Node,
+  Android SDK, signing configuration, and Gradle wrapper that have produced
+  accepted AABs in `android\app\build\outputs\bundle\release`.
+- **Allowed:** WSL may supervise or monitor the host build when necessary, but
+  it must launch the Windows-compatible command from the Windows checkout.
+- **Prohibited:** do not run `npm`, `gradlew`, or `bundleRelease` natively in
+  ARM64 WSL for this project. React Native resolves a `linux-arm64` Hermes
+  compiler path there, which is unsupported and fails before AAB packaging.
+- **Required:** run only one release build at a time. Do not restart, wrap, or
+  interrupt Gradle while it is bundling or packaging; inspect the output AAB
+  timestamp and build log instead.
+
+The release runner passes `-Djdk.net.unixdomain.tmpdir=NUL` directly to
+Gradle on Windows. This avoids the host's Java local-socket failure. Do not
+replace this with an environment-only workaround or remove it without a
+successful fresh AAB build and device verification on this machine.
+
+If a release build fails, preserve its log and stop. Confirm the artifact was
+not updated before trying one clean rerun with the canonical command. Never
+copy, rename, or upload an older AAB as the new version.
+
 1. Inspect `git status`, branch, commit, and uncommitted changes. Preserve
    unrelated user files.
 2. Decide the scope: app-only, backend-only, or coordinated. Never deploy a
@@ -179,9 +202,9 @@ ownership and one-shot command consumption before changing map behavior.
    invalid-token response blocks release until the Worker secret is renewed and
    the probe succeeds.
 6. Run TypeScript, lint, and Android release compilation. Build the signed AAB
-   through the production build command. It must force a fresh package, verify
-   the canonical AAB timestamp, and copy the exact binary to the versioned
-   `builds/` handoff path.
+   through the documented production build command. It must force a fresh
+   package, verify the canonical AAB timestamp, and copy the exact binary to
+   the versioned `builds/` handoff path.
 7. Capture the AAB path, timestamp, size, SHA-256, version, version code, and
    the exact tests performed.
 8. Upload only after the evidence is reviewed. Install on a real device and

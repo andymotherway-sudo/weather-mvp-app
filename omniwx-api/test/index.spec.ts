@@ -20,6 +20,20 @@ describe('worker module', () => {
     }
   });
 
+  it('does not relabel WeatherPower composite reflectivity as another MRMS product', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const response = await SELF.fetch(new Request(
+        'https://omniwx.test/v1/radar/mrms/timeline?product=HailSize',
+      ));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ ok: false, error: 'weatherpower-mrms-product-not-supported' });
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it('keeps the seven-day marine forecast route disabled before commercial activation', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     try {
