@@ -139,6 +139,7 @@ export async function fetchAstroInputsGrid(args: {
     const pick = (name: string) => {
       const arr = h?.[name];
       const v = Array.isArray(arr) ? arr[idx] : null;
+      if (v == null) return null;
       const n = Number(v);
       return Number.isFinite(n) ? n : null;
     };
@@ -166,8 +167,7 @@ export async function fetchAstroInputsGrid(args: {
       precipitationMm: pick('precipitation'),
       weatherCode: pick('weather_code'),
 
-      // Ready for future enrichments:
-      elevationM: null,
+      elevationM: Number.isFinite(r?.elevation) ? r.elevation : null,
       aerosolIndex: null,
       bortleClass: null,
     });

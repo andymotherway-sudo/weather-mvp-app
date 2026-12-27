@@ -5742,7 +5742,7 @@ function extractMoonPhaseDegrees(props: any): number | null {
 
 function buildAstroLocationCacheKey(reqUrl: URL, lat: number, lon: number) {
   const keyUrl = new URL(reqUrl.toString());
-  keyUrl.pathname = "/__cache__/astro/location/v10";
+  keyUrl.pathname = "/__cache__/astro/location/v11";
   keyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.02)));
   keyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.02)));
   const placeName = reqUrl.searchParams.get("placeName");
@@ -8824,7 +8824,13 @@ async function fetchSunDay(lat: number, lon: number, date: string, offset: strin
  * SkyScore grid helpers
  * ============================================================================= */
 
+function terrainMeters(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 type SkyImagePoint = {
+  precipitationMm?: number | null;
+  weatherCode?: number | null;
   lat: number;
   lon: number;
   cloudTotal: number | null;
@@ -9030,6 +9036,18 @@ function chunkArray<T>(arr: T[], size: number): T[][] {
   return out;
 }
 
+// Keep the app and Worker aligned. The continuous cap reaches 8/100 at 95% cover.
+function limitSkyWeather(weather: number, cover: number, wet: boolean) {
+  const fraction = Math.max(0, Math.min(1, (cover - 0.75) / 0.20));
+  const cap = 0.08 + 0.92 * (1 - fraction) ** 2;
+  return Math.min(weather, wet ? 0.08 : cap);
+}
+
+function limitedSkyWeather(p: SkyImagePoint, weather: number) {
+  const wet = (p.precipitationMm ?? 0) > 0.05 || (p.weatherCode ?? 0) >= 51;
+  return limitSkyWeather(weather, computeCloudPenaltyCanonical(p), wet);
+}
+
 function computeCloudPenaltyCanonical(p: SkyImagePoint) {
   const hasCloudInput =
     p.cloudTotal != null ||
@@ -9145,10 +9163,10 @@ function elevationBonus01Canonical(elevationM: number | null | undefined) {
   return Math.max(0, Math.min(0.08, (elevationM / 2500) * 0.08));
 }
 
-function computeSiteScore01Canonical(lat: number, lon: number) {
+function computeSiteScore01Canonical(lat: number, lon: number, elevationM?: number | null) {
   const site = lookupBortle(lat, lon);
   const bortle01 = bortleToScore01Canonical(site?.bortleClass ?? null);
-  const elevationBonus = elevationBonus01Canonical(site?.elevationM ?? null);
+  const elevationBonus = elevationBonus01Canonical(elevationM);
   return clamp01(bortle01 + elevationBonus);
 }
 
@@ -9344,7 +9362,7 @@ function sampleSkyScoreBilinear(
 }
 
 function buildSkyScoreGridCacheKey(reqUrl: URL) {
-  const next = new URL(reqUrl.origin + "/__cache__/astro/skyscore-grid/v4");
+  const next = new URL(reqUrl.origin + "/__cache__/astro/skyscore-grid/v5");
   const keys = [
     "west",
     "south",
@@ -9368,7 +9386,7 @@ function buildSkyScoreGridCacheKey(reqUrl: URL) {
 }
 
 function buildAstroInspectCacheKey(reqUrl: URL, lat: number, lon: number, hourOffset: number) {
-  const next = new URL(reqUrl.origin + "/__cache__/astro/inspect/v2");
+  const next = new URL(reqUrl.origin + "/__cache__/astro/inspect/v3");
   next.searchParams.set("lat", String(Math.round(lat * 1000) / 1000));
   next.searchParams.set("lon", String(Math.round(lon * 1000) / 1000));
   next.searchParams.set("hour", String(clampInt(hourOffset, 0, 47)));
@@ -9463,6 +9481,8 @@ async function fetchSkyImageGridPointsPass(args: {
     "wind_speed_10m",
     "wind_gusts_10m",
     "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
   ].join(",");
 
   const { startHourIso, endHourIso } = buildUtcHourWindow(args.hourOffset, 2);
@@ -9512,7 +9532,7 @@ async function fetchSkyImageGridPointsPass(args: {
         const pick = (name: string) => {
           const arr = h?.[name];
           const v = Array.isArray(arr) ? arr[hourIdx] : null;
-          return safeNum(v);
+          return v == null ? null : safeNum(v);
         };
 
         const latVal = block[i]?.lat ?? safeNum(r?.latitude) ?? null;
@@ -9520,9 +9540,13 @@ async function fetchSkyImageGridPointsPass(args: {
 
         if (latVal == null || lonVal == null) continue;
 
+        if (["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"].every(k => pick(k) == null)) continue;
         out.push({
           lat: latVal,
           lon: lonVal,
+          elevationM: terrainMeters(r?.elevation),
+          precipitationMm: pick("precipitation"),
+          weatherCode: pick("weather_code"),
           cloudTotal: pick("cloud_cover"),
           cloudLow: pick("cloud_cover_low"),
           cloudMid: pick("cloud_cover_mid"),
@@ -9666,15 +9690,15 @@ async function buildSkyScoreGridPayload(args: {
 
     const aerosols01 = computeAerosolScore01Canonical(p);
     const siteLookup = lookupBortle(p.lat, p.lon);
-    const siteScore01 = computeSiteScore01Canonical(p.lat, p.lon);
+    const siteScore01 = computeSiteScore01Canonical(p.lat, p.lon, p.elevationM);
 
-    const weather01 = clamp01(
+    const weather01 = limitedSkyWeather(p, clamp01(
       transparency01 * 0.40 +
       surfaceStability01 * 0.16 +
       darkness01 * 0.20 +
       moon01 * 0.12 +
       aerosols01 * 0.12
-    );
+    ));
 
     const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
     const score = Math.round(observer01 * 100);
@@ -9692,7 +9716,7 @@ async function buildSkyScoreGridPayload(args: {
       siteScore01,
       bortleClass: siteLookup?.bortleClass ?? null,
       bortleLabel: siteLookup?.bortleLabel ?? null,
-      elevationM: siteLookup?.elevationM ?? null,
+      elevationM: p.elevationM ?? null,
       skyBrightness: siteLookup?.skyBrightness ?? null,
     };
   });
@@ -9781,6 +9805,8 @@ async function buildAstroInspectPayload(args: {
     "wind_speed_10m",
     "wind_gusts_10m",
     "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
   ].join(",");
 
   const { startHourIso, endHourIso } = buildUtcHourWindow(hourOffset, 2);
@@ -9824,12 +9850,18 @@ async function buildAstroInspectPayload(args: {
   const pick = (name: string) => {
     const arr = h?.[name];
     const v = Array.isArray(arr) ? arr[hourIdx] : null;
-    return safeNum(v);
+    return v == null ? null : safeNum(v);
   };
 
+  if (["cloud_cover", "cloud_cover_low", "cloud_cover_mid", "cloud_cover_high"].every(k => pick(k) == null)) {
+    throw new Error("Cloud forecast unavailable for Sky Score");
+  }
   const point: SkyImagePoint = {
     lat,
     lon,
+    elevationM: terrainMeters(row?.elevation),
+    precipitationMm: pick("precipitation"),
+    weatherCode: pick("weather_code"),
     cloudTotal: pick("cloud_cover"),
     cloudLow: pick("cloud_cover_low"),
     cloudMid: pick("cloud_cover_mid"),
@@ -9875,15 +9907,15 @@ async function buildAstroInspectPayload(args: {
 
   const aerosols01 = computeAerosolScore01Canonical(point);
   const site = lookupBortle(lat, lon);
-  const siteScore01 = computeSiteScore01Canonical(lat, lon);
+  const siteScore01 = computeSiteScore01Canonical(lat, lon, point.elevationM);
 
-  const weather01 = clamp01(
+  const weather01 = limitedSkyWeather(point, clamp01(
     transparency01 * 0.40 +
     surfaceStability01 * 0.16 +
     darkness01 * 0.20 +
     moon01 * 0.12 +
     aerosols01 * 0.12
-  );
+  ));
 
   const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
   const skyScore = Math.round(observer01 * 100);
@@ -9911,7 +9943,7 @@ async function buildAstroInspectPayload(args: {
     windMps: point.windMps,
     gustMps: point.gustMps,
     site: {
-      elevationM: site?.elevationM ?? null,
+      elevationM: point.elevationM ?? null,
       bortleClass: site?.bortleClass ?? null,
       bortleLabel: site?.bortleLabel ?? null,
       skyBrightness: site?.skyBrightness ?? null,
@@ -14568,7 +14600,7 @@ async function handleWorkerRequest(
               weatherCode: typeof forecastJson?.current?.weather_code === "number" ? forecastJson.current.weather_code : null,
             },
             site: {
-              elevationM: siteLookup.elevationM,
+              elevationM: terrainMeters(forecastJson?.elevation),
               bortleClass: siteLookup.bortleClass,
               bortleLabel: siteLookup.bortleLabel,
               skyBrightness: siteLookup.skyBrightness,

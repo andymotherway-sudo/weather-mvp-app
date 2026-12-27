@@ -470,10 +470,10 @@ export default function SolarScreen() {
   );
 
   const renderSpaceOverviewCard = () => {
-    const peakScore = astro?.peakScore;
+    const peakScore = astro?.peakUnavailable ? undefined : astro?.peakScore;
     const bestWindow = astro?.bestStartTime
       ? `${toLocalLabel(astro.bestStartTime, astro.timezone)}${astro.bestEndTime ? `-${toLocalLabel(astro.bestEndTime, astro.timezone)}` : ''}`
-      : 'Pending';
+      : astro ? (astro.peakUnavailable ? 'Unavailable' : 'No good window') : 'Pending';
     const cloudHour =
       astro?.tonightHours?.find((hour) => hour.score === peakScore) ??
       chartHours.find((hour) => hour.score === peakScore) ??
@@ -534,6 +534,10 @@ export default function SolarScreen() {
             </Text>
           </View>
         </View>
+
+        {astro?.fieldOutlook ? (
+          <Text style={styles.spacePrecipitationText}>{astro.fieldOutlook}</Text>
+        ) : null}
 
         {currentConditionNotice ? (
           <View style={styles.spacePrecipitationNotice}>

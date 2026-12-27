@@ -311,39 +311,57 @@ function fallbackMoonPhaseLabel(
   return 'New Moon';
 }
 
-function getTonightWindow(args: {
-  now: Date;
-  sunset?: string | null;
-  sunrise?: string | null;
-  nextSunrise?: string | null;
-}) {
-  const now = args.now;
-  const sunset = parseLocalDate(args.sunset);
-  const sunrise = parseLocalDate(args.sunrise);
-  const nextSunrise = parseLocalDate(args.nextSunrise);
-
-  if (sunrise && now < sunrise) {
-    const start = new Date(sunrise);
-    start.setDate(start.getDate() - 1);
-    start.setHours(18, 0, 0, 0);
-    return { start, end: sunrise };
-  }
-
-  if (sunset && nextSunrise && now >= sunset) {
-    return { start: sunset, end: nextSunrise };
-  }
-
-  if (sunset && nextSunrise) {
-    return { start: sunset, end: nextSunrise };
-  }
-
-  return { start: null as Date | null, end: null as Date | null };
+// Compare forecast wall times in the site's time zone, including across midnight.
+function wallMs(iso?: string | null) {
+  const parts = parseWallClockParts(iso);
+  return parts ? wallClockToSortableMs(parts) : NaN;
 }
 
-function pickBestWindow(hours: AstroHourRow[]) {
+function siteClock(now: Date, zone: string) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(now);
+  const part = (name: string) => parts.find(p => p.type === name)?.value;
+  return wallMs(`${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`);
+}
+
+function tonightRows(rows: AstroHourRow[], nowMs: number, sun: WorkerAstroPayload['sun']) {
+  const dawn = wallMs(sun?.todaySunrise);
+  const beforeDawn = nowMs < dawn;
+  const start = beforeDawn ? nowMs : Math.max(nowMs, wallMs(sun?.todaySunset));
+  const end = beforeDawn ? dawn : wallMs(sun?.tomorrowSunrise);
+  return rows.filter(row => {
+    const t = wallMs(row.time);
+    return row.isNight && t + 3600000 > start && t < end;
+  });
+}
+
+// Use land weather for setup advice without counting wind twice in the score.
+function fieldOutlook(peak: AstroHourRow, window: AstroHourRow[], elevation?: number | null) {
+  const notes: string[] = [];
+  if (elevation != null && Number.isFinite(elevation)) notes.push(`Terrain ~${Math.round(elevation)} m`);
+  if (peak.visibilityM != null && peak.visibilityM < 8000) notes.push('Reduced visibility at peak');
+  if (peak.humidityPct != null && peak.humidityPct >= 90) notes.push('High humidity at peak');
+  const gust = peak.gustMps;
+  if (gust != null && gust >= 8) {
+    const quieter = window.filter(h => h.score >= peak.score - 5 &&
+      h.gustMps != null && h.gustMps <= gust - 3 && h.gustMps < 8 &&
+      h.visibilityM != null && h.visibilityM >= 8000 &&
+      h.humidityPct != null && h.humidityPct < 90)
+      .sort((a, b) => b.score - a.score)[0];
+    notes.push(`Peak gusts ~${Math.round(gust * 2.237)} mph`);
+    if (quieter) notes.push(`Calmer setup at ${quieter.timeLabel} (Sky Score ${quieter.score})`);
+  }
+  return notes.join(' · ');
+}
+
+function pickBestWindow(hours: AstroHourRow[], elevation?: number | null) {
+  hours = hours.filter(h => h.cloudUnavailable !== true);
   if (!hours.length) {
     return {
       bestHour: null as AstroHourRow | null,
+      fieldOutlook: undefined,
       bestStartTime: undefined as string | undefined,
       bestEndTime: undefined as string | undefined,
       bestSummary: undefined as string | undefined,
@@ -351,19 +369,25 @@ function pickBestWindow(hours: AstroHourRow[]) {
   }
 
   const bestHour = [...hours].sort((a, b) => b.score - a.score)[0];
+  if (bestHour.score < 55) {
+    return { bestHour, bestSummary: bestHour.summary, bestStartTime: undefined,
+      bestEndTime: undefined, fieldOutlook: fieldOutlook(bestHour, [], elevation) };
+  }
   const threshold = Math.max(55, bestHour.score - 12);
 
   const idx = hours.findIndex((h) => h.time === bestHour.time);
   let start = idx;
   let end = idx;
 
-  while (start - 1 >= 0 && hours[start - 1].score >= threshold) start--;
-  while (end + 1 < hours.length && hours[end + 1].score >= threshold) end++;
+  const adjacent = (i: number) => wallMs(hours[i + 1].time) - wallMs(hours[i].time) === 3600000;
+  while (start - 1 >= 0 && adjacent(start - 1) && hours[start - 1].score >= threshold) start--;
+  while (end + 1 < hours.length && adjacent(end) && hours[end + 1].score >= threshold) end++;
 
   return {
     bestHour,
     bestStartTime: hours[start]?.time,
     bestEndTime: addHoursLocalIso(hours[end]?.time, 1),
+    fieldOutlook: fieldOutlook(bestHour, hours.slice(start, end + 1), elevation),
     bestSummary: bestHour.summary,
   };
 }
@@ -423,6 +447,7 @@ function pickDarkestWindowPrecise(args: {
 }
 
 export type AstroHourRow = {
+  cloudUnavailable?: boolean;
   time: string;
   timeLabel: string;
   score: number;
@@ -490,6 +515,8 @@ export type LocationAstroForecast = {
   darkestStartTime?: string;
   darkestEndTime?: string;
 
+  fieldOutlook?: string;
+  peakUnavailable?: boolean;
   peakScore: number;
   peakLabel: string;
 
@@ -677,13 +704,7 @@ async function fetchLocationAstroForecast(args: {
   }
 
   const now = new Date();
-  const nightWindow = getTonightWindow({
-    now,
-    sunset: payload.sun?.todaySunset,
-    sunrise: payload.sun?.todaySunrise,
-    nextSunrise: payload.sun?.tomorrowSunrise,
-  });
-
+  const nowMs = siteClock(now, payload.timezone || 'UTC');
   const nightStartIso = payload.sun?.todaySunset ?? undefined;
   const nightEndIso =
     payload.sun?.tomorrowSunrise ?? payload.sun?.todaySunrise ?? undefined;
@@ -745,22 +766,12 @@ async function fetchLocationAstroForecast(args: {
     const moonset = moonForDay?.moonset ?? undefined;
     const moonIlluminationPct = moonForDay?.moonIlluminationPct ?? null;
 
-    const hourDate = parseLocalDate(time);
-    const isNight =
-      !!(
-        time &&
-        (
-          isBetween(time, prevSunForDay?.sunset, sunForDay?.sunrise) ||
-          isBetween(time, sunForDay?.sunset, nextSunForDay?.sunrise) ||
-          (
-            nightWindow.start != null &&
-            nightWindow.end != null &&
-            hourDate != null &&
-            hourDate >= nightWindow.start &&
-            hourDate <= nightWindow.end
-          )
-        )
-      );
+    const isNight = !!time && (
+      isBetween(time, prevSunForDay?.sunset, sunForDay?.sunrise) ||
+      isBetween(time, sunForDay?.sunset, nextSunForDay?.sunrise) ||
+      isBetween(time, payload.sun?.todaySunset, payload.sun?.tomorrowSunrise) ||
+      (wallMs(time) < wallMs(payload.sun?.todaySunrise))
+    );
 
     const isCivilTwilight =
       isBetween(time, sunForDay?.sunset, sunForDay?.civilDusk) ||
@@ -853,7 +864,8 @@ async function fetchLocationAstroForecast(args: {
       time,
       timeLabel: toShortHourLabel(time, payload.timezone),
       score: finalScore,
-      label,
+      cloudUnavailable: scoreResult.quality.status === 'insufficient',
+      label: scoreResult.quality.status === 'insufficient' ? 'Unavailable' : label,
       summary,
       isNight,
       isCivilTwilight,
@@ -891,38 +903,26 @@ async function fetchLocationAstroForecast(args: {
     : null;
   const currentHasPrecipitation =
     (currentPrecipitationMm ?? 0) > 0.05 || (currentWeatherCode != null && currentWeatherCode >= 51);
-  const currentCloudBlocksObserving = (currentCloudTotal ?? 0) >= 85;
-
-  if ((currentHasPrecipitation || currentCloudBlocksObserving) && rows.length) {
-    const currentMs = parseLocalDate(payload.current?.time)?.getTime() ?? Date.now();
-    let closestIndex = 0;
-    let closestDistance = Number.POSITIVE_INFINITY;
-    rows.forEach((row, index) => {
-      const distance = Math.abs((parseLocalDate(row.time)?.getTime() ?? Number.POSITIVE_INFINITY) - currentMs);
-      if (distance < closestDistance) {
-        closestDistance = distance;
-        closestIndex = index;
-      }
-    });
-
-    if (closestDistance <= 90 * 60 * 1000) {
-      const row = rows[closestIndex];
-      rows[closestIndex] = {
-        ...row,
-        score: 0,
-        label: 'Poor',
-        summary: currentHasPrecipitation
-          ? 'Rain or other precipitation limits observing'
-          : 'Overcast skies block observing',
-        cloudTotal: currentCloudTotal ?? row.cloudTotal,
-        precipitationMm: currentPrecipitationMm ?? row.precipitationMm,
-        weatherCode: currentWeatherCode ?? row.weatherCode,
-      };
+  // A current model estimate must not zero a different forecast hour.
+  // Hourly clouds already pass through the continuous limit.
+  if (currentHasPrecipitation && payload.current?.time) {
+    const currentHour = payload.current.time.slice(0, 13);
+    const row = rows.find(h => h.time.slice(0, 13) === currentHour);
+    if (row && !row.cloudUnavailable) {
+      row.score = Math.min(row.score, 8);
+      row.label = 'Poor';
+      row.summary = 'Rain or other precipitation limits observing';
+      row.precipitationMm = currentPrecipitationMm ?? row.precipitationMm;
+      row.weatherCode = currentWeatherCode ?? row.weatherCode;
     }
   }
 
-  const tonightHours = rows.filter((h) => h.isNight);
-  const best = pickBestWindow(tonightHours);
+  const tonightHours = tonightRows(rows, nowMs, {
+    todaySunrise: sunDays[0]?.sunrise ?? payload.sun?.todaySunrise,
+    todaySunset: sunDays[0]?.sunset ?? payload.sun?.todaySunset,
+    tomorrowSunrise: sunDays[1]?.sunrise ?? payload.sun?.tomorrowSunrise,
+  });
+  const best = pickBestWindow(tonightHours, payload.site?.elevationM);
 
   const todaySunDay = sunDays[0];
   const tomorrowSunDay = sunDays[1];
@@ -949,7 +949,7 @@ async function fetchLocationAstroForecast(args: {
   });
 
   const peakScore = best.bestHour?.score ?? 0;
-  const peakLabel = skyScoreLabel(peakScore);
+  const peakLabel = best.bestHour ? skyScoreLabel(peakScore) : 'Unavailable';
 
   return {
     placeName: payload.placeName ?? placeName,
@@ -988,7 +988,9 @@ async function fetchLocationAstroForecast(args: {
 
     bestStartTime: best.bestStartTime,
     bestEndTime: best.bestEndTime,
-    bestSummary: best.bestSummary,
+    fieldOutlook: best.fieldOutlook,
+    peakUnavailable: !best.bestHour,
+    bestSummary: best.bestSummary ?? (tonightHours.length ? 'Cloud forecast unavailable' : 'No local night forecast available'),
 
     darkestStartTime: darkest.darkestStartTime,
     darkestEndTime: darkest.darkestEndTime,

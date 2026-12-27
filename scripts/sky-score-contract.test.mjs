@@ -3,8 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import ts from 'typescript';
 
-async function loadTypeScriptModule(relativePath) {
-  const source = await readFile(new URL(relativePath, import.meta.url), 'utf8');
+async function loadTypeScriptModule(relativePath, transform = source => source) {
+  const source = transform(await readFile(new URL(relativePath, import.meta.url), 'utf8'));
   const compiled = ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   }).outputText;
@@ -116,4 +116,71 @@ test('Aviation normalization preserves missing times and flight levels as unavai
   assert.equal(result?.issuedAt, null);
   assert.equal(result?.baseFt, null);
   assert.equal(result?.topFt, null);
+});
+
+test('Elevation is bounded, and neither terrain nor missing clouds can manufacture a window', () => {
+  const score = (changes) => skyScore.computeSkyScorePoint({
+    input: { ...clearInput, ...changes }, moonIsUp: false, darknessScore: 1,
+  }).score;
+  assert.equal(score({ elevationM: null }), score({ elevationM: 0 }));
+  assert.ok(score({ elevationM: 2500 }) > score({ elevationM: 0 }));
+  assert.equal(score({ elevationM: 2500 }), score({ elevationM: 5000 }));
+  assert.equal(score({ cloudLow: null, cloudMid: null, cloudHigh: null, cloudTotal: null }), 0);
+  assert.ok(score({ elevationM: 2500, precipitationMm: 1 }) <= 8);
+  for (let cloud = 76; cloud <= 100; cloud++) {
+    const drop = score({ cloudTotal: cloud - 1 }) - score({ cloudTotal: cloud });
+    assert.ok(drop >= 0 && drop <= 9, `Unexpected step at ${cloud}%`);
+  }
+  assert.ok(score({ cloudTotal: 94 }) - score({ cloudTotal: 95 }) <= 1);
+});
+
+test('Map and local forecast use the same cloud and rain limit', async () => {
+  const read = async path => readFile(new URL(path, import.meta.url), 'utf8');
+  const limit = source => source.match(/function limitSkyWeather[^]*?\n}/)[0];
+  assert.equal(limit(await read('../omniwx-api/src/index.ts')), limit(await read('../app/lib/astro/skyScore.ts')));
+});
+
+// Exercise the pure window helpers without booting React Native.
+const windows = await loadTypeScriptModule('../app/lib/astro/locationAstro.ts', source =>
+  source.slice(source.indexOf('function parseLocalDate'), source.indexOf('function pickDarkestWindowPrecise')) +
+  '\nexport { pickBestWindow, tonightRows, siteClock };');
+const hour = (time, score, gustMps = 4) => ({
+  time, timeLabel: time.slice(11), score, gustMps, isNight: true, visibilityM: 20000, humidityPct: 50,
+});
+test('Near-peak setup advice respects gusts, visibility and gaps', () => {
+  const peak = hour('2026-12-26T20:00', 85, 10);
+  const next = hour('2026-12-26T21:00', 82);
+  const best = windows.pickBestWindow([peak, next], 1800);
+  assert.match(best.fieldOutlook, /1800 m.*Calmer setup at 21:00/);
+  assert.equal(best.bestHour, peak);
+  assert.doesNotMatch(windows.pickBestWindow([peak, { ...next, visibilityM: null }]).fieldOutlook, /Calmer/);
+  const gap = windows.pickBestWindow([peak, { ...next, cloudUnavailable: true }, hour('2026-12-26T22:00', 84)]);
+  assert.equal(gap.bestEndTime.slice(11,16), '21:00');
+  assert.equal(windows.pickBestWindow([{ ...peak, cloudUnavailable: true }]).bestHour, null);
+  assert.equal(windows.pickBestWindow([{ ...peak, score: 34 }]).bestStartTime, undefined);
+});
+
+test('Tonight excludes earlier hours and later nights in the selected location', () => {
+  const sun = { todaySunrise: '2026-12-26T07:00', todaySunset: '2026-12-26T17:30', tomorrowSunrise: '2026-12-27T07:00' };
+  const rows = ['26T05', '26T18', '26T20', '27T02', '27T21'].map(t => hour('2026-12-' + t + ':00', 80));
+  const at = stamp => windows.tonightRows(rows, windows.siteClock(new Date(stamp), 'America/Phoenix'), sun);
+  assert.deepEqual(at('2026-12-27T03:15Z'), rows.slice(2, 4));
+  assert.deepEqual(at('2026-12-26T12:15Z'), rows.slice(0, 1));
+});
+
+test('Worker preserves numeric terrain, rejects missing elevation and handles rain on maps', async () => {
+  const worker = await loadTypeScriptModule('../omniwx-api/src/index.ts', source => {
+    const functions = ['terrainMeters', 'limitSkyWeather', 'limitedSkyWeather', 'computeCloudPenaltyCanonical'];
+    return 'const clamp01 = n => Math.min(1, Math.max(0,n)); const pct01Sky = n => n == null ? null : clamp01(n/100);\n' +
+      functions.map(name => {
+        const start = source.indexOf('function ' + name + '(');
+        return 'export ' + source.slice(start, source.indexOf('\n}', start) + 2);
+      }).join('\n');
+  });
+  assert.equal(worker.terrainMeters(null), null);
+  assert.equal(worker.terrainMeters(0), 0);
+  assert.equal(worker.terrainMeters(1650), 1650);
+  assert.equal(worker.limitedSkyWeather({cloudTotal: 0, weatherCode: 61}, 0.9), 0.08);
+  assert.equal(worker.limitedSkyWeather({cloudTotal: 95}, 0.9), 0.08);
+  assert.equal(worker.limitedSkyWeather({cloudTotal: 0}, 0.9), 0.9);
 });

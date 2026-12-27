@@ -1372,17 +1372,19 @@ function buildActivityForecast(args: {
 
   const astroScore = normalizePreviewScore(args.astroData?.peakScore);
   const astroTier = tierForScore(astroScore);
-  const astroWindow =
-    formatTimeRangeShort(
+  const astroWindow = args.astroData?.peakUnavailable ? 'Tonight'
+    : args.astroData && !args.astroData.bestStartTime ? 'No good window tonight'
+    : formatTimeRangeShort(
       args.astroData?.bestStartTime ?? args.astroData?.darkestStartTime,
       args.astroData?.bestEndTime ?? args.astroData?.darkestEndTime
     ) ?? 'Tonight';
   const astroHours: any[] = Array.isArray(args.astroData?.hours) ? args.astroData.hours : [];
-  const astroWeek = days.map((day) => {
+  const astroWeek = days.flatMap((day) => {
     const date = typeof day?.date === 'string' ? day.date : null;
+    if (!date || !astroHours.some(h => h?.time?.startsWith(date) && h.isNight && !h.cloudUnavailable)) return [];
     const score = astroHours.reduce((best: number, hour: any) => {
       const hourTime = typeof hour?.time === 'string' ? hour.time : '';
-      if (!date || !hourTime.startsWith(date)) return best;
+      if (!date || !hourTime.startsWith(date) || hour?.cloudUnavailable || hour?.isNight === false) return best;
       const hourScore = normalizePreviewScore(hour?.skyScore ?? hour?.score);
       return Math.max(best, hourScore);
     }, 0);
@@ -1737,6 +1739,7 @@ function buildActivityForecast(args: {
       score: astroScore,
       tier: astroTier,
       headline:
+        args.astroData?.peakUnavailable ? 'Observing forecast unavailable' :
         astroScore >= 82
           ? 'Excellent observing window'
           : astroScore >= 64
@@ -1745,10 +1748,8 @@ function buildActivityForecast(args: {
               ? 'Limited observing window'
               : 'Poor observing conditions',
       detail: args.astroData?.bestSummary ? `${astroWindow} - ${String(args.astroData.bestSummary)}` : astroWindow,
-      reason: args.astroData?.peakLabel
-        ? `${formatShortDay(args.astroData?.peakDate ?? null)} has the best Sky Score because observing conditions are ${String(args.astroData.peakLabel).toLowerCase()}.`
-        : null,
-      kicker: aerosolLabel ? `Aerosols: ${aerosolLabel}` : args.astroData?.peakLabel ? String(args.astroData.peakLabel) : 'Tonight',
+      reason: args.astroData?.bestSummary ?? null,
+      kicker: args.astroData?.fieldOutlook || (aerosolLabel ? `Aerosols: ${aerosolLabel}` : args.astroData?.peakLabel ? String(args.astroData.peakLabel) : 'Tonight'),
       week: astroWeek,
     },
     {

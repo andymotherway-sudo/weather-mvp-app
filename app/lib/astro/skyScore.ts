@@ -219,7 +219,7 @@ function bortleToScore01(bortle: number | null | undefined) {
 }
 
 function elevationBonus01(elevationM: number | null | undefined) {
-  if (elevationM == null) return 0;
+  if (elevationM == null || !Number.isFinite(elevationM)) return 0;
   return clamp((elevationM / 2500) * 0.08, 0, 0.08);
 }
 
@@ -228,6 +228,13 @@ function computeSiteScore01(input: AstroInputs) {
   const elevationBonus = elevationBonus01(input.elevationM ?? null);
 
   return clamp(bortle01 + elevationBonus, 0, 1);
+}
+
+// Keep the app and Worker aligned. The continuous cap reaches 8/100 at 95% cover.
+function limitSkyWeather(weather: number, cover: number, wet: boolean) {
+  const fraction = Math.max(0, Math.min(1, (cover - 0.75) / 0.20));
+  const cap = 0.08 + 0.92 * (1 - fraction) ** 2;
+  return Math.min(weather, wet ? 0.08 : cap);
 }
 
 export function computeSkyScorePoint(args: {
@@ -260,11 +267,10 @@ export function computeSkyScorePoint(args: {
     1
   );
 
-  // Active precipitation makes observing impractical, regardless of a coarse
-  // cloud profile that may otherwise look clear for the same hour.
-  if (hasPrecipitationSignal(input) || (input.cloudTotal ?? 0) >= 95) {
-    weather01 = Math.min(weather01, 0.08);
-  }
+  // Zero is only a numeric placeholder for charts. Never rank insufficient hours.
+  weather01 = quality.status === 'insufficient' ? 0 : limitSkyWeather(
+    weather01, computeCloudPenalty(input).cloudPenalty, hasPrecipitationSignal(input),
+  );
 
   const observer01 = clamp(weather01 * (0.35 + 0.65 * site01), 0, 1);
   const score = Math.round(observer01 * 100);
@@ -359,7 +365,7 @@ export function skyScoreSummary(args: {
   } = args;
 
   if (dataQuality?.status === 'insufficient') {
-    return 'Cloud forecast unavailable; SkyScore confidence is limited';
+    return 'Cloud forecast unavailable. Score withheld.';
   }
 
   if (hasPrecipitationSignal({ precipitationMm, weatherCode })) return 'Rain or other precipitation limits observing';
@@ -378,7 +384,7 @@ export function skyScoreSummary(args: {
   if ((humidityPct ?? 0) >= 88) return 'High humidity softens the sky';
   if ((gustMps ?? 0) >= 10) return 'Wind may reduce stability';
   if ((elevationM ?? 0) >= 1500 && score >= 70) {
-    return 'Dark, clear mountain observing';
+    return 'Higher terrain contributes to this score';
   }
   if (score >= 85) return 'Excellent observing conditions';
   if (score >= 70) return 'Very favorable observing';
