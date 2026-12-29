@@ -150,9 +150,10 @@ pipeline is not offered as a selectable source.
 
 WeatherPower national radar offers 1h, 2h, and 3h requests with up to 45
 frames; the timeline reports the duration actually returned. Longer histories
-require the matching Worker update. The WeatherPower color scale is marked
-unavailable until the vendor's palette thresholds and units are verified;
-OMNIwx does not substitute a RainViewer legend for these products.
+are deployed. Build 1.1.365 adds provider-defined legends for reflectivity (dBZ),
+echo tops (kft above mean sea level at 18 dBZ), and rain rate (in/hr). Numeric
+color-stop spacing follows the catalog. Fallback and local radar retain their
+own legends. New legend device acceptance remains pending.
 
 Android MP4 exports include a geographic basemap and map credits. WeatherPower
 radar exports retain `Data: WeatherPower` within the video. Background saving

@@ -1,0 +1,269 @@
+// Provider catalog captured 2026-12-29; see docs/radar-operations.md for evidence.
+// https://weatherpower.app/wpcc-render/api/mrms/products
+// Values are provider display units, not raw MRMS grid units.
+export type WeatherPowerScale = {
+  product: string; title: string; units: string; detail: string;
+  stops: [number, string][]; ticks: [number, number, number];
+};
+const scales: Record<string, WeatherPowerScale> = {
+  "MergedReflectivityQCComposite": {
+    "product": "composite",
+    "title": "Composite reflectivity (national mosaic)",
+    "units": "dBZ",
+    "stops": [
+      [
+        5,
+        "#04e9e7"
+      ],
+      [
+        10,
+        "#019ff4"
+      ],
+      [
+        15,
+        "#0300f4"
+      ],
+      [
+        20,
+        "#02fd02"
+      ],
+      [
+        25,
+        "#01c501"
+      ],
+      [
+        30,
+        "#008e00"
+      ],
+      [
+        35,
+        "#fdf802"
+      ],
+      [
+        40,
+        "#e5bc00"
+      ],
+      [
+        45,
+        "#fd9500"
+      ],
+      [
+        50,
+        "#fd0000"
+      ],
+      [
+        55,
+        "#d40000"
+      ],
+      [
+        60,
+        "#bc0000"
+      ],
+      [
+        65,
+        "#f800fd"
+      ],
+      [
+        70,
+        "#9854c6"
+      ],
+      [
+        75,
+        "#fdfdfd"
+      ]
+    ],
+    "detail": "Radar reflectivity · dBZ",
+    "ticks": [
+      5,
+      40,
+      75
+    ]
+  },
+  "ReflectivityAtLowestAltitude": {
+    "product": "reflectivity",
+    "title": "Base reflectivity (national mosaic)",
+    "units": "dBZ",
+    "stops": [
+      [
+        5,
+        "#04e9e7"
+      ],
+      [
+        10,
+        "#019ff4"
+      ],
+      [
+        15,
+        "#0300f4"
+      ],
+      [
+        20,
+        "#02fd02"
+      ],
+      [
+        25,
+        "#01c501"
+      ],
+      [
+        30,
+        "#008e00"
+      ],
+      [
+        35,
+        "#fdf802"
+      ],
+      [
+        40,
+        "#e5bc00"
+      ],
+      [
+        45,
+        "#fd9500"
+      ],
+      [
+        50,
+        "#fd0000"
+      ],
+      [
+        55,
+        "#d40000"
+      ],
+      [
+        60,
+        "#bc0000"
+      ],
+      [
+        65,
+        "#f800fd"
+      ],
+      [
+        70,
+        "#9854c6"
+      ],
+      [
+        75,
+        "#fdfdfd"
+      ]
+    ],
+    "detail": "Radar reflectivity · dBZ",
+    "ticks": [
+      5,
+      40,
+      75
+    ]
+  },
+  "EchoTop_18": {
+    "product": "echotop",
+    "title": "Echo tops",
+    "units": "kft",
+    "stops": [
+      [
+        5,
+        "#4a5a8c"
+      ],
+      [
+        10,
+        "#2f9bff"
+      ],
+      [
+        20,
+        "#2fd35a"
+      ],
+      [
+        30,
+        "#ffe14a"
+      ],
+      [
+        40,
+        "#ffb020"
+      ],
+      [
+        45,
+        "#ff5a1f"
+      ],
+      [
+        50,
+        "#d40000"
+      ],
+      [
+        55,
+        "#ff4fd8"
+      ],
+      [
+        60,
+        "#b388ff"
+      ],
+      [
+        65,
+        "#ffffff"
+      ]
+    ],
+    "detail": "18 dBZ threshold · thousands of feet above mean sea level",
+    "ticks": [
+      5,
+      35,
+      65
+    ]
+  },
+  "PrecipRate": {
+    "product": "rainrate",
+    "title": "Rain rate (radar)",
+    "units": "in/hr",
+    "stops": [
+      [
+        0.01,
+        "#a8ecff"
+      ],
+      [
+        0.05,
+        "#4fb3ff"
+      ],
+      [
+        0.1,
+        "#2f7bff"
+      ],
+      [
+        0.25,
+        "#2fd35a"
+      ],
+      [
+        0.5,
+        "#0f8a3c"
+      ],
+      [
+        1,
+        "#ffe14a"
+      ],
+      [
+        1.5,
+        "#ffb020"
+      ],
+      [
+        2,
+        "#ff5a1f"
+      ],
+      [
+        3,
+        "#d40000"
+      ],
+      [
+        4,
+        "#ff4fd8"
+      ],
+      [
+        6,
+        "#ffffff"
+      ]
+    ],
+    "detail": "Radar-estimated precipitation rate · inches per hour",
+    "ticks": [
+      0.01,
+      3,
+      6
+    ]
+  }
+};
+
+export function getWeatherPowerScale(product: string): WeatherPowerScale | null {
+  return scales[product] ?? null;
+}

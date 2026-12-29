@@ -105,3 +105,9 @@ cd android
 
 Use `git diff --check` for every change. A successful build alone is not
 product acceptance; validate high-risk changes on a representative device.
+
+WeatherPower legends use a dated provider-catalog snapshot with product-specific
+units and numeric color-stop positions. The shared WeatherPowerLegend serves
+national Inspect and Storm Scope without changing sources, camera state, or
+fallback/local legends. It adds no runtime provider requests. See
+radar-operations.md for provenance and same-frame tile equivalence evidence.

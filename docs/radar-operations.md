@@ -6,7 +6,19 @@ Production serves four WeatherPower national MRMS products behind the existing r
 
 The 1.1.364 candidate requests 60, 120, or 180 minutes with a four-minute step, caps responses at 15/30/45 frames, and reports actual returned duration. Product and duration are part of both cache identities. The matching Worker was explicitly approved and deployed on December 29, 2026 as version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` from commit `47a6111`. Production probes returned HTTP 200 for all 12 product/duration combinations. Composite, base reflectivity, and echo tops returned 15/30/45 frames spanning 56/116/176 minutes; rain rate returned 14/29/44 available frames spanning 52/112/172 minutes. All four representative PNGs passed signature checks. Invalid 300-minute requests returned 400, two repeat requests hit the cache (age 6 seconds), and RainViewer fallback returned 200 with 12 frames. Both GitHub owned-ingestion schedule flags remain false; Worker cron schedules remain empty. Device playback acceptance and aggregate upstream volume remain unverified.
 
-Exact WeatherPower palette thresholds and echo-top/rain-rate display units have not been verified. The old RainViewer ramp was incorrectly reused for all four products. The candidate withholds that ramp on WeatherPower imagery and shows a provider-scale-unavailable label; it does not invent units or numerical readings. Obtain the vendor's rendered-tile color/units contract before restoring a calibrated legend.
+### Verified provider legends (December 29, 2026)
+
+The public [MRMS catalog](https://weatherpower.app/wpcc-render/api/mrms/products) supplies color stops and display units for all four products. WeatherPower's public radar client consumes these stops for its MRMS colorbar. Same-frame PNGs from that renderer and the API through our Worker were byte-for-byte identical for all four products at z7/x20/y44. This is bounded evidence for the catalog-to-renderer mapping, not validation of every pixel or future palette changes.
+
+Build 1.1.365 / 10383 uses a dated catalog snapshot in `app/lib/maps/radar/weatherPowerScales.ts`. Composite and base reflectivity use 5–75 dBZ; echo tops use 5–65 kft above mean sea level at the 18 dBZ threshold; rain rate uses 0.01–6 in/hr. Numeric gradient positions preserve uneven threshold intervals. These are display-scale limits, not physical limits. No missing-data interpretation or pixel-derived reading is fabricated. Unsupported products retain the unavailable state. Device verification of these legends is pending.
+
+Same-frame PNG SHA-256 evidence (public and Worker copies matched):
+- Composite: `d620a8d6fd6519cf7501400b1c424e6d5c72e450b333d4aa2080d60bc6b7f254` (68,980 bytes).
+- Base: `f8aec155dff68c5388d1a1d4ae31a6f7b95b95653f52c2539ff99b7b6fa9c9cf` (57,739 bytes).
+- Echo tops: `f7d9c41ae3a892b151d5c978a81b825bfc84ab4c8642c9829f72a1fe17303cfb` (41,399 bytes).
+- Rain rate: `e261cf95733610feb4baa10dfbdda761eeb216b740013c058f0dac6fc7b1d9a2` (39,053 bytes).
+
+No runtime catalog request or Worker deployment is needed for these legends. Revalidate the catalog and tile mapping when provider rendering changes.
 
 The default and production Wrangler environments enable this route with `WEATHERPOWER_MRMS_ENABLED=1` for the four verified products only. Production deployment `e64b4411-6276-48dd-9985-274877028d3d` returned valid metadata and immutable PNG tiles for each approved product. The Maps radar legend renders `Data: WeatherPower` whenever this provider supplies the active frames. RainViewer remains the fallback. Do not re-enable the retired self-hosted MRMS or Level III publishing pipelines for this integration.
 

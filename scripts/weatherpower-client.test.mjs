@@ -4,6 +4,51 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import ts from 'typescript';
 
+function providerScales() {
+  const source = fs.readFileSync(new URL('../app/lib/maps/radar/weatherPowerScales.ts', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const exports = {};
+  vm.runInNewContext(compiled, { exports });
+  return exports.getWeatherPowerScale;
+}
+
+test('provider scales retain product-specific units and nonuniform thresholds', () => {
+  const getScale = providerScales();
+  for (const [id, units, first, last] of [
+    ['MergedReflectivityQCComposite', 'dBZ', 5, 75],
+    ['ReflectivityAtLowestAltitude', 'dBZ', 5, 75],
+    ['EchoTop_18', 'kft', 5, 65],
+    ['PrecipRate', 'in/hr', 0.01, 6],
+  ]) {
+    const scale = getScale(id);
+    assert.equal(scale.units, units);
+    assert.equal(scale.stops[0][0], first);
+    assert.equal(scale.stops.at(-1)[0], last);
+    assert.ok(scale.stops.every(([value, color], i) => /^#[0-9a-f]{6}$/i.test(color) && (!i || value > scale.stops[i - 1][0])));
+  }
+  assert.equal(getScale('PrecipRate').stops.find(([v]) => v === 0.5)[1], '#0f8a3c');
+  assert.equal(getScale('EchoTop_18').stops.find(([v]) => v === 50)[1], '#d40000');
+  assert.match(getScale('EchoTop_18').detail, /18 dBZ.*mean sea level/);
+  assert.equal(getScale('N0B'), null);
+  assert.equal(getScale('rainviewer'), null);
+});
+
+test('provider legend positions colors by numeric value rather than equal bins', () => {
+  const source = fs.readFileSync(new URL('../components/maps/WeatherPowerLegend.tsx', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText;
+  const exports = {};
+  const react = { createElement: (type, props, ...children) => ({ type, props, children }) };
+  vm.runInNewContext(compiled, { exports, require: (name) => name === 'react' ? { default: react } : name === 'expo-linear-gradient' ? { LinearGradient: 'gradient' } : { View: 'view', Text: 'text' } });
+  const scale = providerScales()('PrecipRate');
+  const rendered = exports.WeatherPowerLegend({ scale });
+  const gradient = rendered.children.find(child => child?.type === 'gradient');
+  assert.equal(gradient.props.locations[0], 0);
+  assert.equal(gradient.props.locations.at(-1), 1);
+  assert.equal(gradient.props.locations[1], (0.05 - 0.01) / (6 - 0.01));
+  assert.equal(gradient.props.colors[1], '#4fb3ff');
+  assert.match(rendered.props.accessibilityLabel, /Data: WeatherPower/);
+});
+
 function client(fetch) {
   const source = fs.readFileSync(new URL('../app/lib/maps/radar/providers/mrms.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;

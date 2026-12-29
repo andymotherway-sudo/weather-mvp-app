@@ -32,6 +32,8 @@ import { MarineForecastTimeline } from '../../components/maps/MarineForecastTime
 import { MarineMapLayers } from '../../components/maps/MarineMapLayers';
 import { MarinePointForecastInspector } from '../../components/maps/MarinePointForecastInspector';
 import { RadarLegend } from '../../components/maps/RadarLegend';
+import { WeatherPowerLegend } from '../../components/maps/WeatherPowerLegend';
+import { getWeatherPowerScale } from '../lib/maps/radar/weatherPowerScales';
 import { TimelineScrubber } from '../../components/maps/TimelineScrubber';
 import { StormScopeController } from '../../components/maps/storm-scope/StormScopeController';
 import {
@@ -2418,6 +2420,7 @@ export default function MapsScreen() {
     activeRadarProvider === 'mrms' && uiTemplates.some((template) => !!template)
   );
   const weatherPowerMrmsActive = activeRadarProvider === 'mrms' && radarCtl.mrmsSource === 'weatherpower';
+  const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct) : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
   const wideRadarLegendLeft = showingSelectedMrmsProduct
@@ -6320,7 +6323,8 @@ export default function MapsScreen() {
                 loadingMessage={stormScopeLoadingMessage}
                 warningMessage={stormScopeWarningMessage}
                 stale={stormScopeIsStale}
-                legendUnavailable={weatherPowerMrmsActive}
+                legendUnavailable={weatherPowerMrmsActive && !weatherPowerScale}
+                weatherPowerScale={weatherPowerScale}
                 legend={{
                   style: stormScopeNexradVisible ? radarProductMeta.legendStyle : 'reflectivity',
                   title: stormScopeNexradVisible ? radarProductMeta.legendTitle : 'Reflectivity',
@@ -6370,7 +6374,7 @@ export default function MapsScreen() {
                     <Text style={styles.radarDensityHint} numberOfLines={1}>{mapChromeDensity === 'comfortable' ? zoomLabel : mapChromeDensity}</Text>
                   </View>
                 ) : null}
-                {weatherPowerMrmsActive ? (
+                {weatherPowerScale ? <WeatherPowerLegend scale={weatherPowerScale} /> : weatherPowerMrmsActive ? (
                   <Text style={styles.restrictionLegendLabel}>{wideRadarLegendTitle} · Provider color scale unavailable</Text>
                 ) : <RadarLegend
                   style="rainviewer"

@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '../../common/Glass';
 import { RadarLegend } from '../RadarLegend';
+import { WeatherPowerLegend } from '../WeatherPowerLegend';
+import type { WeatherPowerScale } from '../../../app/lib/maps/radar/weatherPowerScales';
 
 type StormScopeMode = 'mosaic' | 'local';
 
@@ -60,6 +62,7 @@ export function StormScopeController(props: {
   stale: boolean;
   legend: LegendModel;
   legendUnavailable?: boolean;
+  weatherPowerScale?: WeatherPowerScale | null;
   quickToggles: QuickToggle[];
   statusLabel: string;
   products: ProductOption[];
@@ -224,12 +227,12 @@ export function StormScopeController(props: {
                       {props.healthLine ? <ConsoleMetric label="Source health" value={props.healthLine} /> : null}
                     </SectionCard>
                   ) : null}
-                  <SectionCard title="Legend" subtitle={props.legendUnavailable ? 'Provider palette has not been verified' : legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                  <SectionCard title="Legend" subtitle={props.weatherPowerScale ? 'Data: WeatherPower' : props.legendUnavailable ? 'Provider palette has not been verified' : legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
+                    {!props.weatherPowerScale ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '900' }}>{props.legend.title}</Text>
                       <PillButton label={legendExpanded ? 'Less' : 'More'} onPress={() => setLegendExpanded((current) => !current)} />
-                    </View>
-                    {props.legendUnavailable ? <Text style={{ color: 'white' }}>Provider color scale unavailable</Text> : <RadarLegend
+                    </View> : null}
+                    {props.weatherPowerScale ? <WeatherPowerLegend scale={props.weatherPowerScale} /> : props.legendUnavailable ? <Text style={{ color: 'white' }}>Provider color scale unavailable</Text> : <RadarLegend
                       style={props.legend.style}
                       leftLabel={props.legend.leftLabel}
                       midLabel={props.legend.midLabel}
