@@ -239,9 +239,7 @@ pass WeatherPower attribution into the persisted native export job and burn
 it into every video frame. The exporter uses the existing authenticated
 MapTiler dark raster style, including geographic context and place labels,
 with map credits and reduced radar opacity for readability. Basemap load
-failure reports an error rather than saving a grid-only video. These changes
-need a fresh Android build and exported-video visual acceptance; they are not
-part of the recorded 1.1.363 AAB above.
+failure reports an error rather than saving a grid-only video. These changes are included in the 1.1.364 candidate above; exported-video visual acceptance remains pending.
 
 Validation: TypeScript and `git diff --check` passed; Expo lint completed with
 0 errors and 170 warnings; Windows `:app:compileReleaseKotlin` passed using
