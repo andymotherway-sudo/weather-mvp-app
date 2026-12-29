@@ -6,7 +6,7 @@
 | --- | --- |
 | App version | `1.1.364` |
 | Android version code | `10382` |
-| Scope | WeatherPower 1h/2h/3h history requests, bounded frames, Inspect/recording/MP4 attribution, geographic export basemap, removal of Owned L3 selection, and suppression of unverified provider color scales. The matching Worker history change is prepared but not deployed. |
+| Scope | WeatherPower 1h/2h/3h history requests, bounded frames, Inspect/recording/MP4 attribution, geographic export basemap, removal of Owned L3 selection, and suppression of unverified provider color scales. The matching Worker history change was approved, deployed, and production-probed on December 29. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.364-10382.aab` |
 | Built | 2026-12-29 15:42:08 America/Phoenix |
@@ -18,12 +18,7 @@ physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-The production baseline still serves four approved products with 15 frames.
-December 29 read-only probes returned HTTP 200 for all four timelines and a
-representative composite PNG. Two repeated timeline requests hit the edge cache.
-Both owned-ingestion flags were verified false. Aggregate upstream volume and
-cost, exact provider palettes/units, and physical acceptance of this candidate
-remain unverified. Production is not changed by an Android build.
+Production Worker version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` was deployed with explicit user approval from commit `47a6111` on December 29. All four approved products passed 60/120/180-minute timeline and PNG checks. Composite, base reflectivity, and echo tops returned 15/30/45 frames; rain rate returned 14/29/44 available frames. Invalid duration returned 400, repeated requests hit the cache, and RainViewer returned 12 frames. Owned-ingestion schedule flags remain false and Worker crons remain empty. Aggregate upstream volume/cost, exact provider palettes/units, and physical acceptance remain unverified.
 
 App TypeScript, ten client/export/camera/handbook tests, Worker TypeScript, and
 all 69 Worker tests passed. Lint reports 0 errors and 170 warnings.
@@ -31,8 +26,7 @@ Worker checks ran in an isolated WSL copy with a 6 GiB Node heap after the
 default heap proved insufficient. Final artifact evidence is recorded in the
 table above; GitHub CI status is reported in the release handoff after push.
 
-Before accepting this candidate, explicitly deploy the matching Worker, verify
-60/120/180-minute histories and fallback, then device-check Inspect/recording
+The matching Worker is now deployed and its histories and fallback are verified. Before accepting this candidate, device-check Inspect/recording
 attribution, export readability, longer playback, and pan/zoom. Play upload
 and physical acceptance are not complete. The prior 1.1.363 / 10381 handoff
 had SHA-256 `19496F9EA0316689B277FE27D7E902041CD84C19E1615C52EF00B065E98BC79A`.
@@ -244,7 +238,7 @@ failure reports an error rather than saving a grid-only video. These changes are
 Validation: TypeScript and `git diff --check` passed; Expo lint completed with
 0 errors and 170 warnings; Windows `:app:compileReleaseKotlin` passed using
 the documented Java socket workaround. A fresh signed 1.1.364 / 10382 AAB
-was packaged; no Worker deployment or Play upload was performed.
+was packaged. The Worker was subsequently deployed with explicit approval as recorded above; no Play upload was performed.
 
 The initial full build ended before packaging with no final error recorded.
 After confirming no compiler remained and the AAB was unchanged, the canonical
