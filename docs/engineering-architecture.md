@@ -78,6 +78,11 @@ Use shared tokens and components instead of screen-specific one-offs:
 - Map and animated-background work must pause or throttle when not visible.
 - GeoColor and other imagery requests are bounded by concurrency and cache
   rules; use existing cached imagery before requesting a provider again.
+- WeatherPower national history requests use 60/120/180 minutes and at most
+  15/30/45 timestamped frames. Product and duration identify client/Worker
+  caches. Playback retains three raster slots; exports prepare at most two
+  frames concurrently. Isolate-local coalescing does not guarantee global
+  upstream request deduplication across Cloudflare edge locations.
 - Marine forecasts are on-demand only. Activation requires an approved
   commercial provider, Worker secret, rate-limit binding, provider telemetry,
   and a separate deployment decision.

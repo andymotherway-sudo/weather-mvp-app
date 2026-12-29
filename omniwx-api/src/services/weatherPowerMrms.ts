@@ -59,23 +59,54 @@ function extractFrames(payload: unknown): WeatherPowerMrmsFrame[] {
 
 // MRMS frame keys are immutable. The caller supplies only a provider product
 // code that was mapped and validated by the Worker route.
-export async function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch): Promise<WeatherPowerHistoryResult> {
+const historyInFlight = new Map<string, Promise<WeatherPowerHistoryResult>>();
+
+// Coalesce concurrent misses inside this isolate only. Edge caches and other
+// isolates remain independent; this is not a global upstream request limit.
+export function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch, minutes = 60): Promise<WeatherPowerHistoryResult> {
+  if (!env.WEATHERPOWER_API_KEY?.trim()) return Promise.resolve({ ok: false, status: 503, error: "not-configured" });
+  const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
+  const identity = `${product}:${historyMinutes}`;
+  const pending = historyInFlight.get(identity);
+  if (pending) return pending;
+  const task = requestWeatherPowerMrmsHistory(env, product, fetchImpl, historyMinutes)
+    .finally(() => historyInFlight.delete(identity));
+  historyInFlight.set(identity, task);
+  return task;
+}
+
+async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product: string, fetchImpl: typeof fetch, minutes: number): Promise<WeatherPowerHistoryResult> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) return { ok: false, status: 503, error: "not-configured" };
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history`);
   url.searchParams.set("product", product);
-  url.searchParams.set("minutes", "60");
+  const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
+  url.searchParams.set("minutes", String(historyMinutes));
   url.searchParams.set("step", "4");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), WEATHERPOWER_TIMEOUT_MS);
+  const startedAt = Date.now();
+  let upstreamStatus: number | null = null;
+  let frameCount = 0;
   try {
     const response = await fetchImpl(url.toString(), { headers: { accept: "application/json", "X-API-Key": apiKey }, signal: controller.signal });
+    upstreamStatus = response.status;
     if (!response.ok) return { ok: false, status: response.status, error: "upstream-error" };
-    const frames = extractFrames(await response.json());
+    const ordered = extractFrames(await response.json());
+    const newest = ordered.length ? Date.parse(ordered[ordered.length - 1].validTime) : 0;
+    const window = ordered.filter((frame) => newest - Date.parse(frame.validTime) <= historyMinutes * 60_000);
+    const limit = Math.min(45, historyMinutes / 4);
+    // Unexpectedly dense upstream histories must retain the whole requested
+    // time span, including both endpoints, rather than only the newest tail.
+    const frames = window.length <= limit ? window : Array.from({ length: limit }, (_, i) => window[Math.round(i * (window.length - 1) / (limit - 1))]);
+    frameCount = frames.length;
     return frames.length ? { ok: true, frames } : { ok: false, status: 502, error: "invalid-response" };
   } catch (error) {
     return { ok: false, status: 502, error: error instanceof DOMException && error.name === "AbortError" ? "timeout" : "upstream-error" };
-  } finally { clearTimeout(timeout); }
+  } finally {
+    clearTimeout(timeout);
+    console.info(JSON.stringify({ event: "weatherpower-mrms-history", product, minutes: historyMinutes, status: upstreamStatus, frames: frameCount, durationMs: Date.now() - startedAt }));
+  }
 }
 
 // Diagnostic only: expose response structure, never provider payload or credentials.

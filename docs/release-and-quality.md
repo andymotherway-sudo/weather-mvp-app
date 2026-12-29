@@ -4,38 +4,51 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.363` |
-| Android version code | `10381` |
-| Scope | Corrects WeatherPower attribution visibility on Maps. `Data: WeatherPower` now remains visible beside active national-radar imagery in Explore and Animate modes as well as Inspect. RainViewer remains the fallback; no Worker behavior, weather calculation, or MapLibre gesture behavior changes. |
+| App version | `1.1.364` |
+| Android version code | `10382` |
+| Scope | WeatherPower 1h/2h/3h history requests, bounded frames, Inspect/recording/MP4 attribution, geographic export basemap, removal of Owned L3 selection, and suppression of unverified provider color scales. The matching Worker history change is prepared but not deployed. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.363-10381.aab` |
-| Built | December 26, 2026, 6:51 PM MST |
-| Size | `171,795,083` bytes (`163.84 MiB`) |
-| SHA-256 | `19496F9EA0316689B277FE27D7E902041CD84C19E1615C52EF00B065E98BC79A` |
+| Handoff copy | `builds/omniwx-alpha-1.1.364-10382.aab` |
+| Built | 2026-12-29 15:42:08 America/Phoenix |
+| Size | 171,796,360 bytes |
+| SHA-256 | `EB6225B3A98361ABD4CE1A13E7F0B68A1B6CD52BA897BC3558580C516F93E139` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-The production Worker deployment `e64b4411-6276-48dd-9985-274877028d3d`
-continues to serve live WeatherPower metadata and PNG tiles for all four
-approved products. App TypeScript, Expo lint, and the MapLibre camera contract
-passed. The Windows-hosted signed AAB completed with the documented socket
-workaround; canonical and handoff copies have identical SHA-256 hashes.
-Physical-device acceptance must confirm attribution in Explore, Animate, and
-Inspect before Play upload.
+The production baseline still serves four approved products with 15 frames.
+December 29 read-only probes returned HTTP 200 for all four timelines and a
+representative composite PNG. Two repeated timeline requests hit the edge cache.
+Both owned-ingestion flags were verified false. Aggregate upstream volume and
+cost, exact provider palettes/units, and physical acceptance of this candidate
+remain unverified. Production is not changed by an Android build.
+
+App TypeScript, ten client/export/camera/handbook tests, Worker TypeScript, and
+all 69 Worker tests passed. Lint reports 0 errors and 170 warnings.
+Worker checks ran in an isolated WSL copy with a 6 GiB Node heap after the
+default heap proved insufficient. Final artifact evidence is recorded in the
+table above; GitHub CI status is reported in the release handoff after push.
+
+Before accepting this candidate, explicitly deploy the matching Worker, verify
+60/120/180-minute histories and fallback, then device-check Inspect/recording
+attribution, export readability, longer playback, and pan/zoom. Play upload
+and physical acceptance are not complete. The prior 1.1.363 / 10381 handoff
+had SHA-256 `19496F9EA0316689B277FE27D7E902041CD84C19E1615C52EF00B065E98BC79A`.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-National radar now uses WeatherPower MRMS when available, with visible source
-attribution and RainViewer fallback coverage.
+National radar offers honest history ranges and persistent source attribution.
+Exported loops include a geographic basemap and credits. Owned L3 is removed
+from source selection; unverified WeatherPower color scales are withheld.
 
-### Store-Facing Notes (250 characters)
+### Store-Facing Notes
 
-WeatherPower national radar with source attribution and fallback coverage.
+Clearer radar history controls and source credits, improved video export maps,
+and removal of an unavailable local radar source.
 
 ### Internal Test Focus
 
@@ -212,10 +225,42 @@ copy, rename, or upload an older AAB as the new version.
 
 ## Device Acceptance
 
+### Background Video Export — Confirmed December 29, 2026
+
+The user confirmed that video export downloads and saves successfully while
+they are not actively using OMNIwx. Close the background-export acceptance
+item for this reported device session. The installed version/device model was
+not recorded; screen-lock, repeated-export, and network-recovery scenarios
+remain separate checks.
+
+The supplied exported-video screenshot also confirms missing WeatherPower
+attribution and an inadequate grid/boundary-only basemap. Source changes now
+pass WeatherPower attribution into the persisted native export job and burn
+it into every video frame. The exporter uses the existing authenticated
+MapTiler dark raster style, including geographic context and place labels,
+with map credits and reduced radar opacity for readability. Basemap load
+failure reports an error rather than saving a grid-only video. These changes
+need a fresh Android build and exported-video visual acceptance; they are not
+part of the recorded 1.1.363 AAB above.
+
+Validation: TypeScript and `git diff --check` passed; Expo lint completed with
+0 errors and 170 warnings; Windows `:app:compileReleaseKotlin` passed using
+the documented Java socket workaround. A fresh signed 1.1.364 / 10382 AAB
+was packaged; no Worker deployment or Play upload was performed.
+
+The initial full build ended before packaging with no final error recorded.
+After confirming no compiler remained and the AAB was unchanged, the canonical
+Windows recovery build (`OMNIWX_GRADLE_RERUN_TASKS=0`) succeeded in 6m 6s.
+Both AAB copies match in size and SHA-256; the embedded manifest confirms
+1.1.364 / 10382. Jarsigner returned `jar verified` with self-signed certificate,
+missing timestamp, and JarInputStream/ZIP-order warnings. Play acceptance
+remains a separate validation gate.
+
 - Launch, navigation, and recovery from background on a Samsung-class device.
 - Map imagery and border alignment at expected zooms.
-- Animation and MP4 export with app foregrounded, backgrounded, and screen
-  locked; verify a valid saved file or actionable failure reason.
+- Animation and MP4 export with app foregrounded and screen locked; verify a
+  valid saved file or actionable failure reason. Background operation passed
+  in the user-reported session above; retain it as a regression check.
 - Sheets, drawers, keyboards, and scrolling at normal and large font scales.
 - Source, freshness, loading, stale, unavailable, and error states.
 - Widgets and Android Auto when their native surface changed.

@@ -13226,13 +13226,19 @@ async function handleWorkerRequest(
             headers: withCors({ "content-type": "application/json; charset=utf-8" }),
           });
         }
-        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct}-60m-step4`);
+        const historyMinutes = Number(url.searchParams.get("minutes") ?? "60");
+        if (![60, 120, 180].includes(historyMinutes)) {
+          return new Response(JSON.stringify({ ok: false, error: "history-minutes-must-be-60-120-or-180" }), {
+            status: 400, headers: withCors({ "content-type": "application/json; charset=utf-8" }),
+          });
+        }
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct}-${historyMinutes}m-step4`);
         return swrFetchJson(request, ctx, {
           cacheKey,
           ttlSeconds: WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS,
           staleSeconds: WEATHERPOWER_MRMS_HISTORY_STALE_SECONDS,
           fetchUpstream: async () => {
-            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct);
+            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct, fetch, historyMinutes);
             if (!history.ok) {
               return new Response(JSON.stringify({ ok: false, error: `weatherpower-${history.error}` }), {
                 status: history.status,
@@ -13247,7 +13253,9 @@ async function handleWorkerRequest(
               attribution: "Data: WeatherPower",
               minZoom: 0,
               maxZoom: 14,
-              maxFrameAgeMinutes: 90,
+              maxFrameAgeMinutes: historyMinutes,
+              historyMinutes,
+              frameStepMinutes: 4,
               tileDelivery: "weatherpower-immutable-frame",
               frames: history.frames.map((frame) => ({
                 frame: frame.key,

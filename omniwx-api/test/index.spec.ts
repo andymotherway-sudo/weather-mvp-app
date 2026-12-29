@@ -8,6 +8,12 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it.each(['0', '61', '300', 'NaN'])('rejects unsupported MRMS history %s before provider access', async (minutes) => {
+    const response = await SELF.fetch(new Request(`https://omniwx.test/v1/radar/mrms/timeline?product=PrecipRate&minutes=${minutes}`));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: 'history-minutes-must-be-60-120-or-180' });
+  });
+
   it('keeps the WeatherPower sounding probe internal', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     try {

@@ -121,6 +121,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         val title = options.optString("title", "OMNIwx")
         val subtitle = options.optString("subtitle", "Weather animation")
         val product = options.optString("productLabel", "Weather loop")
+        val attribution = options.optString("attribution", "")
 
         // Require every URL/layer for a source frame to prepare. Some products
         // are composite layers; exporting partial layers would cause flashing or
@@ -203,6 +204,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           title = title,
           subtitle = subtitle,
           product = product,
+          attribution = attribution,
           onProgress = { completed, total ->
             emitProgress(jobId, "encoding", completed, total, "Rendering video")
           },
@@ -243,6 +245,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     title: String,
     subtitle: String,
     product: String,
+    attribution: String,
     onProgress: (completed: Int, total: Int) -> Unit,
   ) {
     // Android's broadly compatible MP4 choice is H.264/AVC. We manually feed
@@ -286,7 +289,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           // forward pass through the selected time range, not a GIF loop.
           val next = frames.getOrNull(index + 1)
           repeat(solidFrames) {
-            val bitmap = composeFrame(width, height, current, null, 0f, title, subtitle, product)
+            val bitmap = composeFrame(width, height, current, null, 0f, title, subtitle, product, attribution)
             presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
               drainEncoder(codec, muxer, bufferInfo, false) {
                 if (!muxerStarted) {
@@ -301,7 +304,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           }
           for (step in 1..(if (next == null) 0 else transitionFrames)) {
             val blend = step.toFloat() / (transitionFrames + 1).toFloat()
-            val bitmap = composeFrame(width, height, current, next, blend, title, subtitle, product)
+            val bitmap = composeFrame(width, height, current, next, blend, title, subtitle, product, attribution)
             presentationFrame = queueBitmap(codec, bitmap, width, height, colorFormat, presentationFrame, fps, bufferInfo) {
               drainEncoder(codec, muxer, bufferInfo, false) {
                 if (!muxerStarted) {
@@ -464,6 +467,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     title: String,
     subtitle: String,
     product: String,
+    attribution: String,
   ): Bitmap {
     // Compose one final video frame. Source scenes are pre-rendered once before
     // encoding, so holds/transitions only redraw cached bitmaps instead of
@@ -473,7 +477,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
 
     canvas.drawColor(Color.rgb(5, 10, 22))
-    drawExportGrid(canvas, width, height)
+
 
     if (next != null && blend > 0f) {
       canvas.drawBitmap(current.scene, 0f, 0f, paint.apply { alpha = (255 * (1f - blend)).roundToInt() })
@@ -483,7 +487,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     }
 
     paint.alpha = 255
-    drawExportChrome(canvas, width, height, title, subtitle, product, current.label)
+    drawExportChrome(canvas, width, height, title, subtitle, product, current.label, attribution)
     return out
   }
 
@@ -500,7 +504,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG).apply { alpha = 255 }
 
     canvas.drawColor(Color.rgb(5, 10, 22))
-    drawExportGrid(canvas, width, height)
+
     staticMapLayers.base?.let { canvas.drawBitmap(it, 0f, 0f, paint) }
     frame.bitmaps.forEachIndexed { index, bitmap ->
       val opacity = frame.bitmapOpacities.getOrNull(index)?.coerceIn(0.0, 1.0) ?: 1.0
@@ -513,9 +517,13 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     return out
   }
 
-  private fun prepareStaticMapLayers(width: Int, height: Int, frame: ExportFrame): StaticMapLayers =
-    StaticMapLayers(
-      base = renderStaticTileLayer(width, height, frame.basemapTemplate, frame.region, frame.zoom, 245),
+  private fun prepareStaticMapLayers(width: Int, height: Int, frame: ExportFrame): StaticMapLayers {
+    // Reuse the authenticated dark raster style already used by our widgets.
+    val key = com.anonymous.weatherapp.BuildConfig.MAPTILER_API_KEY.trim()
+    check(key.isNotBlank()) { "The export basemap is not configured. Please update the app." }
+    val template = frame.basemapTemplate ?: "https://api.maptiler.com/maps/dataviz-v4-dark/{z}/{x}/{y}.png?key=${java.net.URLEncoder.encode(key, "UTF-8")}"
+    return StaticMapLayers(
+      base = renderStaticTileLayer(width, height, template, frame.region, frame.zoom, 255),
       boundaries = renderBoundaryDataLayer(width, height, frame.boundaryDataUrls, frame.region, frame.zoom),
       labels = renderStaticTileLayer(
         width,
@@ -526,6 +534,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         ((frame.basemapOverlayOpacity ?: 0.92) * 255.0).roundToInt(),
       ),
     )
+  }
 
   private fun renderStaticTileLayer(
     width: Int,
@@ -539,7 +548,12 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { out ->
       val canvas = Canvas(out)
       canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-      drawTileTemplateLayer(canvas, width, height, tileTemplate, region, zoom, alpha)
+      val failures = mutableListOf<String>()
+      val loaded = drawTileTemplateLayer(canvas, width, height, tileTemplate, region, zoom, alpha, failures)
+      if (loaded == 0 || failures.isNotEmpty()) {
+        out.recycle()
+        throw IllegalStateException("The export basemap could not load completely. Please retry with a working connection.")
+      }
     }
   }
 
@@ -775,14 +789,19 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
           .replace("{z}", z.toString())
           .replace("{x}", tx.toString())
           .replace("{y}", ty.toString())
+        val tileFailures = mutableListOf<String>()
         val tile = downloadBitmap(
           url,
           connectTimeoutMs = 2_500,
           readTimeoutMs = 3_500,
           attempts = 3,
-          failures = failures,
+          failures = tileFailures,
           purpose = "tile",
-        ) ?: continue
+        )
+        if (tile == null) {
+          failures?.addAll(tileFailures.ifEmpty { listOf("missing-tile") })
+          continue
+        }
         loadedTiles += 1
         val left = ((txRaw * tileSize) - leftWorld) * scale
         val top = ((ty * tileSize) - topWorld) * scale
@@ -818,7 +837,7 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     }
   }
 
-  private fun drawExportChrome(canvas: Canvas, width: Int, height: Int, title: String, subtitle: String, product: String, frameLabel: String) {
+  private fun drawExportChrome(canvas: Canvas, width: Int, height: Int, title: String, subtitle: String, product: String, frameLabel: String, attribution: String) {
     // Minimal branding/context baked into the video. This avoids needing a
     // separate subtitle track and makes screen-recordable/shared clips readable.
     val panelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -879,10 +898,14 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     val productWidth = cyanPaint.measureText(productText)
     canvas.drawText(productText, width - pad - 24f - productWidth, top + height * 0.094f, cyanPaint)
 
-    canvas.drawRoundRect(RectF(pad, height - pad - 48f, width - pad, height - pad), 20f, 20f, panelPaint)
-    canvas.drawText("OMNIwx", pad + 24f, height - pad - 17f, smallPaint)
-    val scaleText = "Animated weather loop"
-    canvas.drawText(scaleText, width - pad - 24f - smallPaint.measureText(scaleText), height - pad - 17f, smallPaint)
+    val footerHeight = width * 0.10f
+    canvas.drawRoundRect(RectF(pad, height - pad - footerHeight, width - pad, height - pad), 20f, 20f, panelPaint)
+    smallPaint.textSize = width * 0.022f
+    canvas.drawText("OMNIwx", pad + 24f, height - pad - footerHeight * 0.56f, smallPaint)
+    val scaleText = attribution.ifBlank { "Animated weather loop" }
+    canvas.drawText(scaleText, width - pad - 24f - smallPaint.measureText(scaleText), height - pad - footerHeight * 0.56f, smallPaint)
+    smallPaint.textSize = width * 0.019f
+    canvas.drawText("Map: © MapTiler © OpenStreetMap contributors", pad + 24f, height - pad - footerHeight * 0.20f, smallPaint)
   }
 
   private fun drawBitmapFit(canvas: Canvas, bitmap: Bitmap, width: Int, height: Int, paint: Paint) {

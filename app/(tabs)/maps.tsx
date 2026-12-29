@@ -372,7 +372,7 @@ const STATION_RADAR_PRODUCTS: StationRadarProduct[] = [
 
 const STATION_RANGE_RINGS_MI = [25, 50, 100, 150];
 const LIGHTNING_UNSUPPORTED_REASON =
-  'Not available from the current IEM/RIDGE radar source. Owned Level III beta supports HREFL, SRV, ET, CC, ZDR, VIL, and HCA where published.';
+  'Not available from the current IEM/RIDGE radar source.';
 const SKY_LEGEND_SWATCHES = [
   'rgba(255,92,92,0.88)',
   'rgba(255,146,82,0.84)',
@@ -474,9 +474,10 @@ const GOES_WMS_FRAME_STEP_MINUTES = 15;
 const SATELLITE_PLAY_INTERVAL_MS = 1200;
 const SATELLITE_WARM_OPACITY = 0.01;
 const SATELLITE_LOOP_HOUR_OPTIONS = [2, 3, 5] as const;
-type SatelliteLoopHours = (typeof SATELLITE_LOOP_HOUR_OPTIONS)[number];
-const RADAR_LOOP_HOUR_OPTIONS = [2, 3, 5] as const;
-type RadarLoopHours = (typeof RADAR_LOOP_HOUR_OPTIONS)[number];
+type SatelliteLoopHours = 1 | (typeof SATELLITE_LOOP_HOUR_OPTIONS)[number];
+const RADAR_LOOP_HOUR_OPTIONS = [1, 2, 3, 5] as const;
+const WEATHERPOWER_LOOP_HOUR_OPTIONS = [1, 2, 3] as const;
+type RadarLoopHours = 1 | (typeof RADAR_LOOP_HOUR_OPTIONS)[number];
 type AnimationCompositorKind = 'radar' | 'truecolor' | 'ir' | 'wv-east' | 'wv-west' | 'clouds';
 const BEST_ANIMATION_QUALITY: AnimationQuality = 'presentation';
 const GEOCOLOR_RENDER_VERSION = '5';
@@ -1830,7 +1831,7 @@ export default function MapsScreen() {
   const anySatelliteEnabled = animatedSatelliteEnabled || goesTrueColorEnabled || globalTrueColorEnabled || globalPrecipEnabled;
   const goesWmsSatelliteOnly =
     (cloudsEnabled || goesEastWvEnabled || goesWestWvEnabled) && !goesTrueColorEnabled && !goesEastIrEnabled;
-  const [radarLoopHours, setRadarLoopHours] = useState<RadarLoopHours>(2);
+  const [radarLoopHours, setRadarLoopHours] = useState<RadarLoopHours>(1);
   const [satelliteLoopHours, setSatelliteLoopHours] = useState<SatelliteLoopHours>(2);
   const satelliteLoopMinutes = satelliteLoopHours * 60;
   const satelliteFrameStepMinutes = goesWmsSatelliteOnly ? GOES_WMS_FRAME_STEP_MINUTES : SATELLITE_FRAME_STEP_MINUTES;
@@ -2365,6 +2366,8 @@ export default function MapsScreen() {
     return { lat: 39.5, lon: -98.35 };
   }, [region, selectedRadarSite, stationRadarMode]);
 
+  const nationalHistorySelected = !stationRadarMode && effectiveRadarProvider !== 'rainviewer';
+  const effectiveRadarLoopHours = nationalHistorySelected ? Math.min(3, radarLoopHours) : radarLoopHours;
   const radarCtl = useRadarController({
     state,
     dispatch,
@@ -2383,7 +2386,7 @@ export default function MapsScreen() {
     // Keep the base mosaic playlist moving while optional buffered frames warm in the background.
     playbackBlocked: false,
     playbackRate,
-    loopHours: radarLoopHours,
+    loopHours: effectiveRadarLoopHours,
     mrmsProduct: wideMrmsProduct,
   });
 
@@ -2835,21 +2838,6 @@ export default function MapsScreen() {
       },
     },
     {
-      id: 'local-level3',
-      label: 'Owned L3',
-      active: stormScopeLocalProvider === 'level3',
-      onPress: () => {
-        if (stationProduct === 'N0Q') {
-          setStationProduct('N0B');
-        }
-        if (pendingStationProduct === 'N0Q') {
-          setPendingStationProduct(null);
-        }
-        setStormScopeLocalProvider('level3');
-        setStormScopeSourceMode('local');
-      },
-    },
-    {
       id: 'warnings',
       label: 'Warnings',
       active: alertsEnabled,
@@ -2877,8 +2865,6 @@ export default function MapsScreen() {
     alertsEnabled,
     dispatch,
     lightningEnabled,
-    pendingStationProduct,
-    stationProduct,
     stormScopeLocalProvider,
     stormScopeRangeRingsEnabled,
     stormScopeSitesVisible,
@@ -4038,7 +4024,10 @@ export default function MapsScreen() {
 
   const satelliteFrameCount = satellitePlaybackFrames.length;
   const satelliteTimelineActive = !radarEnabled && animatedSatelliteEnabled && satelliteFrameCount > 1;
-  const timelineLoopHours = radarEnabled ? radarLoopHours : satelliteLoopHours;
+  const timelineLoopHours = radarEnabled ? effectiveRadarLoopHours : satelliteLoopHours;
+  const timelineHourOptions = radarEnabled && nationalHistorySelected
+    ? WEATHERPOWER_LOOP_HOUR_OPTIONS
+    : radarEnabled ? RADAR_LOOP_HOUR_OPTIONS : SATELLITE_LOOP_HOUR_OPTIONS;
   const setAtmosphericFrameByIso = useCallback((iso: string | null) => {
     if (!iso) return;
 
@@ -4229,7 +4218,8 @@ export default function MapsScreen() {
     }
     if (activeRadarProvider === 'mrms' && radarCtl.mrmsLoading) return 'Refreshing MRMS preview';
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 2) {
-      return weatherPowerMrmsActive ? `Data: WeatherPower · ${ownedMrmsFrameCount} frames` : `${ownedMrmsFrameCount} frames / MRMS`;
+      const spanMinutes = uiFrames.length > 1 ? Math.round((Date.parse(uiFrames[uiFrames.length - 1].iso) - Date.parse(uiFrames[0].iso)) / 60_000) : 0;
+      return weatherPowerMrmsActive ? `${frameCount} frames · ${spanMinutes}m available` : `${ownedMrmsFrameCount} frames / MRMS`;
     }
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0) {
       return 'Building MRMS history';
@@ -4250,6 +4240,7 @@ export default function MapsScreen() {
     radarCtl.mrmsError,
     radarCtl.mrmsLoading,
     ownedMrmsFrameCount,
+    uiFrames,
     radarCtl.usingLocalImage,
     ownedLevel3Requested,
     radarCtl.level3Error,
@@ -4585,7 +4576,7 @@ export default function MapsScreen() {
   const animationProductLabel = useMemo(() => {
     let label = 'Weather loop';
     if (activeAnimationKind === 'radar') {
-      const radarLabel = radarProductMeta?.summaryLabel ?? radarProductMeta?.chipLabel ?? 'Radar';
+      const radarLabel = weatherPowerMrmsActive ? wideMrmsProductMeta.title : radarProductMeta?.summaryLabel ?? radarProductMeta?.chipLabel ?? 'Radar';
       const layers = [radarLabel];
       if (cloudsEnabled) layers.push('visible clouds');
       if (goesTrueColorEnabled) layers.push('true color');
@@ -4619,14 +4610,16 @@ export default function MapsScreen() {
     goesWestWvEnabled,
     radarProductMeta?.chipLabel,
     radarProductMeta?.summaryLabel,
+    weatherPowerMrmsActive,
+    wideMrmsProductMeta.title,
     windParticlesEnabled,
   ]);
 
   const animationExportFrames = useMemo<AnimationVideoFrame[]>(() => {
     const exportBasemap = {
-      // Draw label-free country/continent and U.S. state boundaries directly
-      // in the export viewport; never bake city, ocean, or state names in.
-      boundaryDataUrls: [
+      // Native export supplies the geographic basemap and place labels. Keep
+      // boundary overlays for opaque satellite imagery only.
+      boundaryDataUrls: activeAnimationKind === 'radar' ? [] : [
         buildBoundaryDataUrl({ baseUrl: EXPORT_WORLD_COUNTRIES_QUERY, region: animationExportRegion }),
         buildBoundaryDataUrl({
           baseUrl: EXPORT_US_STATES_QUERY,
@@ -4663,14 +4656,14 @@ export default function MapsScreen() {
         return {
           label,
           urls: tileTemplate ? [] : [buildAnimationUrl('radar', frame, width, height)],
-          urlOpacities: tileTemplate ? [] : [atmosphericComposition.radarOpacity],
+          urlOpacities: tileTemplate ? [] : [Math.min(0.72, atmosphericComposition.radarOpacity)],
           underlayUrls: underlayLayers.map((layer) => layer.url),
           underlayOpacities: underlayLayers.map((layer) => layer.opacity),
           tileTemplate,
           ...exportBasemap,
           region: animationExportRegion,
           zoom: mapZoom,
-          opacity: atmosphericComposition.radarOpacity,
+          opacity: Math.min(0.72, atmosphericComposition.radarOpacity),
           windSegments,
           windOpacity: windParticlesOpacity,
         };
@@ -4799,6 +4792,7 @@ export default function MapsScreen() {
         title: 'OMNIwx',
         subtitle: placeLabel,
         productLabel: animationProductLabel,
+        attribution: activeAnimationKind === 'radar' && weatherPowerMrmsActive ? 'Data: WeatherPower' : '',
         width,
         height,
         fps: 30,
@@ -4831,6 +4825,7 @@ export default function MapsScreen() {
     animationExportFrames,
     animationExportSize,
     animationProductLabel,
+    weatherPowerMrmsActive,
   ]);
 
   const animationExportPercent = useMemo(() => {
@@ -6265,13 +6260,14 @@ export default function MapsScreen() {
               </Text>
             </Pressable>
             {animationExporting ? <Text style={styles.recordExportHint}>Building smooth MP4 in the background</Text> : null}
+            {weatherPowerMrmsActive ? <Text style={styles.recordExportHint}>Data: WeatherPower</Text> : null}
           </View>
         ) : (
           <View pointerEvents="box-none" style={styles.topChrome}>
-            {weatherPowerMrmsActive && radarCtl.mrmsAttribution && !showRadarInspector ? (
+            {weatherPowerMrmsActive && !showRadarInspector ? (
               <View pointerEvents="none" style={styles.radarSourceAttributionWrap}>
                 <Glass style={styles.astroLegendCard}>
-                  <Text style={styles.restrictionLegendLabel}>{radarCtl.mrmsAttribution}</Text>
+                  <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text>
                 </Glass>
               </View>
             ) : null}
@@ -6304,6 +6300,11 @@ export default function MapsScreen() {
 
         {!animationRecordMode && showRadarInspector ? (
           <View style={[styles.legendWrap, styles.topLegendWrap]}>
+            {weatherPowerMrmsActive ? (
+              <Glass style={styles.astroLegendCard}>
+                <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text>
+              </Glass>
+            ) : null}
             {stormScopeActive ? (
               <StormScopeController
                 mode={stormScopeMode}
@@ -6319,6 +6320,7 @@ export default function MapsScreen() {
                 loadingMessage={stormScopeLoadingMessage}
                 warningMessage={stormScopeWarningMessage}
                 stale={stormScopeIsStale}
+                legendUnavailable={weatherPowerMrmsActive}
                 legend={{
                   style: stormScopeNexradVisible ? radarProductMeta.legendStyle : 'reflectivity',
                   title: stormScopeNexradVisible ? radarProductMeta.legendTitle : 'Reflectivity',
@@ -6368,14 +6370,16 @@ export default function MapsScreen() {
                     <Text style={styles.radarDensityHint} numberOfLines={1}>{mapChromeDensity === 'comfortable' ? zoomLabel : mapChromeDensity}</Text>
                   </View>
                 ) : null}
-                <RadarLegend
+                {weatherPowerMrmsActive ? (
+                  <Text style={styles.restrictionLegendLabel}>{wideRadarLegendTitle} · Provider color scale unavailable</Text>
+                ) : <RadarLegend
                   style="rainviewer"
                   title={wideRadarLegendTitle}
                   leftLabel={wideRadarLegendLeft}
                   midLabel={wideRadarLegendMid}
                   rightLabel={wideRadarLegendRight}
                   compact
-                />
+                />}
                 {radarChooserOpen === 'source' && MRMS_RADAR_PREVIEW_ENABLED ? (
                   <View style={styles.radarChooserPanel}>
                     <MiniToggle label="Smart" active={wideRadarProvider === 'auto'} onPress={() => { setWideRadarProvider('auto'); setRadarChooserOpen(null); }} />
@@ -6689,7 +6693,7 @@ export default function MapsScreen() {
                     <View style={styles.satelliteLoopControls}>
                       <Text style={styles.satelliteLoopLabel}>{radarEnabled ? 'Range' : 'Loop'}</Text>
                       <View style={styles.satelliteLoopChips}>
-                        {RADAR_LOOP_HOUR_OPTIONS.map((hours) => {
+                        {timelineHourOptions.map((hours) => {
                           const active = timelineLoopHours === hours;
                           return (
                             <Pressable

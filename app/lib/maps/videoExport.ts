@@ -34,6 +34,7 @@ export type AnimationVideoExportOptions = {
   title: string;
   subtitle: string;
   productLabel: string;
+  attribution?: string;
   width?: number;
   height?: number;
   fps?: number;
@@ -73,6 +74,7 @@ type NativeVideoExport = {
     title: string;
     subtitle: string;
     productLabel: string;
+    attribution: string;
     width: number;
     height: number;
     fps: number;
@@ -192,6 +194,7 @@ export async function exportAnimationVideo(
       title: options.title,
       subtitle: options.subtitle,
       productLabel: options.productLabel,
+      attribution: options.attribution ?? '',
       // Defaults are landscape-friendly; callers can override dimensions for
       // portrait exports so infrared/true-color recordings keep the phone shape.
       width: options.width ?? 1280,

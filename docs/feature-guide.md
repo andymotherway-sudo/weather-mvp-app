@@ -145,6 +145,20 @@ Radar can temporarily use cached imagery or show an unavailable/reconnecting
 state when an upstream image source is delayed. A radar product is displayed
 only when the selected source supports it.
 
+Local radar uses the existing IEM/RIDGE source. The paused owned Level III
+pipeline is not offered as a selectable source.
+
+WeatherPower national radar offers 1h, 2h, and 3h requests with up to 45
+frames; the timeline reports the duration actually returned. Longer histories
+require the matching Worker update. The WeatherPower color scale is marked
+unavailable until the vendor's palette thresholds and units are verified;
+OMNIwx does not substitute a RainViewer legend for these products.
+
+Android MP4 exports include a geographic basemap and map credits. WeatherPower
+radar exports retain `Data: WeatherPower` within the video. Background saving
+has been confirmed by the user; the updated export presentation awaits device
+acceptance in a new build.
+
 ## Specialty Weather
 
 ### Nautical

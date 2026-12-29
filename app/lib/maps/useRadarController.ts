@@ -327,6 +327,7 @@ export function useRadarController(args: {
   const stationMode = args.stationMode === true;
   const radarSiteId3 = args.radarSiteId3 ?? null;
   const requestedLoopHours = Number.isFinite(args.loopHours as number) ? Math.max(1, Number(args.loopHours)) : null;
+  const mrmsHistoryMinutes = Math.min(3, Math.max(1, Math.round(requestedLoopHours ?? 1))) * 60;
 
   const radarEnabled = !!state.layers?.['radar.reflectivity']?.enabled;
   const rawStormMode = getStormMode(state);
@@ -519,8 +520,11 @@ export function useRadarController(args: {
   useEffect(() => {
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
+    let running = false;
+    setMrmsFrames(null);
 
     async function run() {
+      if (running) return;
       if (!mrmsFetchSelected || !radarEnabled || stationMode || stormMode) {
         setMrmsLoading(false);
         if (!mrmsFetchSelected) setMrmsFrames(null);
@@ -528,9 +532,10 @@ export function useRadarController(args: {
       }
 
       try {
+        running = true;
         setMrmsError(null);
         setMrmsLoading(true);
-        const frames = await fetchMrmsFrames({ product: mrmsProduct });
+        const frames = await fetchMrmsFrames({ product: mrmsProduct, minutes: mrmsHistoryMinutes });
         if (cancelled) return;
         setMrmsFrames(frames);
         setMrmsLoading(false);
@@ -539,6 +544,8 @@ export function useRadarController(args: {
         setMrmsFrames(null);
         setMrmsError(String(e?.message ?? e ?? 'MRMS failed'));
         setMrmsLoading(false);
+      } finally {
+        running = false;
       }
     }
 
@@ -551,7 +558,7 @@ export function useRadarController(args: {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [mrmsFetchSelected, radarEnabled, stationMode, stormMode, mrmsProduct]);
+  }, [mrmsFetchSelected, radarEnabled, stationMode, stormMode, mrmsProduct, mrmsHistoryMinutes]);
 
   /* =========================================================================
    * Owned NOAA Level III frames
@@ -935,10 +942,11 @@ export function useRadarController(args: {
         effectiveTileProvider,
         radarModeKey,
         stationMode ? product : 'mosaic',
+        mrmsSelected ? `${mrmsProduct}:${mrmsHistoryMinutes}` : '',
         usingLocalImage ? 'image' : 'tiles',
       ].join('|');
     },
-    [effectiveTileProvider, stationMode, stormMode, radarSiteId3, product, usingLocalImage],
+    [effectiveTileProvider, stationMode, stormMode, radarSiteId3, product, usingLocalImage, mrmsSelected, mrmsProduct, mrmsHistoryMinutes],
   );
 
   useEffect(() => {

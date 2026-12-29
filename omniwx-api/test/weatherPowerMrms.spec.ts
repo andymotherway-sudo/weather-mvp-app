@@ -2,6 +2,34 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "../src/services/weatherPowerMrms";
 
 describe("WeatherPower MRMS service", () => {
+  it.each([60, 120, 180])("requests %i minutes and bounds chronological immutable frames", async (minutes) => {
+    const newest = Date.parse("2026-12-29T12:00:00Z");
+    const source = Array.from({ length: 100 }, (_, i) => ({ key: `frame-${i}`, validTime: new Date(newest - i * 4 * 60_000).toISOString() }));
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [...source, source[0], { key: "bad/key", validTime: source[0].validTime }] })));
+    const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: "test-only" }, "rainrate", fetchSpy as typeof fetch, minutes);
+    expect(new URL(String(fetchSpy.mock.calls[0][0])).searchParams.get("minutes")).toBe(String(minutes));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.frames).toHaveLength(minutes / 4);
+    expect(result.frames.at(-1)?.validTime).toBe(new Date(newest).toISOString());
+    expect(result.frames.every((frame, i) => i === 0 || frame.validTime > result.frames[i - 1].validTime)).toBe(true);
+  });
+
+  it("coalesces concurrent history requests and releases failures for retry", async () => {
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    const fetchSpy = vi.fn(async () => { await wait; return new Response("", { status: 503 }); });
+    const env = { WEATHERPOWER_API_KEY: "test-only" };
+    const first = fetchWeatherPowerMrmsHistory(env, "echotop", fetchSpy as typeof fetch, 180);
+    const second = fetchWeatherPowerMrmsHistory(env, "echotop", fetchSpy as typeof fetch, 180);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    release();
+    expect(await first).toMatchObject({ ok: false, status: 503 });
+    expect(await second).toMatchObject({ ok: false, status: 503 });
+    await fetchWeatherPowerMrmsHistory(env, "echotop", fetchSpy as typeof fetch, 180);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it("uses the Worker-only key and maps immutable frame keys", async () => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: "20261223T120000Z", validTime: "2026-12-23T12:00:00Z" }] }), { status: 200 }));
     const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: "not-a-real-key" }, "composite", fetchSpy as typeof fetch);

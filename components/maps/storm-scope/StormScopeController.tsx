@@ -59,6 +59,7 @@ export function StormScopeController(props: {
   warningMessage?: string | null;
   stale: boolean;
   legend: LegendModel;
+  legendUnavailable?: boolean;
   quickToggles: QuickToggle[];
   statusLabel: string;
   products: ProductOption[];
@@ -223,18 +224,18 @@ export function StormScopeController(props: {
                       {props.healthLine ? <ConsoleMetric label="Source health" value={props.healthLine} /> : null}
                     </SectionCard>
                   ) : null}
-                  <SectionCard title="Legend" subtitle={legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
+                  <SectionCard title="Legend" subtitle={props.legendUnavailable ? 'Provider palette has not been verified' : legendExpanded ? props.legend.note : `${props.legend.leftLabel} to ${props.legend.rightLabel}`}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                       <Text style={{ color: 'rgba(255,255,255,0.78)', fontSize: 12, fontWeight: '900' }}>{props.legend.title}</Text>
                       <PillButton label={legendExpanded ? 'Less' : 'More'} onPress={() => setLegendExpanded((current) => !current)} />
                     </View>
-                    <RadarLegend
+                    {props.legendUnavailable ? <Text style={{ color: 'white' }}>Provider color scale unavailable</Text> : <RadarLegend
                       style={props.legend.style}
                       leftLabel={props.legend.leftLabel}
                       midLabel={props.legend.midLabel}
                       rightLabel={props.legend.rightLabel}
                       compact
-                    />
+                    />}
                   </SectionCard>
 
                   <SectionCard title="Nearby Radars" subtitle={hiddenRadarSiteCount ? `${hiddenRadarSiteCount} more nearby radars hidden` : 'Pick a station without losing the current map view'}>
