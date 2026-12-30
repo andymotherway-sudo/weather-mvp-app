@@ -111,3 +111,11 @@ units and numeric color-stop positions. The shared WeatherPowerLegend serves
 national Inspect and Storm Scope without changing sources, camera state, or
 fallback/local legends. It adds no runtime provider requests. See
 radar-operations.md for provenance and same-frame tile equivalence evidence.
+
+MapRenderer renders preloaded and visible radar tiles through one
+RadarRasterSources list keyed by the full tile URL template. Shared frames keep
+their React/native source identity when promoted or demoted; URLs are deduplicated
+and sorted to keep shared children in the same relative order. Separate lists
+with identical native IDs caused remounts on promotion. Reconciliation tests
+cover promotion, demotion, wraparound, and product replacement. Camera ownership
+and the existing visible/preload limits are unchanged.

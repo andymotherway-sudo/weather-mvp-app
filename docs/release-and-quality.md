@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.365` |
-| Android version code | `10383` |
-| Scope | Provider-defined WeatherPower color scales and units for the four integrated MRMS products, replacing the unavailable label in national Inspect and Storm Scope. No Worker change or deployment. |
+| App version | `1.1.366` |
+| Android version code | `10384` |
+| Scope | Keep preloaded and visible radar frames in one keyed source list so playback promotion does not recreate native MapLibre sources. Addresses a confirmed lifecycle defect found while investigating blank Echo tops. No Worker change or deployment. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.365-10383.aab` |
-| Built | 2026-12-29 16:21:25 America/Phoenix |
-| Size | 171,798,898 bytes |
-| SHA-256 | `72768738AAFBCC84A37319B2D30AA503F8B5E343CE7D6CE3F27D791CBF2A454F` |
+| Handoff copy | `builds/omniwx-alpha-1.1.366-10384.aab` |
+| Built | 2026-12-29 18:31:55 America/Phoenix |
+| Size | 171,799,197 bytes |
+| SHA-256 | `F49E2B1291705C5FC5DDCA5D65C84B330F9B2C9BEACEA6D476AF05A68F03C8B1` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,36 +20,35 @@ physical-device acceptance remain independent gates.
 
 Production Worker version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` remains deployed. All four products passed 60/120/180-minute timeline and PNG checks after its approved deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
 
-App TypeScript, twelve client/export/legend/camera/handbook tests, and lint
-passed. Tests check product units, unknown-product handling, and numeric
-gradient positioning for unequal intervals. Worker code is unchanged from
+App TypeScript, fifteen client/export/legend/camera/handbook/source-lifecycle
+tests, and lint passed. React reconciliation tests reproduce the old split-list
+remount, verify promotion/demotion and playback wrap without remounting, and
+check replacement of old-product sources. Worker code is unchanged from
 the prior candidate's passing 69-test suite. Final artifact evidence is
 recorded above; GitHub CI status is reported in the release handoff after push.
 
-The canonical Windows runner completed in 7m 39s using its supported task-reuse
-mode (`OMNIWX_GRADLE_RERUN_TASKS=0`). Both fresh AAB copies match in size and
-hash; the embedded manifest confirms 1.1.365 / 10383. Jarsigner returned
-`jar verified` with self-signed certificate, missing timestamp, and ZIP-order
-warnings as in the prior candidate. Play acceptance remains a separate gate.
+The canonical Windows runner completed in 7m 27s with supported task reuse. Both fresh AAB copies match in size and hash; the embedded manifest confirms 1.1.366 / 10384. Jarsigner returned `jar verified` with the prior certificate/timestamp/ZIP-order warnings. Play and physical-device acceptance remain separate gates.
 
-The user reported testing after the 10382 deployment and confirmed seeing the
-unavailable-scale label; detailed scenario outcomes were not recorded. New
-10383 legend device acceptance remains pending: check all four products,
-switch to RainViewer and local radar, and confirm attribution, readability,
-pan/zoom, and playback. No Play upload is recorded. Prior 10382 AAB SHA-256:
-`EB6225B3A98361ABD4CE1A13E7F0B68A1B6CD52BA897BC3558580C516F93E139`.
+The user's subsequent screenshot shows the Echo tops legend but blank imagery
+at zoom 4.3. Live western-US tiles contained nontransparent echo-top pixels;
+this was not an empty provider response. The source remount defect is confirmed
+in tests, but the screenshot's exact native failure has not been reproduced
+on a device. Check Comp → Tops switching, looping and scrubbing, zoom/pan,
+background recovery, and RainViewer fallback in 10384 before closing the issue.
+No Play upload is recorded. Prior 10383 AAB SHA-256:
+`72768738AAFBCC84A37319B2D30AA503F8B5E343CE7D6CE3F27D791CBF2A454F`.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-National WeatherPower radar now displays provider-defined color scales for
-reflectivity, echo tops, and rain rate, with clearly labeled units.
+Radar frames keep the same native source as preloaded imagery becomes visible.
+Verify Echo tops and other products remain visible through playback and switches.
 
 ### Store-Facing Notes
 
-Added WeatherPower radar legends with product-specific colors and units for
-reflectivity, echo-top height, and rain rate.
+Improved radar playback reliability by keeping preloaded frames mounted when
+they become visible. Retains WeatherPower product legends and attribution.
 
 ### Internal Test Focus
 

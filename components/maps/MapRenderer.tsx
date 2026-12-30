@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View } from 'react-native';
 
 import { OverlayEngine, type WmsOverlayConfig } from './overlays/OverlayEngine';
+import { RadarRasterSources, radarTemplateKey } from './RadarRasterSources';
 
 export type Region = {
   latitude: number;
@@ -69,16 +70,6 @@ function clamp(n: number, a: number, b: number) {
   return Math.max(a, Math.min(b, n));
 }
 
-function radarTileSizeForTemplate(template?: string | null) {
-  if (!template) return 256;
-  try {
-    const size = new URL(template.replace('{z}', '0').replace('{x}', '0').replace('{y}', '0')).searchParams.get('size');
-    return size === '512' ? 512 : 256;
-  } catch {
-    return template.includes('size=512') ? 512 : 256;
-  }
-}
-
 function safeMapSourceKey(value?: string | null) {
   const raw = value?.trim() || 'default';
   let hash = 0;
@@ -88,15 +79,6 @@ function safeMapSourceKey(value?: string | null) {
   const suffix = Math.abs(hash).toString(36);
   const cleaned = raw.replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 56) || 'default';
   return `${cleaned}-${suffix}`;
-}
-
-function radarTemplateKey(template?: string | null) {
-  if (!template) return 'empty';
-  let hash = 0;
-  for (let i = 0; i < template.length; i += 1) {
-    hash = (hash * 33 + template.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash).toString(36);
 }
 
 function regionFromBounds(bounds: any): Region | null {
@@ -658,60 +640,16 @@ export function MapRenderer(props: MapRendererProps) {
             })()
           : null}
 
-        {!useLocalImage && radar.enabled && warmRadarTemplates.length
-          ? warmRadarTemplates.map((tpl, slotIdx) => {
-              const tplKey = radarTemplateKey(tpl);
-              const srcId = `radar-src-${tplKey}`;
-              const lyrId = `radar-lyr-${tplKey}`;
-              const tileSize = radarTileSizeForTemplate(tpl);
-
-              return (
-                <MapLibreGL.RasterSource
-                  key={srcId}
-                  id={srcId}
-                  tileUrlTemplates={[tpl]}
-                  tileSize={tileSize}
-                  maxZoomLevel={requestMaxZ}
-                >
-                  <MapLibreGL.RasterLayer
-                    id={lyrId}
-                    sourceID={srcId}
-                    maxZoomLevel={layerMaxZ}
-                    style={radarRasterStyle(0.003)}
-                  />
-                </MapLibreGL.RasterSource>
-              );
-            })
-          : null}
-
-        {!useLocalImage && radar.enabled
-          ? radarTemplates.map((tpl, slotIdx) => {
-              if (!tpl) return null;
-
-              const opacity = Number.isFinite(radarOpacities[slotIdx]) ? radarOpacities[slotIdx] : 0;
-              const tplKey = radarTemplateKey(tpl);
-              const srcId = `radar-src-${tplKey}`;
-              const lyrId = `radar-lyr-${tplKey}`;
-              const tileSize = radarTileSizeForTemplate(tpl);
-
-              return (
-                <MapLibreGL.RasterSource
-                  key={srcId}
-                  id={srcId}
-                  tileUrlTemplates={[tpl]}
-                  tileSize={tileSize}
-                  maxZoomLevel={requestMaxZ}
-                >
-                  <MapLibreGL.RasterLayer
-                    id={lyrId}
-                    sourceID={srcId}
-                    maxZoomLevel={layerMaxZ}
-                    style={radarRasterStyle(opacity)}
-                  />
-                </MapLibreGL.RasterSource>
-              );
-            })
-          : null}
+        {!useLocalImage && radar.enabled ? (
+          <RadarRasterSources
+            templates={radarTemplates}
+            opacities={radarOpacities}
+            warmTemplates={warmRadarTemplates}
+            requestMaxZ={requestMaxZ}
+            layerMaxZ={layerMaxZ}
+            rasterStyle={radarRasterStyle}
+          />
+        ) : null}
 
         {boundaryReliefTone ? <BoundaryReliefLayers tone={boundaryReliefTone} /> : null}
 

@@ -31,6 +31,25 @@ operational decision and the evidence below.
 
 ## Approved WeatherPower Provider
 
+### Blank Echo tops investigation (1.1.366 / 10384)
+
+The user reported blank imagery with the Echo tops legend visible at zoom 4.3.
+Live probes of the latest EchoTop_18 frame at 2026-12-30T01:14:37Z returned
+HTTP 200 and nontransparent pixels at z4/x2/y5 (3,730), x2/y6 (2,018), x3/y5
+(2), and x3/y6 (105), out of 65,536 pixels each. Reflectivity tiles also
+contained data. PNG success alone is insufficient; these checks inspected alpha.
+Older echo-top frames at 00:26:36Z and 00:54:37Z also contained 2,020 and 2,028
+nontransparent pixels respectively at z4/x2/y6.
+
+The app rendered preloaded and visible frames in separate keyed React lists,
+allowing the same native source ID to be removed/recreated on promotion.
+React reconciliation tests reproduce that remount. The new shared source list
+deduplicates URLs and keeps their relative order stable; promotion changes
+opacity without unmounting. Existing frame limits, camera behavior, and provider
+selection remain intact. This fixes a demonstrated lifecycle defect; whether it
+fully resolves the user's blank display remains pending device verification.
+
+
 WeatherPower is a paid external radar provider. Phase 1 validated a
 Worker-held API credential against its free sounding endpoint. Paid MRMS
 histories and immutable tiles for four national products are validated through

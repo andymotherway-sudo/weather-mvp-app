@@ -155,6 +155,10 @@ echo tops (kft above mean sea level at 18 dBZ), and rain rate (in/hr). Numeric
 color-stop spacing follows the catalog. Fallback and local radar retain their
 own legends. New legend device acceptance remains pending.
 
+Build 1.1.366 also keeps preloaded radar sources mounted when they become visible,
+addressing a lifecycle defect found during a blank Echo tops investigation.
+Confirmation that this resolves the reported device symptom remains pending.
+
 Android MP4 exports include a geographic basemap and map credits. WeatherPower
 radar exports retain `Data: WeatherPower` within the video. Background saving
 has been confirmed by the user; the updated export presentation awaits device
