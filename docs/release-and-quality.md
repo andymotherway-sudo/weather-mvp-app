@@ -6,7 +6,7 @@
 | --- | --- |
 | App version | `1.1.369` |
 | Android version code | `10387` |
-| Scope | Add 1/3/6/12/24/48/72-hour precipitation totals with provider inch scale, delayed hourly analysis times, window validation and separate accumulation controls. Production rainfall activation and device validation pending. |
+| Scope | Add 1/3/6/12/24/48/72-hour precipitation totals with provider inch scale, delayed hourly analysis times, window validation and separate accumulation controls. Production rainfall activation approved and validated; device acceptance pending. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.369-10387.aab` |
 | Built | 2026-12-29 20:03:45 America/Phoenix |
@@ -18,9 +18,9 @@ physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-The canonical Windows build completed in 5m 46s. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. Both fresh AAB copies match in size and SHA-256; the embedded manifest confirms 1.1.369 / 10387, and the packaged JavaScript contains the updated totals handbook text. For 10387, app TypeScript, lint and 20 focused tests pass. WSL Worker type checking, 91 integration/service tests and the 17-test unit suite pass. Catalog/history and one public-renderer PNG per period are validated. No production rainfall deployment or authenticated rainfall parity check has occurred. The user reported hail looks good; this is session acceptance, without a new screenshot or independently confirmed installed version.
+The canonical Windows build completed in 5m 46s. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. Both fresh AAB copies match in size and SHA-256; the embedded manifest confirms 1.1.369 / 10387, and the packaged JavaScript contains the updated totals handbook text. For 10387, app TypeScript, lint and 20 focused tests pass. WSL Worker type checking, 91 integration/service tests and the 17-test unit suite pass. Catalog/history and one public-renderer PNG per period are validated. Production rainfall activation was explicitly approved and deployed as c46bb934-fec4-4665-bb1a-544d03aa5ec7 from source commit 1fce69c. All seven authenticated timelines and decoded PNGs passed; each sample matched the public renderer. Wrong-window checks, existing product regression and RainViewer fallback passed. Source CI 52667980478 passed. Device rainfall acceptance remains pending. The user reported hail looks good; this is session acceptance, without a new screenshot or independently confirmed installed version.
 
-Production Worker version `efd91f4f-c4fa-4fe3-bdef-9d23971f1cd0` was deployed with explicit user approval from source commit `98d871f`. All five products passed 60/120/180-minute timeline and PNG checks after deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
+The preceding hail Worker version `efd91f4f-c4fa-4fe3-bdef-9d23971f1cd0` was deployed with explicit user approval from source commit `98d871f`. All five products passed 60/120/180-minute timeline and PNG checks after deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
 
 The user confirmed that 1.1.367 / 10385 works, closing the reported Tops initial-loading issue for that session. After being asked to verify export attribution and basemap readability, the user replied "looks good." Record this as user-reported export presentation acceptance; no new exported file, device model, or detailed scenario checklist was supplied. Broader playback/fallback/gesture regression remains separate. Prior commit a72f973 passed GitHub CI 52659103051.
 
@@ -30,7 +30,7 @@ Hail integration is deployed with approval. Public provider histories for an exp
 
 ### Tester-Facing Notes
 
-After backend activation, open Maps > Inspect > national product picker > Totals. Check all seven accumulation periods, provider inch colors, delayed hourly analysis/end time, sparse playback and fallback labels. Verify attribution and the selected accumulation period in exports, then pan/zoom and return to reflectivity. Production rainfall delivery and device acceptance are still pending.
+The backend is activated. Open Maps > Inspect > national product picker > Totals. Check all seven accumulation periods, provider inch colors, delayed hourly analysis/end time, sparse playback and fallback labels. Verify attribution and the selected accumulation period in exports, then pan/zoom and return to reflectivity. Production rainfall delivery is validated; device acceptance remains pending.
 
 ### Store-Facing Notes
 
