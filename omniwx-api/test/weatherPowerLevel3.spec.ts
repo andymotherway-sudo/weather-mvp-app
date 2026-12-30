@@ -1,6 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
 import {handleWeatherPowerLevel3} from '../src/services/weatherPowerLevel3';
-const env={WEATHERPOWER_API_KEY:'test-only'};
+const env={WEATHERPOWER_API_KEY:'test-only',WEATHERPOWER_DUALPOL_ENABLED:'1'};
 function fixture(site='ATX',product='N0B',age=5) {
  const time=new Date(Math.floor((Date.now()-age*60000)/1000)*1000);
  const key=`${site}_${product}_${time.toISOString().slice(0,19).replace(/[-T:]/g,'_')}`;

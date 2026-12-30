@@ -1,0 +1,122 @@
+import { env, runInDurableObject, SELF } from 'cloudflare:test';
+import { describe, expect, it, vi } from 'vitest';
+import { WeatherPowerGateway } from '../src/services/weatherPowerGateway';
+import { protectedWeatherPowerFetch, retryAfterSeconds } from '../src/services/weatherPowerGatewayClient';
+
+const namespace = (env as unknown as { WEATHERPOWER_GATEWAY: DurableObjectNamespace }).WEATHERPOWER_GATEWAY;
+const tile = (key = 'ATX_N0B_2026_12_30_12_00_00') => `https://weatherpower.app/wpcc-render/v1/radar/tile/${key}/7/20/44.png`;
+const png = () => new Response(new Uint8Array([137,80,78,71,13,10,26,10,0]));
+const request = (url = tile()) => new Request('https://gateway.internal/fetch', {method:'POST',body:JSON.stringify({url})});
+async function fixture(name: string, work: (gateway: WeatherPowerGateway, state: DurableObjectState) => Promise<void>) {
+  const stub = namespace.get(namespace.idFromName(name));
+  await runInDurableObject(stub, async (_instance, state) => {
+    const gateway = new WeatherPowerGateway(state, { WEATHERPOWER_API_KEY:'test-only' });
+    // No test in this suite sends a network request to the real provider.
+    gateway.fetchProvider = vi.fn(async () => { throw new Error('unexpected upstream'); }) as typeof fetch;
+    await work(gateway, state);
+  });
+}
+
+describe('shared WeatherPower delivery', () => {
+  it('serves 1,000 overlapping clients from one upstream tile and survives reconstruction', async () => {
+    await fixture('thousand-shared', async (gateway, state) => {
+      const upstream = vi.fn(async () => { await new Promise(r=>setTimeout(r,20)); return png(); });
+      gateway.fetchProvider = upstream as typeof fetch;
+      const responses = await Promise.all(Array.from({length:1000}, () => gateway.fetch(request())));
+      expect(responses.every(response => response.status === 200)).toBe(true);
+      await Promise.all(responses.map(response=>response.arrayBuffer()));
+      expect(upstream).toHaveBeenCalledTimes(1);
+      const restarted = new WeatherPowerGateway(state, {WEATHERPOWER_API_KEY:'test-only'});
+      restarted.fetchProvider = vi.fn(async()=>{throw new Error('cache must survive restart');}) as typeof fetch;
+      const hit = await restarted.fetch(request());
+      expect(hit.headers.get('x-omni-provider-cache')).toBe('shared-hit');
+      expect((await hit.arrayBuffer()).byteLength).toBe(9);
+      expect(restarted.fetchProvider).not.toHaveBeenCalled();
+      const stats=await (await restarted.fetch(new Request('https://gateway.internal/stats'))).json() as any;
+      expect(stats.counters['upstream-attempt']).toBe(1);
+      expect(stats.cache.entries).toBe(1);
+      expect(JSON.stringify(stats)).not.toContain('test-only');
+    });
+  });
+  it('preserves provider cooldown across products and reconstruction while serving cached data', async () => {
+    await fixture('cooldown', async (gateway,state) => {
+      const upstream=vi.fn().mockImplementationOnce(async()=>png()).mockImplementationOnce(async()=>new Response(null,{status:429,headers:{'Retry-After':'300'}}));
+      gateway.fetchProvider=upstream;
+      expect((await gateway.fetch(request())).status).toBe(200);
+      const limited=await gateway.fetch(request(tile('other')));
+      expect(limited.status).toBe(429);expect(limited.headers.get('retry-after')).toBe('300');
+      const restarted=new WeatherPowerGateway(state,{WEATHERPOWER_API_KEY:'test-only'});
+      restarted.fetchProvider=upstream;
+      expect((await restarted.fetch(request(tile('third')))).status).toBe(429);
+      expect((await restarted.fetch(request())).status).toBe(200);
+      expect(upstream).toHaveBeenCalledTimes(2);
+    });
+  });
+  it('bounds simultaneous cold work without imposing a daily service cutoff', async () => {
+    await fixture('concurrency', async (gateway,state) => {
+      state.storage.sql.exec('INSERT OR REPLACE INTO control VALUES (?,?)','day',Math.floor(Date.now()/86400000));
+      state.storage.sql.exec('INSERT OR REPLACE INTO control VALUES (?,?)','day-count',1000000);
+      let active=0,peak=0;
+      gateway.fetchProvider=vi.fn(async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,40));active--;return png();}) as typeof fetch;
+      const responses=await Promise.all(Array.from({length:12},(_,i)=>gateway.fetch(request(tile(`cold-${i}`)))));
+      expect(responses.every(response=>response.status===200)).toBe(true);
+      expect(peak).toBeLessThanOrEqual(8);expect(peak).toBeGreaterThan(1);
+    });
+  });
+  it('counts redirect hops and never sends credentials to other hosts', async () => {
+    await fixture('redirects',async(gateway,state)=>{
+      gateway.fetchProvider=vi.fn(async()=>new Response(null,{status:307,headers:{location:'https://untrusted.invalid/tile'}})) as typeof fetch;
+      expect((await gateway.fetch(request())).status).toBe(502);
+      expect(gateway.fetchProvider).toHaveBeenCalledTimes(1);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='metric:upstream-attempt'").one().value).toBe(1);
+    });
+  });
+  it('paces distinct cold tiles and combines repeated failures without more provider calls',async()=>{
+    await fixture('pacing',async(gateway)=>{
+      const attempts:number[]=[];
+      gateway.fetchProvider=vi.fn(async()=>{attempts.push(Date.now());return png();}) as typeof fetch;
+      const responses=await Promise.all(Array.from({length:20},(_,i)=>gateway.fetch(request(tile(`paced-${i}`)))));
+      expect(responses.every(response=>response.status===200)).toBe(true);
+      for(const time of attempts) expect(attempts.filter(at=>at>=time && at<time+1000).length).toBeLessThanOrEqual(16);
+      const missing=vi.fn(async()=>new Response(null,{status:404}));gateway.fetchProvider=missing as typeof fetch;
+      expect((await gateway.fetch(request(tile('missing')))).status).toBe(502);
+      expect((await gateway.fetch(request(tile('missing')))).status).toBe(502);
+      expect(missing).toHaveBeenCalledTimes(1);
+    });
+  });
+  it('rejects invalid targets and missing bindings without unprotected fallback',async()=>{
+    expect((await SELF.fetch('https://omniwx.test/internal/weatherpower/gateway-stats')).status).toBe(401);
+    await fixture('invalid',async(gateway)=>{
+      expect((await gateway.fetch(request('https://example.com/'))).status).toBe(400);
+      expect(gateway.fetchProvider).not.toHaveBeenCalled();
+    });
+    expect((await protectedWeatherPowerFetch({})('https://weatherpower.app/')).status).toBe(503);
+  });
+  it('honors long numeric and HTTP-date retry advice',()=>{
+    const now=Date.parse('2026-12-30T12:00:00Z');
+    expect(retryAfterSeconds('300',now,60)).toBe(300);
+    expect(retryAfterSeconds('Wed, 30 Dec 2026 12:10:00 GMT',now,60)).toBe(600);
+    expect(retryAfterSeconds('invalid',now,60)).toBe(60);
+  });
+  it('reuses a mixed 32-tile working set for 1,000 simulated viewers',async()=>{
+    await fixture('mixed-viewers',async(gateway)=>{
+      const body=new Uint8Array(50_000);body.set([137,80,78,71,13,10,26,10]);
+      const upstream=vi.fn(async()=>new Response(body));gateway.fetchProvider=upstream as typeof fetch;
+      const keys=Array.from({length:32},(_,i)=>tile(`mixed-${i}`));
+      const cold=await Promise.all(keys.map(key=>gateway.fetch(request(key))));
+      expect(cold.every(response=>response.ok)).toBe(true);
+      await Promise.all(cold.map(response=>response.arrayBuffer()));
+      // Ten batches of 100 viewers, each viewing eight overlapping tiles.
+      // Bound test-client buffering; this is a reuse test, not a latency SLA.
+      for(let batch=0;batch<10;batch++){
+        const lengths=await Promise.all(Array.from({length:800},async(_,i)=>{
+          const response=await gateway.fetch(request(keys[(i+batch)%keys.length]));
+          expect(response.status).toBe(200);
+          return (await response.arrayBuffer()).byteLength;
+        }));
+        expect(lengths.every(length=>length===body.byteLength)).toBe(true);
+      }
+      expect(upstream).toHaveBeenCalledTimes(32);
+    });
+  },20000);
+});

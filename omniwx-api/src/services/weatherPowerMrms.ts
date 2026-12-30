@@ -1,3 +1,4 @@
+import { protectedWeatherPowerFetch, type WeatherPowerGatewayEnv } from './weatherPowerGatewayClient';
 const WEATHERPOWER_RENDER_BASE_URL = "https://weatherpower.app/wpcc-render";
 const WEATHERPOWER_TIMEOUT_MS = 12_000;
 
@@ -5,11 +6,20 @@ export function weatherPowerRainWindow(product: string): string | null {
   return /^MultiSensor_QPE_(01|03|06|12|24|48|72)H_Pass2$/.exec(product)?.[1] ?? null;
 }
 
-export type WeatherPowerMrmsEnv = { WEATHERPOWER_API_KEY?: string };
+export function validWeatherPowerMrmsFrame(frame: string, product: string, now = Date.now()): boolean {
+  if (!frame.startsWith(`${product}_`)) return false;
+  const match = /_\d{2}\.\d{2}__(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(frame.slice(product.length));
+  if (!match || match.index !== 0) return false;
+  const iso = `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`;
+  const time = Date.parse(iso);
+  return Number.isFinite(time) && new Date(time).toISOString() === iso.replace('Z','.000Z') && time <= now + 60_000 && time >= now - 24 * 3600_000;
+}
+
+export type WeatherPowerMrmsEnv = WeatherPowerGatewayEnv;
 export type WeatherPowerMrmsFrame = { key: string; validTime: string };
 type WeatherPowerHistoryResult =
   | { ok: true; frames: WeatherPowerMrmsFrame[] }
-  | { ok: false; status: number; error: "not-configured" | "upstream-error" | "invalid-response" | "timeout" };
+  | { ok: false; status: number; retryAfter?: string; error: "not-configured" | "upstream-error" | "invalid-response" | "timeout" };
 
 export type WeatherPowerMrmsHistoryProbe = {
   ok: boolean;
@@ -67,7 +77,7 @@ const historyInFlight = new Map<string, Promise<WeatherPowerHistoryResult>>();
 
 // Coalesce concurrent misses inside this isolate only. Edge caches and other
 // isolates remain independent; this is not a global upstream request limit.
-export function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch, minutes = 60, accumulationWindow?: string): Promise<WeatherPowerHistoryResult> {
+export function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = protectedWeatherPowerFetch(env), minutes = 60, accumulationWindow?: string): Promise<WeatherPowerHistoryResult> {
   if (!env.WEATHERPOWER_API_KEY?.trim()) return Promise.resolve({ ok: false, status: 503, error: "not-configured" });
   const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
   if (product === "rain" && !["01", "03", "06", "12", "24", "48", "72"].includes(accumulationWindow ?? "")) return Promise.resolve({ ok: false, status: 400, error: "invalid-response" });
@@ -99,7 +109,7 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
   try {
     const response = await fetchImpl(url.toString(), { headers: { accept: "application/json", "X-API-Key": apiKey }, signal: controller.signal });
     upstreamStatus = response.status;
-    if (!response.ok) return { ok: false, status: response.status, error: "upstream-error" };
+    if (!response.ok) return { ok: false, status: response.status, retryAfter: response.headers.get("Retry-After") ?? "30", error: "upstream-error" };
     const ordered = extractFrames(await response.json());
     if (product === "hail" && ordered.some(frame => !frame.key.startsWith("MESH_Max_30min_"))) {
       return { ok: false, status: 502, error: "invalid-response" };
@@ -124,7 +134,7 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
 }
 
 // Diagnostic only: expose response structure, never provider payload or credentials.
-export async function probeWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = fetch): Promise<WeatherPowerMrmsHistoryProbe> {
+export async function probeWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = protectedWeatherPowerFetch(env)): Promise<WeatherPowerMrmsHistoryProbe> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) return { ok: false, status: null, latencyMs: 0, topLevelKeys: [], arrayLengths: {}, firstItemKeys: {}, error: "not-configured" };
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history?product=reflectivity&minutes=60&step=4`);
@@ -154,7 +164,7 @@ export async function probeWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, fet
 
 // Catalog discovery is diagnostic-only. It validates provider identifiers
 // before a new radar product can be exposed in OMNIwx.
-export async function probeWeatherPowerMrmsProducts(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = fetch): Promise<WeatherPowerMrmsProductsProbe> {
+export async function probeWeatherPowerMrmsProducts(env: WeatherPowerMrmsEnv, fetchImpl: typeof fetch = protectedWeatherPowerFetch(env)): Promise<WeatherPowerMrmsProductsProbe> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) return { ok: false, status: null, latencyMs: 0, topLevelKeys: [], productCount: null, productFields: [], productIdentifiers: [], products: [], error: "not-configured" };
   const controller = new AbortController();
@@ -208,7 +218,7 @@ export async function probeWeatherPowerMrmsProducts(env: WeatherPowerMrmsEnv, fe
   } finally { clearTimeout(timeout); }
 }
 
-export async function fetchWeatherPowerMrmsTile(env: WeatherPowerMrmsEnv, args: { key: string; z: string; x: string; y: string }, fetchImpl: typeof fetch = fetch): Promise<Response> {
+export async function fetchWeatherPowerMrmsTile(env: WeatherPowerMrmsEnv, args: { key: string; z: string; x: string; y: string }, fetchImpl: typeof fetch = protectedWeatherPowerFetch(env)): Promise<Response> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) return new Response(null, { status: 503 });
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/tile/${encodeURIComponent(args.key)}/${args.z}/${args.x}/${args.y}.png`);

@@ -66,6 +66,11 @@ import kotlin.math.roundToInt
  */
 class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext) :
   ReactContextBaseJavaModule(reactContext) {
+  private val weatherPowerCooldownUntil = java.util.concurrent.atomic.AtomicLong(0)
+
+  private fun isWeatherPowerTile(url: String): Boolean =
+    url.contains("/v1/radar/mrms/tiles/") || url.contains("/v1/radar/weatherpower/level3/tiles/")
+
   private val brandMarkBitmap: Bitmap? by lazy {
     BitmapFactory.decodeResource(reactContext.resources, R.drawable.omniwx_mark)
   }
@@ -722,11 +727,13 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       val opacity = underlayOpacities.getOrNull(index)?.coerceIn(0.0, 1.0) ?: 1.0
       drawBitmapFit(canvas, bitmap, width, height, paint.apply { alpha = (opacity * 255.0).roundToInt() })
     }
+    val tileFailures = mutableListOf<String>()
     val loadedTiles = drawTileTemplateLayer(
       canvas, width, height, template, region, frame.zoom,
-      ((frame.opacity ?: 0.9) * 255.0).roundToInt(), failures,
+      ((frame.opacity ?: 0.9) * 255.0).roundToInt(), tileFailures,
     )
-    if (loadedTiles == 0) {
+    failures?.addAll(tileFailures)
+    if (loadedTiles == 0 || (isWeatherPowerTile(template) && tileFailures.isNotEmpty())) {
       out.recycle()
       if (failures?.isEmpty() != false) failures?.add("missing-tile")
       return null
@@ -770,10 +777,12 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
     val topWorld = center.second - height / (2.0 * scale)
     val rightWorld = center.first + width / (2.0 * scale)
     val bottomWorld = center.second + height / (2.0 * scale)
-    val minTileX = floor(leftWorld / tileSize).toInt() - 1
-    val maxTileX = floor(rightWorld / tileSize).toInt() + 1
-    val minTileY = max(0, floor(topWorld / tileSize).toInt() - 1)
-    val maxTileY = min((1 shl z) - 1, floor(bottomWorld / tileSize).toInt() + 1)
+    val providerTiles = isWeatherPowerTile(tileTemplate)
+    val padding = if (providerTiles) 0 else 1
+    val minTileX = floor(leftWorld / tileSize).toInt() - padding
+    val maxTileX = if (providerTiles) kotlin.math.ceil(rightWorld / tileSize).toInt() - 1 else floor(rightWorld / tileSize).toInt() + 1
+    val minTileY = max(0, floor(topWorld / tileSize).toInt() - padding)
+    val maxTileY = min((1 shl z) - 1, if (providerTiles) kotlin.math.ceil(bottomWorld / tileSize).toInt() - 1 else floor(bottomWorld / tileSize).toInt() + 1)
     val paintFlags =
       if (isLabelOverlay) Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG
       else Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG
@@ -1047,8 +1056,12 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
       failures?.add("$purpose:decode-cache")
     }
     repeat(attempts.coerceIn(1, 4)) { attempt ->
+      if (isWeatherPowerTile(url) && System.currentTimeMillis() < weatherPowerCooldownUntil.get()) {
+        failures?.add("$purpose:provider-cooldown")
+        return null
+      }
       var conn: HttpURLConnection? = null
-      var retryAfterMs = if (attempt == 0) 0L else 1_200L * attempt
+      var retryAfterMs = 1_200L * (1L shl attempt) + kotlin.random.Random.nextLong(250L)
       try {
         conn = (URL(url).openConnection() as HttpURLConnection).apply {
           connectTimeout = connectTimeoutMs
@@ -1072,9 +1085,20 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
         }
         failures?.add("$purpose:http-$responseCode")
         if (responseCode !in setOf(408, 429, 500, 502, 503, 504)) return null
-        conn.getHeaderField("Retry-After")?.toLongOrNull()?.let { seconds ->
-          retryAfterMs = (seconds * 1_000L).coerceIn(1_000L, 5_000L)
+        val advice = conn.getHeaderField("Retry-After")
+        val numericMs = advice?.trim()?.toLongOrNull()?.takeIf { it in 1..86_400_000L }?.times(1_000L)
+        val datedMs = if (numericMs == null && advice != null) runCatching {
+          SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).parse(advice)!!.time - System.currentTimeMillis()
+        }.getOrNull() else null
+        retryAfterMs = max(retryAfterMs, numericMs ?: datedMs ?: 0L)
+        if (isWeatherPowerTile(url)) {
+          val delay = max(retryAfterMs, if (advice != null) 0L else if (responseCode == 429) 60_000L else 15_000L)
+          weatherPowerCooldownUntil.updateAndGet { previous -> max(previous, System.currentTimeMillis() + delay) }
+          // Other frame preparation threads can use cached tiles, but must not
+          // retry cold tiles while the shared provider is asking us to wait.
+          return null
         }
+        if (retryAfterMs > 30_000L) return null
       } catch (error: Exception) {
         val category = when (error) {
           is java.net.SocketTimeoutException -> "timeout"

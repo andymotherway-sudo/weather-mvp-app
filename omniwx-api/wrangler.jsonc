@@ -6,6 +6,8 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "omniwx-api",
 	"main": "src/index.ts",
+	"durable_objects": { "bindings": [{ "name": "WEATHERPOWER_GATEWAY", "class_name": "WeatherPowerGateway" }] },
+	"migrations": [{ "tag": "weatherpower-gateway-v1", "new_sqlite_classes": ["WeatherPowerGateway"] }],
 	"compatibility_date": "2026-02-12",
 	"observability": {
 		"enabled": true
@@ -58,6 +60,7 @@
 		"RADAR_R2_MAINTENANCE_CLEANUP_ENABLED": "0",
 		"MRMS_ENABLED": "1",
 		"WEATHERPOWER_MRMS_ENABLED": "1",
+		"WEATHERPOWER_DUALPOL_ENABLED": "0",
 		"MRMS_PROOF_ENABLED": "1",
 		"MRMS_PROOF_PREFIX": "radar/mrms/proof",
 		"MRMS_LATEST_PREFIX": "radar/mrms/latest",
@@ -75,6 +78,7 @@
 	},
 	"env": {
 		"production": {
+			"durable_objects": { "bindings": [{ "name": "WEATHERPOWER_GATEWAY", "class_name": "WeatherPowerGateway" }] },
 			"ratelimits": [
 				{
 					"name": "GEOCOLOR_RENDER_LIMITER",
@@ -115,6 +119,7 @@
 				"RADAR_R2_MAINTENANCE_CLEANUP_ENABLED": "0",
 				"MRMS_ENABLED": "1",
 				"WEATHERPOWER_MRMS_ENABLED": "1",
+		"WEATHERPOWER_DUALPOL_ENABLED": "0",
 				"MRMS_PROOF_ENABLED": "0",
 				"MRMS_PROOF_PREFIX": "radar/mrms/proof",
 				"MRMS_LATEST_PREFIX": "radar/mrms/latest",

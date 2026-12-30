@@ -1,3 +1,4 @@
+export { WeatherPowerGateway } from './services/weatherPowerGateway';
 import { handleWeatherPowerLevel3 } from './services/weatherPowerLevel3';
 // omniwx-api/src/index.ts
 // Cloudflare Worker entrypoint for cached and normalized OMNIwx data sources.
@@ -11,7 +12,7 @@ import { pruneRadarManifests, readLatestRadarManifest, upsertRadarManifest } fro
 import { readRadarPipelineRun, recordRadarPipelineRun } from "./services/radarPipelineStatus";
 import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services/radarSiteActivity";
 import { probeWeatherPowerSounding } from "./services/weatherPower";
-import { weatherPowerRainWindow, fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
+import { validWeatherPowerMrmsFrame, weatherPowerRainWindow, fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
 import { configuredMarineForecastProvider, fetchOpenMeteoMarineForecast } from "./services/marineForecast";
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
@@ -10982,6 +10983,7 @@ function buildLevel3LatestKey(env: Env, site: string, product: string) {
 }
 
 function parseMrmsTilePath(pathname: string) {
+  if (!/^\/v1\/radar\/mrms\/tiles\/\d{1,2}\/\d{1,6}\/\d{1,6}\.png$/.test(pathname)) return null;
   const parts = pathname.replace("/v1/radar/mrms/tiles/", "").split("/");
   if (parts.length < 3) return null;
   const z = parts[0];
@@ -13066,6 +13068,14 @@ async function handleWorkerRequest(
       });
     }
 
+    if (url.pathname === "/internal/weatherpower/gateway-stats") {
+      if (!isWeatherPowerProbeAuthorized(request, env)) return weatherPowerProbeUnauthorizedResponse();
+      if (request.method !== 'GET') return new Response(null, {status:405,headers:{Allow:'GET','cache-control':'no-store'}});
+      if (!env.WEATHERPOWER_GATEWAY) return new Response(null, {status:503,headers:{'cache-control':'no-store'}});
+      const stub=env.WEATHERPOWER_GATEWAY.get(env.WEATHERPOWER_GATEWAY.idFromName('provider-budget-v1'));
+      return stub.fetch('https://weatherpower-gateway.internal/stats');
+    }
+
     if (url.pathname === "/internal/weatherpower/sounding-probe") {
       if (request.method !== "GET") {
         return new Response(JSON.stringify({ ok: false, error: "method-not-allowed" }), {
@@ -13245,11 +13255,11 @@ async function handleWorkerRequest(
           ttlSeconds: WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS,
           staleSeconds: WEATHERPOWER_MRMS_HISTORY_STALE_SECONDS,
           fetchUpstream: async () => {
-            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct, fetch, historyMinutes, rainWindow ?? undefined);
+            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct, undefined, historyMinutes, rainWindow ?? undefined);
             if (!history.ok) {
               return new Response(JSON.stringify({ ok: false, error: `weatherpower-${history.error}` }), {
                 status: history.status,
-                headers: { "content-type": "application/json; charset=utf-8" },
+                headers: { "content-type": "application/json; charset=utf-8", "Retry-After": history.retryAfter ?? "30" },
               });
             }
             return new Response(JSON.stringify({
@@ -13324,7 +13334,7 @@ async function handleWorkerRequest(
         }
         const frame = weatherPowerMrmsFrameKey(url.searchParams.get("frame"));
         const z = Number(tile.z);
-        if (!frame || (providerProduct === "hail" && !frame.startsWith("MESH_Max_30min_")) || (rainWindow && !frame.startsWith(`MultiSensor_QPE_${rainWindow}H_Pass2_`)) || !Number.isInteger(z) || z < 0 || z > 14) {
+        if (!frame || !validWeatherPowerMrmsFrame(frame, parsedProduct.product) || !Number.isInteger(z) || z < 0 || z > 14 || Number(tile.x) >= 2 ** z || Number(tile.y) >= 2 ** z) {
           return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-frame-or-tile-invalid" }), {
             status: 400,
             headers: withCors({ "content-type": "application/json; charset=utf-8" }),
@@ -13344,6 +13354,7 @@ async function handleWorkerRequest(
                 "content-type": upstream.headers.get("content-type") || "image/png",
                 "x-omni-radar-source": "weatherpower-mrms",
                 "x-omni-radar-frame": frame,
+                ...(upstream.headers.get("Retry-After") ? { "Retry-After": upstream.headers.get("Retry-After")! } : {}),
               },
             });
           },

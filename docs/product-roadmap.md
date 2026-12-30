@@ -1,5 +1,11 @@
 # Product Roadmap
 
+WeatherPower priority (December 30): shared delivery and provider protection before
+further activation. No arbitrary daily service cutoff; cache reuse and duplicate
+coalescing must support growth. Source implementation and mock validation are
+complete for the bounded protection candidate; nationwide capacity and production activation remain unverified. See
+[provider protection](weatherpower-provider-protection.md).
+
 ## Product Position
 
 OMNIwx is an Android-first weather workstation: one trustworthy place for
@@ -744,3 +750,7 @@ On December 30, after receiving 1.1.371 / 10389, the user reported: "It's perfec
 ### December 30 continuation — dual-pol selected
 
 User chose option two (WeatherPower correlation coefficient and differential reflectivity) and is satisfied with current behavior under option one; the broader reliability/aggregate usage review is deferred, not closed. Candidate 1.1.372 / 10390 integrates N0C/N0X with provider units/colors, bounded native histories, explicit unavailable behavior and source-aware exports. Public ATX/IWA histories and decoded tile samples pass; authenticated parity, production activation and physical-device acceptance remain separate gates. Rotation remains deferred, owned ingestion stays paused, and no broader PEI implementation is authorized. See radar-operations.md and release-and-quality.md for evidence and remaining gates.
+
+### December 30 traffic audit — expansion on hold
+
+The user reopened the provider-load/scalability review before CC/ZDR activation. Production host-level analytics for the preceding 24 hours reports about 12,570 WeatherPower renderer requests, including 2,912 HTTP 429 and 3,359 HTTP 503; the current deployed version also had 174 HTTP 429. The busiest minute had about 1,738 renderer requests. These are adaptive estimates, not origin-render counts. Prioritize shared provider backpressure, retry/cooldown handling, tile request coordination, stricter miss admission and upstream telemetry before further product/cohort expansion. See [traffic audit and implementation sequence](weatherpower-traffic-audit.md). No Worker deployment or paid activation occurred.

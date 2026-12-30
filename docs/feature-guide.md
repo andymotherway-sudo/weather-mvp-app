@@ -333,4 +333,8 @@ The dark/day basemap now uses street mapping with roads, road names and neighbor
 
 ### Dual-pol radar — candidate 1.1.372 / 10390, activation pending
 
+The subsequent provider-protection source candidate keeps CC/ZDR unselectable
+until a separate activation. Existing radar playback and resolution are retained;
+interactive background polling is suspended, while native exports remain independent.
+
 Storm Scope Local adds CC (correlation coefficient, unitless) and ZDR (differential reflectivity, dB) under WeatherPower. CC describes target consistency, not forecast confidence. ZDR is a particle-shape clue, not rainfall intensity. Neither alone identifies hail or tornado debris. Legends use WeatherPower's actual colors and scale intervals, including CC up to 1.05. Native histories and exports retain scan times and source credits. No compatible fallback is offered for these two products; unavailable imagery is explicit. The app and Worker source are integrated, but the new production products and device acceptance remain pending. Existing reflectivity/base velocity and street-map acceptance are recorded separately.

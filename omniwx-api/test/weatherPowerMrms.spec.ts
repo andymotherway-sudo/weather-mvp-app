@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "../src/services/weatherPowerMrms";
+import { validWeatherPowerMrmsFrame, fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "../src/services/weatherPowerMrms";
+
+it('bounds public MRMS identities by product, calendar validity and retained time', () => {
+  const now=Date.parse('2026-12-30T12:00:00Z');
+  expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-115000','EchoTop_18',now)).toBe(true);
+  expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-115000','PrecipRate',now)).toBe(false);
+  expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20260230-115000','EchoTop_18',now)).toBe(false);
+  expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-125000','EchoTop_18',now)).toBe(false);
+  expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261228-115000','EchoTop_18',now)).toBe(false);
+});
 
 describe("WeatherPower MRMS service", () => {
   it.each(['01', '03', '06', '12', '24', '48', '72'])("requests explicit %s-hour accumulation without inventing radar cadence", async (window) => {

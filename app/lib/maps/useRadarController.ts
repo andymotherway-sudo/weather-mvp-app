@@ -312,6 +312,7 @@ export function useRadarController(args: {
   animationQuality?: AnimationQuality;
   suspendRasterTransitions?: boolean;
   playbackBlocked?: boolean;
+  networkActive?: boolean;
   playbackRate?: number;
   loopHours?: number;
   mrmsProduct?: MrmsProductId;
@@ -320,7 +321,8 @@ export function useRadarController(args: {
   const mrmsProduct = args.mrmsProduct ?? 'MergedReflectivityQCComposite';
   const animationQuality = args.animationQuality ?? 'cinematic';
   const suspendRasterTransitions = args.suspendRasterTransitions === true;
-  const playbackBlocked = args.playbackBlocked === true;
+  const networkActive = args.networkActive !== false;
+  const playbackBlocked = args.playbackBlocked === true || !networkActive;
   const playbackRate = Math.max(0.5, Math.min(2, args.playbackRate ?? 1));
   const stationMode = args.stationMode === true;
   const radarSiteId3 = args.radarSiteId3 ?? null;
@@ -416,6 +418,7 @@ export function useRadarController(args: {
     supportsLevel3Product(product);
 
   useEffect(() => {
+    if (!networkActive) return;
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -445,7 +448,7 @@ export function useRadarController(args: {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [rainViewerFetchSelected, radarEnabled]);
+  }, [networkActive, rainViewerFetchSelected, radarEnabled]);
 
   const autoMrmsHealthy = autoRadarSelected && !!mrmsFrames?.length && !mrmsError;
   const effectiveTileProvider: Exclude<RadarProviderId, 'auto'> =
@@ -481,6 +484,7 @@ export function useRadarController(args: {
    * MRMS preview frames
    * ========================================================================= */
   useEffect(() => {
+    if (!networkActive) return;
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
     let running = false;
@@ -521,12 +525,13 @@ export function useRadarController(args: {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [mrmsFetchSelected, radarEnabled, stationMode, stormMode, mrmsProduct, mrmsHistoryMinutes]);
+  }, [networkActive, mrmsFetchSelected, radarEnabled, stationMode, stormMode, mrmsProduct, mrmsHistoryMinutes]);
 
   /* =========================================================================
    * WeatherPower single-site frames
    * ========================================================================= */
   useEffect(() => {
+    if (!networkActive) return;
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
 
@@ -565,7 +570,7 @@ export function useRadarController(args: {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [level3Requested, level3Supported, radarEnabled, stationMode, radarSiteId3, product, level3HistoryMinutes]);
+  }, [networkActive, level3Requested, level3Supported, radarEnabled, stationMode, radarSiteId3, product, level3HistoryMinutes]);
 
   /* =========================================================================
    * Hyperlocal WMS image mode
@@ -714,10 +719,10 @@ export function useRadarController(args: {
   };
 
   useEffect(() => {
-    if (!usingLocalImage) return;
+    if (!usingLocalImage || !networkActive) return;
     debouncedRefreshLocal();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usingLocalImage, product, imageW, imageH, drivingIso, localImageProfile.dpr, localImageProfile.debounceMs, stormMode]);
+  }, [networkActive, usingLocalImage, product, imageW, imageH, drivingIso, localImageProfile.dpr, localImageProfile.debounceMs, stormMode]);
 
   /* =========================================================================
    * IEM unified frames
@@ -736,6 +741,7 @@ export function useRadarController(args: {
   const [iemLoading, setIemLoading] = useState(false);
 
   useEffect(() => {
+    if (!networkActive) return;
     let cancelled = false;
 
     async function run() {
@@ -794,6 +800,7 @@ export function useRadarController(args: {
   }, [
     effectiveTileProvider,
     iemSelectionKey,
+    networkActive,
     level3Error,
     level3Frames,
     level3Loading,
@@ -991,7 +998,7 @@ export function useRadarController(args: {
   useEffect(() => {
     if (!liveFrames.length) return;
 
-    if (!state.radarTime.playing) {
+    if (!state.radarTime.playing || playbackBlocked) {
       setPlayFrames(liveFrames);
       setPlayTemplates(liveTemplates);
       pendingFramesRef.current = null;
@@ -1001,7 +1008,7 @@ export function useRadarController(args: {
 
     pendingFramesRef.current = liveFrames;
     pendingTemplatesRef.current = liveTemplates;
-  }, [framesSignature, templatesSignature, liveFrames, liveTemplates, state.radarTime.playing]);
+  }, [framesSignature, templatesSignature, liveFrames, liveTemplates, state.radarTime.playing, playbackBlocked]);
 
   const effectiveFrames = playContext === playlistContextKey && playFrames.length ? playFrames : liveFrames;
   const effectiveTemplates = playContext === playlistContextKey && playTemplates.length ? playTemplates : liveTemplates;
@@ -1013,6 +1020,7 @@ export function useRadarController(args: {
   );
 
   useEffect(() => {
+    if (!networkActive) return;
     if (!radarEnabled || frameCount < 2) {
       if (!radarEnabled) autoStartedContextRef.current = null;
       return;
@@ -1042,6 +1050,7 @@ export function useRadarController(args: {
     effectiveTemplates,
     frameCount,
     playlistContextKey,
+    networkActive,
     radarEnabled,
     safeFrameIndex,
     state.radarTime.frameIndex,
@@ -1188,7 +1197,7 @@ export function useRadarController(args: {
     const warmTemplates: Array<string | null> = [];
 
     const addWarm = (index: number) => {
-      if (n <= 1) return;
+      if (n <= 1 || playbackBlocked || !state.radarTime.playing || warmTemplates.length >= 1) return;
       const tpl = effectiveTemplates[clampIndex(index, n)] ?? null;
       if (!tpl) return;
       if (outTemplates.includes(tpl)) return;
@@ -1257,6 +1266,8 @@ export function useRadarController(args: {
     usingLocalImage,
     effectiveTemplates,
     perFrameOpacities,
+    playbackBlocked,
+    state.radarTime.playing,
     xfade.from,
     xfade.to,
     animationProfile.enableTemporal3,
@@ -1382,7 +1393,7 @@ export function useRadarController(args: {
       localImageUrl ?? 'none',
     ].join('|');
 
-    if (!radarEnabled) {
+    if (!radarEnabled || !networkActive) {
       return {
         enabled: false,
         templates: [],
@@ -1425,6 +1436,7 @@ export function useRadarController(args: {
   }, [
     radarEnabled,
     radarTileMaxZ,
+    networkActive,
     product,
     usingLocalImage,
     localImageUrl,

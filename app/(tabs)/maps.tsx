@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  AppState,
   Alert,
   Linking,
   PixelRatio,
@@ -98,7 +99,8 @@ const RADAR_MODE_STORAGE_KEY = 'omniwx:maps:radarMode:v1';
 const STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v2';
 const LEGACY_STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v1';
 const STATION_PRODUCT_IDS = new Set<RadarProductId>(['N0Q', 'N0B', 'N0U', 'N0Z', 'N0S', 'EET', 'N0C', 'N0X']);
-const WEATHERPOWER_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0U', 'N0C', 'N0X']);
+// CC/ZDR stay gated until their separate production activation.
+const WEATHERPOWER_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0U']);
 type MapChromeDensity = 'comfortable' | 'compact' | 'ultraCompact';
 type MapInteractionMode = 'explore' | 'animate' | 'inspect';
 
@@ -1446,6 +1448,11 @@ export default function MapsScreen() {
   }>();
   const router = useRouter();
   const isFocused = useIsFocused();
+  const [radarAppActive, setRadarAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', value => setRadarAppActive(value === 'active'));
+    return () => subscription.remove();
+  }, []);
   const {
     active: activePlace,
     setActive: setPlaceActive,
@@ -2398,7 +2405,7 @@ export default function MapsScreen() {
     ridgeMinZoom: stationRadarMode ? 2 : 8.6,
     animationQuality: BEST_ANIMATION_QUALITY,
     suspendRasterTransitions: false,
-    // Keep the base mosaic playlist moving while optional buffered frames warm in the background.
+    networkActive: isFocused && radarAppActive,
     playbackBlocked: false,
     playbackRate,
     loopHours: effectiveRadarLoopHours,
@@ -2755,7 +2762,7 @@ export default function MapsScreen() {
         stormScopeLocalZoom && weatherPowerLevel3Mode && !weatherPowerLevel3Available
           ? item.id === 'N0Q'
             ? 'Select N0B reflectivity for WeatherPower.'
-            : 'Use IEM for this product; WeatherPower supports reflectivity, base velocity, CC and ZDR.'
+            : item.id === 'N0C' || item.id === 'N0X' ? 'WeatherPower dual-pol activation is pending.' : 'Use IEM for this product; WeatherPower currently supports reflectivity and base velocity.'
         : !stormScopeLocalZoom && item.id !== 'N0Q'
           ? stormScopeSourceMode === 'mosaic'
             ? 'Switch Storm Scope source to Local for NEXRAD products.'

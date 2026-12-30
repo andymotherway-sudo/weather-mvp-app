@@ -1,5 +1,9 @@
 # Engineering Architecture
 
+WeatherPower shared-delivery protection is a source candidate, not deployed. See
+[provider protection](weatherpower-provider-protection.md) for the named Durable
+Object cache/admission design, operational controls and capacity-test limits.
+
 ## System Shape
 
 ```text

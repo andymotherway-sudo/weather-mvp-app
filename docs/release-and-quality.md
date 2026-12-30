@@ -1,22 +1,30 @@
 # Release And Quality
 
+December 30 provider-protection release: 1.1.373 / 10391. See
+[delivery design and validation limits](weatherpower-provider-protection.md).
+Worker activation, Play upload and device acceptance are recorded separately.
+
 ## Current Candidate
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.372` |
-| Android version code | `10390` |
-| Scope | WeatherPower CC and ZDR local radar; product legends, strict quantity identity and unavailable states. Worker activation pending approval. |
+| App version | `1.1.373` |
+| Android version code | `10391` |
+| Scope | Shared WeatherPower cache and request coordination; upstream pacing/cooldowns; offscreen polling and native export protection. CC/ZDR remains disabled. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.372-10390.aab` |
-| Built | 2026-12-30 08:56:30 America/Phoenix |
-| Size | 171,807,691 bytes |
-| SHA-256 | `5D8651CC0861ECE11CEBFC7696370B32683267B619822C71D34F01A73D03292A` |
+| Handoff copy | `builds/omniwx-alpha-1.1.373-10391.aab` |
+| Built | 2026-12-30 09:40:19 America/Phoenix |
+| Size | 171,808,088 bytes |
+| SHA-256 | `23145971535663837141C28DEB8CB689D3E9421D7A8898D62541D8FAAD0C7FC3` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
+
+10391 app TypeScript, lint and 29 focused tests passed; the handbook checks passed again after the release copy update. WSL Worker TypeScript, 127 integration/service tests and 17 unit tests passed. The eight gateway tests include 1,000 concurrent requests sharing one fetch and 8,000 warmed mixed-tile reads sharing 32 initial fetches. Windows release Kotlin compilation and production Worker dry-run packaging passed. The canonical Windows build completed in 4m 25s. Fresh canonical/handoff copies match; embedded version, packaged protection copy and native export cooldown code are verified. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. These tests do not establish nationwide capacity. Worker production activation, Play upload and device acceptance remain pending.
+
+### Previous Dual-Pol Candidate
 
 10390 app TypeScript, lint and 29 focused tests pass. WSL Worker TypeScript, 118 integration/service tests and 17 unit tests pass. WSL TypeScript initially exhausted the default 2 GB heap, then passed with a 6 GB limit. Twelve public histories and four decoded tiles passed at ATX/IWA; this does not establish authenticated API parity. The canonical Windows build completed in 4m 37s. Fresh canonical/handoff AAB copies match; the embedded manifest confirms 1.1.372 / 10390 and the packaged JavaScript includes dual-pol legends, unavailable handling, the updated handbook and preserved street-map anchors. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. Production new-product activation, authenticated delivery checks, device acceptance and Play upload remain pending.
 
@@ -42,6 +50,8 @@ Hail integration is deployed with approval. Public provider histories for an exp
 
 ### Tester-Facing Notes
 
+For 10391, verify visible radar playback, pan/pinch/zoom, station/product/history switching, and foreground return after leaving Maps or backgrounding the app. Export a video while using another app; confirm complete imagery, street basemap and credits. Check that unavailable/throttled downloads give an explicit failure instead of incomplete radar. CC/ZDR stays unavailable pending separate activation.
+
 For 10390, first activate and verify the approved Worker candidate. In Storm Scope Local select WeatherPower CC and ZDR at ATX/IWA. Verify unitless CC and dB ZDR legends, 1h/2h/3h history, playback and product/station switching, attribution in map and exports, unavailable behavior and unchanged street-map gestures. CC/ZDR must not substitute reflectivity during failure.
 
 For 10389, zoom from metro view to neighborhood/street view in dark/day modes. Confirm roads/names stay visible above reflectivity and velocity, then test pinch, pan, zoom buttons, playback and export readability/credits.
@@ -50,7 +60,7 @@ Open Maps > Inspect > Storm Scope > Local. Test WeatherPower reflectivity and ba
 
 ### Store-Facing Notes
 
-Adds local radar correlation coefficient (CC) and differential reflectivity (ZDR), with product-specific colors, units, scan histories and attributed video exports. Missing scans display unavailable without substituting another radar quantity.
+Improves radar delivery by sharing cached imagery and avoiding duplicate downloads. Reduces background traffic and export retries while retaining radar detail, playback, history and source credits.
 
 ### Internal Test Focus
 

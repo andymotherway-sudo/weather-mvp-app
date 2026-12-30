@@ -1,8 +1,9 @@
+import { protectedWeatherPowerFetch, type WeatherPowerGatewayEnv } from './weatherPowerGatewayClient';
 /** Narrow WeatherPower Level III delivery; owned ingestion remains independent. */
 const BASE = 'https://weatherpower.app/wpcc-render/v1/radar';
 const ROUTE = '/v1/radar/weatherpower/level3';
 const PRODUCTS = { N0B: { units: 'dBZ', label: 'Base reflectivity' }, N0G: { units: 'kt', label: 'Base radial velocity' }, N0C: { units: '', label: 'Correlation coefficient' }, N0X: { units: 'dB', label: 'Differential reflectivity' } } as const;
-type Env = { WEATHERPOWER_API_KEY?: string };
+type Env = WeatherPowerGatewayEnv;
 type Product = keyof typeof PRODUCTS;
 type Selection = { site: string; product: Product; minutes: number };
 const pending = new Map<string, Promise<Response>>();
@@ -48,7 +49,11 @@ async function upstream(env: Env, path: string, accept: string, fetchImpl: typeo
           !['/wpcc-render/v1/radar', '/v1/radar', '/api/radar'].some(prefix => target.pathname === prefix + expectedPath)) return failure('weatherpower-invalid-redirect');
       response = await fetchImpl(target.toString(), options);
     }
-    if (!response.ok) return failure('weatherpower-upstream-unavailable', response.status === 429 ? 429 : 502);
+    if (!response.ok) {
+      const failed = failure('weatherpower-upstream-unavailable', response.status === 429 ? 429 : 502);
+      failed.headers.set('Retry-After', response.headers.get('Retry-After') ?? '30');
+      return failed;
+    }
     return await consume(response);
   } catch { return failure(controller.signal.aborted ? 'weatherpower-timeout' : 'weatherpower-invalid-response'); }
   finally { clearTimeout(timer); }
@@ -81,18 +86,20 @@ async function history(env: Env, args: Selection, fetchImpl: typeof fetch): Prom
   return (await task).clone();
 }
 
-export async function handleWeatherPowerLevel3(request: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, cache: Pick<Cache, 'match' | 'put'>, fetchImpl: typeof fetch = fetch): Promise<Response> {
+export async function handleWeatherPowerLevel3(request: Request, env: Env, ctx: Pick<ExecutionContext, 'waitUntil'>, cache: Pick<Cache, 'match' | 'put'>, fetchImpl: typeof fetch = protectedWeatherPowerFetch(env)): Promise<Response> {
   const url = new URL(request.url);
   if (request.method !== 'GET') return failure('method-not-allowed', 405);
   const args = selection(url);
   if (!args) return failure('invalid-level3-site-product-or-duration', 400);
+  if ((args.product === 'N0C' || args.product === 'N0X') && env.WEATHERPOWER_DUALPOL_ENABLED !== '1') return failure('weatherpower-product-not-enabled', 503);
   const timeline = url.pathname === `${ROUTE}/timeline`;
   const tile = new RegExp(`^${ROUTE}/tiles/(\\d+)/(\\d+)/(\\d+)\\.png$`).exec(url.pathname);
   if (!timeline && !tile) return failure('invalid-level3-route', 404);
   const key = url.searchParams.get('frame') ?? '';
   if (tile) {
     const [z, x, y] = tile.slice(1).map(Number);
-    if (frameTime(key, args.site, args.product) === null || z > 16 || x >= 2 ** z || y >= 2 ** z) return failure('invalid-level3-frame-or-tile', 400);
+    const scanTime = frameTime(key, args.site, args.product);
+    if (scanTime === null || scanTime > Date.now() + 60_000 || scanTime < Date.now() - 6 * 3600_000 || z > 16 || x >= 2 ** z || y >= 2 ** z) return failure('invalid-level3-frame-or-tile', 400);
   }
   // Versioned canonical identities exclude arbitrary query strings and hosts.
   const identity = timeline ? `history/${args.site}/${args.product}/${args.minutes}` : `tile/${args.site}/${args.product}/${key}/${tile![1]}/${tile![2]}/${tile![3]}`;

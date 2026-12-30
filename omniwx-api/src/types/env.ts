@@ -5,6 +5,10 @@ export interface OmniwxEnv {
   NOAA_NCEI_TOKEN: string;
   NASA_API_KEY: string;
   WEATHERPOWER_API_KEY?: string;
+  WEATHERPOWER_GATEWAY?: DurableObjectNamespace;
+  WEATHERPOWER_DUALPOL_ENABLED?: string;
+  WEATHERPOWER_MAX_CONCURRENT?: string;
+  WEATHERPOWER_REQUESTS_PER_SECOND?: string;
   WEATHERPOWER_PROBE_TOKEN?: string;
   WEATHERPOWER_MRMS_ENABLED?: string;
   /** Disabled until commercial approval; key must be a Worker secret. */

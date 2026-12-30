@@ -291,3 +291,12 @@ The December 30 provider catalog defines CC with empty wire units (displayed as 
 Both products reuse the 60-frame cap, 30-minute freshness limit, immutable identities, bounded caches/deadlines and neutral raster rendering. IEM fallback remains for compatible reflectivity/base velocity; CC/ZDR stay unavailable when WeatherPower fails, with no quantity substitution. Selecting IEM explicitly returns a dual-pol selection to reflectivity. Exports capture the actual source credit and quantity/units through the existing persisted job. Street basemaps, camera behavior, RainViewer fallback and paused owned ingestion are unchanged. Aggregate upstream volume remains open; edge caching does not imply one global upstream fetch.
 
 After approved activation: check ATX/IWA × N0C/N0X × 60/120/180 histories, decoded same-frame public/API PNG parity, cache repeats, wrong-product/units rejection and existing MRMS/N0B/N0G/RainViewer regression. Then verify CC/ZDR switching, history/playback, unavailable states, legends, gestures and attributed exports on device before Play promotion.
+
+### December 30 traffic audit — expansion on hold
+
+Follow-up source candidate: [shared delivery and protection](weatherpower-provider-protection.md).
+The candidate removes arbitrary daily cutoffs and combines/cache-shares requests
+before pacing cold upstream work. CC/ZDR remains off. No new production deployment
+or change to owned ingestion has occurred.
+
+The user reopened the provider-load/scalability review before CC/ZDR activation. Production host-level analytics for the preceding 24 hours reports about 12,570 WeatherPower renderer requests, including 2,912 HTTP 429 and 3,359 HTTP 503; the current deployed version also had 174 HTTP 429. The busiest minute had about 1,738 renderer requests. These are adaptive estimates, not origin-render counts. Prioritize shared provider backpressure, retry/cooldown handling, tile request coordination, stricter miss admission and upstream telemetry before further product/cohort expansion. See [traffic audit and implementation sequence](weatherpower-traffic-audit.md). No Worker deployment or paid activation occurred.

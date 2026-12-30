@@ -1,9 +1,8 @@
+import { protectedWeatherPowerFetch, type WeatherPowerGatewayEnv } from './weatherPowerGatewayClient';
 const WEATHERPOWER_SOUNDING_URL = "https://weatherpower.app/wpcc-api/v1/sounding";
 const WEATHERPOWER_TIMEOUT_MS = 12_000;
 
-export type WeatherPowerEnv = {
-  WEATHERPOWER_API_KEY?: string;
-};
+export type WeatherPowerEnv = WeatherPowerGatewayEnv;
 
 export type WeatherPowerSoundingProbe = {
   ok: boolean;
@@ -49,7 +48,7 @@ function responseShape(value: unknown): WeatherPowerSoundingProbe["responseShape
 export async function probeWeatherPowerSounding(
   env: WeatherPowerEnv,
   request: WeatherPowerSoundingRequest,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = protectedWeatherPowerFetch(env),
 ): Promise<WeatherPowerSoundingProbe> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) {
