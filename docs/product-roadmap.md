@@ -3,7 +3,7 @@
 WeatherPower priority (December 30): shared delivery and provider protection before
 further activation. No arbitrary daily service cutoff; cache reuse and duplicate
 coalescing must support growth. Source implementation and mock validation are
-complete for the bounded protection candidate; nationwide capacity and production activation remain unverified. See
+complete for the bounded protection release; production deployment and bounded radar delivery checks passed on December 30. Nationwide capacity and authenticated live gateway-counter verification remain open. See
 [provider protection](weatherpower-provider-protection.md).
 
 ## Product Position

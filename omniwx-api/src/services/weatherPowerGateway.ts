@@ -37,7 +37,7 @@ export class WeatherPowerGateway {
   private sql: SqlStorage;
   private pending = new Map<string, Promise<Response>>();
   // Injectable only in local tests; callers cannot supply a fetch implementation.
-  fetchProvider: typeof fetch = fetch;
+  fetchProvider: typeof fetch = (input, init) => fetch(input, init);
   constructor(private ctx: DurableObjectState, private env: WeatherPowerGatewayEnv) {
     this.sql = ctx.storage.sql;
     this.sql.exec('CREATE TABLE IF NOT EXISTS control (key TEXT PRIMARY KEY, value REAL NOT NULL)');
@@ -175,7 +175,10 @@ export class WeatherPowerGateway {
         this.count('upstream-status-200');return new Response(body,{headers:{'Content-Type':mime,'x-omni-provider-cache':'miss'}});
       }
       return errorResponse(502,60,'weatherpower-redirect-limit');
-    } catch {
+    } catch (error) {
+      // Never log exception text: upstream errors can include request details.
+      const failureKind=error instanceof TypeError?'type-error':error instanceof DOMException?'dom-error':'runtime-error';
+      console.info(JSON.stringify({event:'weatherpower-gateway-failure',family,kind,failureKind}));
       this.set('cooldown-until',Math.max(this.value('cooldown-until'),Date.now()+15000));this.count('upstream-network-error');
       return errorResponse(503,15,'weatherpower-unavailable');
     } finally {

@@ -18,6 +18,31 @@ async function fixture(name: string, work: (gateway: WeatherPowerGateway, state:
 }
 
 describe('shared WeatherPower delivery', () => {
+  it('does not pass the Durable Object as the global fetch receiver', async () => {
+    const stub=namespace.get(namespace.idFromName('fetch-receiver'));
+    await runInDurableObject(stub,async(_instance,state)=>{
+      let receiver: unknown;
+      const spy=vi.spyOn(globalThis,'fetch').mockImplementation(function(this: unknown) {
+        receiver=this;
+        return Promise.resolve(png());
+      });
+      try {
+        const gateway=new WeatherPowerGateway(state,{WEATHERPOWER_API_KEY:'test-only'});
+        expect((await gateway.fetch(request())).status).toBe(200);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(receiver).not.toBe(gateway);
+      } finally { spy.mockRestore(); }
+    });
+  });
+  it('uses the runtime fetch without a gateway receiver', async () => {
+    const stub=namespace.get(namespace.idFromName('runtime-fetch'));
+    await runInDurableObject(stub,async(_instance,state)=>{
+      const gateway=new WeatherPowerGateway(state,{WEATHERPOWER_API_KEY:'test-only'});
+      // Exercise native fetch binding without contacting any external host.
+      const response=await gateway.fetchProvider('data:text/plain,runtime-fetch-ok');
+      expect(await response.text()).toBe('runtime-fetch-ok');
+    });
+  });
   it('serves 1,000 overlapping clients from one upstream tile and survives reconstruction', async () => {
     await fixture('thousand-shared', async (gateway, state) => {
       const upstream = vi.fn(async () => { await new Promise(r=>setTimeout(r,20)); return png(); });

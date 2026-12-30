@@ -1,6 +1,6 @@
 # Engineering Architecture
 
-WeatherPower shared-delivery protection is a source candidate, not deployed. See
+WeatherPower shared-delivery protection was deployed with approval on December 30, 2026. See
 [provider protection](weatherpower-provider-protection.md) for the named Durable
 Object cache/admission design, operational controls and capacity-test limits.
 

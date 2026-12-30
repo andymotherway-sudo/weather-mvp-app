@@ -22,7 +22,7 @@ physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-10391 app TypeScript, lint and 29 focused tests passed; the handbook checks passed again after the release copy update. WSL Worker TypeScript, 129 integration/service tests and 17 unit tests passed. The ten gateway tests include 1,000 concurrent requests sharing one fetch and 8,000 warmed mixed-tile reads sharing 32 initial fetches. Windows release Kotlin compilation and production Worker dry-run packaging passed. The canonical Windows build completed in 4m 25s. Fresh canonical/handoff copies match; embedded version, packaged protection copy and native export cooldown code are verified. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. These tests do not establish nationwide capacity. Worker production activation, Play upload and device acceptance remain pending.
+10391 app TypeScript, lint and 29 focused tests passed; the handbook checks passed again after the release copy update. WSL Worker TypeScript, 129 integration/service tests and 17 unit tests passed. The ten gateway tests include 1,000 concurrent requests sharing one fetch and 8,000 warmed mixed-tile reads sharing 32 initial fetches. Windows release Kotlin compilation and production Worker dry-run packaging passed. The canonical Windows build completed in 4m 25s. Fresh canonical/handoff copies match; embedded version, packaged protection copy and native export cooldown code are verified. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. These tests do not establish nationwide capacity. Worker activation is recorded below; Play upload and device acceptance remain pending.
 
 10391 release follow-up: the first CI run passed app checks and gateway tests,
 but an existing marine dateline test timed out on a live boundary request. That
@@ -32,6 +32,10 @@ on every insertion. The full 129-test local Worker suite passes; one earlier
 mixed-viewer run timed out on the local host. The final CI run is checked before
 handoff. These follow-up changes affect only Worker code/tests and documentation;
 the verified Android source and 10391 AAB are unchanged.
+
+### Approved Protection Worker Deployment — December 30
+
+Production is now `6237b500-17e2-482d-a9dc-d35704b343a1`. The initial approved deployment failed the radar smoke check; a narrow native-fetch receiver fix restored delivery, with twelve gateway tests and Worker TypeScript passing. Four radar timelines, two PNG signatures, repeat edge-cache hits, RainViewer and access/product guards passed. See [deployment and recovery evidence](weatherpower-provider-protection.md#production-activation-and-recovery). Authenticated gateway counters and nationwide capacity remain unverified. No Android source changed; the signed 10391 AAB/hash above remains valid. Play upload and device acceptance remain pending. Source CI `52795363146` passed before activation; the corrective commit receives a new CI run.
 
 ### Previous Dual-Pol Candidate
 
