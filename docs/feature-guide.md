@@ -316,4 +316,4 @@ wxLearn.
 
 National radar displays history/map loading feedback in Explore, Animate and Inspect. The first MRMS frame gets a bounded opportunity to render before playback advances. Slow or missing imagery does not indicate clear conditions. Recent product histories are reused when still fresh.
 
-Hail candidate (backend activation pending): Hail size shows a 30-minute maximum radar estimate in inches, ending at the displayed frame time. It is not a ground report. A 1h/2h/3h loop is a history of these overlapping 30-minute maxima. Missing shading does not establish no hail.
+Hail (backend deployed; device acceptance pending): Hail size shows a 30-minute maximum radar estimate in inches, ending at the displayed frame time. It is not a ground report. A 1h/2h/3h loop is a history of these overlapping 30-minute maxima. Missing shading does not establish no hail.

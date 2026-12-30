@@ -6,7 +6,7 @@
 | --- | --- |
 | App version | `1.1.368` |
 | Android version code | `10386` |
-| Scope | Add radar-estimated 30-minute maximum MESH hail size with provider scale and explicit Worker window. Worker activation pending approval; candidate is not production-ready until authenticated checks pass. |
+| Scope | Add radar-estimated 30-minute maximum MESH hail size with provider scale and explicit Worker window. Worker activation approved and deployed; authenticated histories/tiles passed. Device and active-event acceptance remain pending. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff copy | `builds/omniwx-alpha-1.1.368-10386.aab` |
 | Built | 2026-12-29 19:22:09 America/Phoenix |
@@ -18,21 +18,21 @@ physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-Production Worker version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` remains deployed. All four products passed 60/120/180-minute timeline and PNG checks after its approved deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
+Production Worker version `efd91f4f-c4fa-4fe3-bdef-9d23971f1cd0` was deployed with explicit user approval from source commit `98d871f`. All five products passed 60/120/180-minute timeline and PNG checks after deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
 
 The user confirmed that 1.1.367 / 10385 works, closing the reported Tops initial-loading issue for that session. After being asked to verify export attribution and basemap readability, the user replied "looks good." Record this as user-reported export presentation acceptance; no new exported file, device model, or detailed scenario checklist was supplied. Broader playback/fallback/gesture regression remains separate. Prior commit a72f973 passed GitHub CI 52659103051.
 
-Hail integration is implemented but not deployed. Public provider histories for an explicit 30-minute accumulation returned 15/30/45 frames for 60/120/180 minutes; the default upstream hail response instead uses a 24-hour maximum. The Worker pins window=30 and rejects mismatched frame keys. Four z3 samples were valid, fully transparent PNGs; active hail pixels, authenticated provider parity and device acceptance are unverified. No new product should be called live until the Worker is approved, deployed and checked. App TypeScript, lint and 19 focused tests passed. WSL Worker type checking, 75 integration/service tests and the 17-test unit suite passed. The canonical Windows runner completed in 4m 53s; fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.368 / 10386. Jarsigner returned `jar verified` with the existing certificate/timestamp/ZIP-order warnings. CI status is reported after push.
+Hail integration is deployed with approval. Public provider histories for an explicit 30-minute accumulation returned 15/30/45 frames for 60/120/180 minutes; the default upstream hail response instead uses a 24-hour maximum. The Worker pins window=30 and rejects mismatched frame keys. Initial public samples were transparent. Post-deployment authenticated hail histories returned the correct 30-minute window and 15/30/45 frames; immutable PNGs decoded, and a same-frame public/API tile matched byte-for-byte. Four z3 production samples had 0/1/0/0 nontransparent pixels. This verifies delivery, not a meaningful active-hail event or ground-truth accuracy. Device acceptance remains pending. App TypeScript, lint and 19 focused tests passed. WSL Worker type checking, 75 integration/service tests and the 17-test unit suite passed. The canonical Windows runner completed in 4m 53s; fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.368 / 10386. Jarsigner returned `jar verified` with the existing certificate/timestamp/ZIP-order warnings. Source commit `98d871f` passed CI run `52662325635`.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Hail shows the radar-estimated maximum over the 30 minutes ending at each frame time, in inches. Verify provider imagery, attribution, export labels and history after backend activation.
+Hail shows the radar-estimated maximum over the 30 minutes ending at each frame time, in inches. Verify provider imagery, attribution, export labels and history on device. Backend delivery is validated.
 
 ### Store-Facing Notes
 
-Adds a clearly labeled 30-minute maximum hail-size estimate with provider colors and attribution. Availability requires the matching backend activation.
+Adds a clearly labeled 30-minute maximum hail-size estimate with provider colors and attribution. The matching backend is activated.
 
 ### Internal Test Focus
 
