@@ -119,3 +119,7 @@ and sorted to keep shared children in the same relative order. Separate lists
 with identical native IDs caused remounts on promotion. Reconciliation tests
 cover promotion, demotion, wraparound, and product replacement. Camera ownership
 and the existing visible/preload limits are unchanged.
+
+### MRMS initial rendering
+
+The controller holds initial MRMS playback for native map-wide full-render completion, bounded at 12 seconds. The callback never writes the camera and does not certify coverage or successful tiles. Late callbacks from another product context are ignored. A stalled render releases playback but retains loading feedback. Timeline requests coalesce by product/duration/freshness policy and retain at most 12 recent histories; fetch and body reading have a 20-second abort deadline.

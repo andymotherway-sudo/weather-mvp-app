@@ -36,9 +36,29 @@ type MrmsTimelineResponse = {
     }>;
 };
 
-let cachedFrame: MrmsRadarFrame[] | null = null;
-let cachedExpiresAt = 0;
-let cachedProduct = '';
+const historyCache = new Map<string, { frames: MrmsRadarFrame[]; expiresAt: number }>();
+const pendingHistory = new Map<string, Promise<MrmsRadarFrame[]>>();
+type HistoryArgs = { product?: string; minutes?: number; ttlMs?: number; staleAfterMs?: number };
+
+export async function fetchMrmsFrames(args?: HistoryArgs): Promise<MrmsRadarFrame[]> {
+  const product = (args?.product || 'MergedReflectivityQCComposite').trim();
+  const minutes = [60, 120, 180].includes(args?.minutes ?? 60) ? (args?.minutes ?? 60) : 60;
+  const ttlMs = Math.max(10_000, args?.ttlMs ?? 60_000);
+  const staleAfterMs = Math.max(5 * 60_000, args?.staleAfterMs ?? DEFAULT_MRMS_STALE_AFTER_MS);
+  const key = [product, minutes, ttlMs, staleAfterMs].join(':');
+  const cached = historyCache.get(key);
+  if (cached && Date.now() < cached.expiresAt && Date.now() - Date.parse(cached.frames[cached.frames.length - 1].iso) <= staleAfterMs) return cached.frames;
+  const existing = pendingHistory.get(key);
+  if (existing) return existing;
+  const request = loadMrmsFrames({ product, minutes, staleAfterMs }).then(frames => {
+    historyCache.delete(key);
+    historyCache.set(key, { frames, expiresAt: Date.now() + ttlMs });
+    while (historyCache.size > 12) historyCache.delete(historyCache.keys().next().value!);
+    return frames;
+  }).finally(() => pendingHistory.delete(key));
+  pendingHistory.set(key, request);
+  return request;
+}
 
 function buildMrmsTileTemplate(product: string, frame?: string | null) {
   const params = new URLSearchParams();
@@ -72,24 +92,28 @@ function normalizeMrmsUtcIso(value: unknown) {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-export async function fetchMrmsFrames(args?: { product?: string; minutes?: number; ttlMs?: number; staleAfterMs?: number }): Promise<MrmsRadarFrame[]> {
+async function loadMrmsFrames(args?: HistoryArgs): Promise<MrmsRadarFrame[]> {
   const product = (args?.product || 'MergedReflectivityQCComposite').trim();
   const minutes = [60, 120, 180].includes(args?.minutes ?? 60) ? (args?.minutes ?? 60) : 60;
-  const requestKey = `${product}:${minutes}`;
-  const ttlMs = Math.max(10_000, args?.ttlMs ?? 60_000);
+
   const staleAfterMs = Math.max(5 * 60_000, args?.staleAfterMs ?? DEFAULT_MRMS_STALE_AFTER_MS);
   const now = Date.now();
 
-  if (cachedFrame && cachedProduct === requestKey && now < cachedExpiresAt) {
-    return cachedFrame;
-  }
 
   const u = new URL(`${API_BASE}/v1/radar/mrms/timeline`);
   u.searchParams.set('product', product);
   u.searchParams.set('minutes', String(minutes));
 
-  const res = await fetch(u.toString());
-  const text = await res.text();
+  const abort = new AbortController();
+  const timeout = setTimeout(() => abort.abort(), 20_000);
+  let res: Response;
+  let text: string;
+  try {
+    res = await fetch(u.toString(), { signal: abort.signal });
+    text = await res.text();
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!res.ok) {
     throw new Error(`MRMS timeline failed: ${res.status}${text ? ` ${text.slice(0, 180)}` : ''}`);
   }
@@ -142,8 +166,5 @@ export async function fetchMrmsFrames(args?: { product?: string; minutes?: numbe
     throw new Error('MRMS timeline missing a valid frame');
   }
 
-  cachedProduct = requestKey;
-  cachedFrame = bestQualityFrames.slice(-45);
-  cachedExpiresAt = now + ttlMs;
-  return cachedFrame;
+  return bestQualityFrames.slice(-45);
 }

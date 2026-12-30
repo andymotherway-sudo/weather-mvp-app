@@ -46,8 +46,7 @@ allowing the same native source ID to be removed/recreated on promotion.
 React reconciliation tests reproduce that remount. The new shared source list
 deduplicates URLs and keeps their relative order stable; promotion changes
 opacity without unmounting. Existing frame limits, camera behavior, and provider
-selection remain intact. This fixes a demonstrated lifecycle defect; whether it
-fully resolves the user's blank display remains pending device verification.
+selection remain intact. The user subsequently confirmed that Tops displayed again, while reporting slow loading. This is user-reported acceptance of the blank-display fix, not full lifecycle/device validation.
 
 
 WeatherPower is a paid external radar provider. Phase 1 validated a
@@ -188,3 +187,7 @@ Keep the current run identifier, timestamps, source status, artifact samples,
 and cost snapshot with the release or operational change that enables a path.
 Do not claim radar production readiness from a build, a single HTTP response, or
 a screenshot alone.
+
+### Initial-load follow-up (1.1.367 / 10385)
+
+A desktop probe measured 1,044 ms for the Echo tops history (15 frames) and 2,152 ms for one z4/x2/y6 PNG (8,558 bytes), both HTTP 200. Playback previously advanced after as little as 350 ms. The app now holds the initial MRMS frame until MapLibre reports a fully rendered map frame, with a 12-second maximum hold. Loading feedback remains visible if that limit is reached. This signal is map-wide and does not establish tile success or meteorological coverage. Histories retain the existing freshness checks, use a bounded 12-entry product/duration/policy cache, coalesce concurrent identical requests, and abort timeline fetch/body reading after 20 seconds. Worker caches, secrets, routes and paused ingestion are unchanged. Device timing validation is pending.

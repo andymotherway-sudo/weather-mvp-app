@@ -4,6 +4,7 @@ import { Dimensions, PixelRatio } from 'react-native';
 import type { RadarOverlay, Region } from '../../../components/maps/MapRenderer';
 import { fetchLevel3Frames, supportsLevel3Product, type Level3RadarFrame } from './radar/providers/level3';
 import { fetchMrmsFrames, type MrmsRadarFrame } from './radar/providers/mrms';
+import { useInitialRadarRender } from './radar/useInitialRadarRender';
 import { createRainViewerProvider } from './radar/providers/rainviewer';
 import { fetchRadarBackendStatus, type RadarBackendStatus } from './radar/providers/status';
 import type { RadarFrame } from './radar/providers/types';
@@ -1029,6 +1030,9 @@ export function useRadarController(args: {
 
   const frameCount = effectiveFrames.length;
   const safeFrameIndex = clampIndex(state.radarTime.frameIndex, frameCount);
+  const initialRender = useInitialRadarRender(
+    radarEnabled && mrmsSelected && frameCount > 0 ? playlistContextKey : null,
+  );
 
   useEffect(() => {
     if (!radarEnabled || frameCount < 2) {
@@ -1297,7 +1301,7 @@ export function useRadarController(args: {
     if (!radarEnabled) return;
     if (!state.radarTime.playing) return;
     if (frameCount < 2) return;
-    if (playbackBlocked) return;
+    if (playbackBlocked || initialRender.holdPlayback) return;
 
     const atEnd = safeFrameIndex >= frameCount - 1;
     const advanceKey = `${playlistContextKey}|${frameCount}`;
@@ -1350,6 +1354,7 @@ export function useRadarController(args: {
     effectiveTemplates,
     frameCount,
     playbackBlocked,
+    initialRender.holdPlayback,
     playlistContextKey,
     playbackRate,
     animationProfile.dwellMs,
@@ -1502,6 +1507,7 @@ export function useRadarController(args: {
   ]);
 
   return {
+    initialRender,
     radar: radarOverlay,
     uiFrames: effectiveFrames,
     uiTemplates: effectiveTemplates,

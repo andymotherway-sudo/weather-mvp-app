@@ -42,6 +42,7 @@ export type MapRendererProps = {
   radarBehaviorZoom?: number | null;
   regionEventMode?: 'continuous' | 'settled';
   onRegionChangeComplete: (r: Region, meta?: { isUserInteraction: boolean }) => void;
+  onMapRendered?: () => void;
   onZoomChange?: (zoom: number) => void;
   onPanDrag?: () => void;
   radar: RadarOverlay;
@@ -604,6 +605,7 @@ export function MapRenderer(props: MapRendererProps) {
         onRegionWillChange={handleRegionWillChange}
         onRegionDidChange={handleRegionDidChange}
         onPress={onMapPress}
+        onDidFinishRenderingFrameFully={radar.enabled ? props.onMapRendered : undefined}
         onDidFinishLoadingMap={markMapLoaded}
         onDidFailLoadingMap={retryInitialMapLoad}
       >

@@ -4309,6 +4309,13 @@ export default function MapsScreen() {
   const showFireDetailPanel = fireInteractionEnabled && (wildfireDetailLoading || selectedWildfire != null || showRestrictionDetail);
   const showAviationPanel = state.viewId === 'aviation' && aviationOverlayEnabled;
   const animationViewportRegion = animationRecordRegion ?? effectiveRegion;
+  const radarLoadMessage = !radarViewActive || stormScopeActive || wideRadarProvider === 'rainviewer' ? null
+    : radarCtl.mrmsLoading && !radarCtl.mrmsFrameCount
+      ? 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' history…'
+      : activeRadarProvider === 'mrms' && radarCtl.initialRender.waiting
+        ? radarCtl.initialRender.slow ? 'Map imagery is taking longer to load. Missing imagery does not mean clear conditions.' : 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' map imagery…'
+        : activeRadarProvider === 'mrms' && radarCtl.mrmsError ? 'National radar unavailable. Try Backup.' : null;
+
   const animationFrameSource = activeAnimationKind === 'radar' ? uiFrames : satellitePlaybackFrames;
   const animationCompositorFrames = useMemo(
     () =>
@@ -4863,6 +4870,7 @@ export default function MapsScreen() {
             }
             mapStyle={baseMapStyle}
             radarBehaviorZoom={radarBehaviorZoom}
+            onMapRendered={radarCtl.initialRender.onMapRendered}
               boundaryReliefTone={boundaryReliefTone}
             cameraRef={mapCameraRef}
             onZoomChange={trackLiveMapZoom}
@@ -6267,10 +6275,11 @@ export default function MapsScreen() {
           </View>
         ) : (
           <View pointerEvents="box-none" style={styles.topChrome}>
-            {weatherPowerMrmsActive && !showRadarInspector ? (
+            {(weatherPowerMrmsActive || radarLoadMessage) && !showRadarInspector ? (
               <View pointerEvents="none" style={styles.radarSourceAttributionWrap}>
                 <Glass style={styles.astroLegendCard}>
-                  <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text>
+                  {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                  {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
                 </Glass>
               </View>
             ) : null}
@@ -6303,9 +6312,10 @@ export default function MapsScreen() {
 
         {!animationRecordMode && showRadarInspector ? (
           <View style={[styles.legendWrap, styles.topLegendWrap]}>
-            {weatherPowerMrmsActive ? (
+            {weatherPowerMrmsActive || radarLoadMessage ? (
               <Glass style={styles.astroLegendCard}>
-                <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text>
+                {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
               </Glass>
             ) : null}
             {stormScopeActive ? (

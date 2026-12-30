@@ -88,3 +88,35 @@ test('product replacement removes old sources and active entries override duplic
   assert.ok(!container.children.some(child => child.props.id === `radar-src-${radarTemplateKey('A')}`));
   render(null);
 });
+
+test('initial render holds playback, ignores previous products, and bounds the wait', () => {
+  const hookSource = fs.readFileSync(new URL('../app/lib/maps/radar/useInitialRadarRender.ts', import.meta.url), 'utf8');
+  const hookCode = ts.transpileModule(hookSource, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS } }).outputText;
+  const hookExports = {}, timers = new Map();
+  let id = 0, result;
+  vm.runInNewContext(hookCode, { exports: hookExports, require: () => React,
+    setTimeout: fn => { timers.set(++id, fn); return id; }, clearTimeout: key => timers.delete(key) });
+  function Probe({ context }) { result = hookExports.useInitialRadarRender(context); return null; }
+  const render = renderRoot();
+  const update = context => { render(React.createElement(Probe, { context })); render(React.createElement(Probe, { context })); };
+  update('tops');
+  assert.equal(result.holdPlayback, true);
+  const oldCompletion = result.onMapRendered;
+  result.onMapRendered(); update('tops');
+  assert.equal(result.waiting, false);
+  update('rain'); oldCompletion(); update('rain');
+  assert.equal(result.holdPlayback, true);
+  for (const timer of timers.values()) timer();
+  update('rain');
+  assert.equal(result.holdPlayback, false);
+  assert.equal(result.slow, true);
+  assert.equal(result.waiting, true);
+  result.onMapRendered(); update('rain');
+  assert.equal(result.slow, false);
+  update(null);
+  assert.equal(result.waiting, false);
+  assert.equal(timers.size, 0);
+  update('rain');
+  assert.equal(result.holdPlayback, true);
+  render(null);
+});

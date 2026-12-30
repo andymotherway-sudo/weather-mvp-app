@@ -49,11 +49,11 @@ test('provider legend positions colors by numeric value rather than equal bins',
   assert.match(rendered.props.accessibilityLabel, /Data: WeatherPower/);
 });
 
-function client(fetch) {
+function client(fetch, globals = {}) {
   const source = fs.readFileSync(new URL('../app/lib/maps/radar/providers/mrms.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
-  vm.runInNewContext(compiled, { exports, require: () => ({ API_BASE: 'https://worker.test' }), fetch, URL, URLSearchParams, Date });
+  vm.runInNewContext(compiled, { exports, require: () => ({ API_BASE: 'https://worker.test' }), fetch, URL, URLSearchParams, Date, AbortController, setTimeout, clearTimeout, ...globals });
   return exports.fetchMrmsFrames;
 }
 
@@ -74,6 +74,7 @@ test('history cache separates durations and products, preserves times, and caps 
   assert.equal(calls.length, 1);
   await fetchFrames({ product: 'PrecipRate', minutes: 60 });
   await fetchFrames({ product: 'EchoTop_18', minutes: 60 });
+  await fetchFrames({ product: 'PrecipRate', minutes: 180 });
   assert.equal(calls.length, 3);
   assert.equal(calls[0].searchParams.get('minutes'), '180');
   assert.equal(calls[1].searchParams.get('minutes'), '60');
@@ -100,4 +101,57 @@ test('native export receives source attribution captured for the selected frames
   assert.equal(calls[0].attribution, 'Data: WeatherPower');
   assert.equal(calls[0].productLabel, 'Composite reflectivity');
   assert.equal(calls[1].attribution, '');
+});
+
+test('concurrent history loads coalesce and failures allow a retry', async () => {
+  let calls = 0, release;
+  const fetchFrames = client(async () => {
+    calls++;
+    await new Promise(resolve => { release = resolve; });
+    return { ok: calls !== 1, status: 503, text: async () => JSON.stringify({ ok: true, frames: [{ frame: 'now', validTime: new Date().toISOString() }] }) };
+  });
+  const first = fetchFrames({ product: 'EchoTop_18' });
+  const second = fetchFrames({ product: 'EchoTop_18' });
+  assert.equal(calls, 1);
+  release();
+  const failures = await Promise.allSettled([first, second]);
+  assert.ok(failures.every(result => result.status === 'rejected'));
+  const retry = fetchFrames({ product: 'EchoTop_18' });
+  assert.equal(calls, 2);
+  release();
+  assert.equal((await retry).length, 1);
+});
+
+test('timeline deadline aborts a stalled body and clears its timer', async () => {
+  let expire, cleared = false, signal;
+  const fetchFrames = client(async (_url, options) => {
+    signal = options.signal;
+    return { ok: true, text: () => new Promise((_resolve, reject) => { if (signal.aborted) reject(new Error('aborted')); else signal.addEventListener('abort', () => reject(new Error('aborted'))); }) };
+  }, { setTimeout: (fn, delay) => { assert.equal(delay, 20_000); expire = fn; return 1; }, clearTimeout: () => { cleared = true; } });
+  const request = fetchFrames();
+  await Promise.resolve();
+  expire();
+  await assert.rejects(request, /aborted/);
+  assert.equal(signal.aborted, true);
+  assert.equal(cleared, true);
+});
+
+test('history cache expires, rechecks freshness, and evicts beyond twelve entries', async () => {
+  let now = Date.now(), calls = 0;
+  const scan = now;
+  class Clock extends Date { static now() { return now; } }
+  const fetchFrames = client(async () => {
+    calls++;
+    return { ok: true, text: async () => JSON.stringify({ ok: true, frames: [{ frame: 'scan', validTime: new Date(scan).toISOString() }] }) };
+  }, { Date: Clock });
+  await fetchFrames({ product: 'EchoTop_18' });
+  now += 60_001;
+  await fetchFrames({ product: 'EchoTop_18' });
+  assert.equal(calls, 2);
+  for (let i = 0; i < 12; i++) await fetchFrames({ product: `test-${i}` });
+  await fetchFrames({ product: 'EchoTop_18' });
+  assert.equal(calls, 15);
+  await fetchFrames({ product: 'PrecipRate', staleAfterMs: 300_000, ttlMs: 600_000 });
+  now = scan + 300_001;
+  await assert.rejects(fetchFrames({ product: 'PrecipRate', staleAfterMs: 300_000, ttlMs: 600_000 }), /stale/);
 });

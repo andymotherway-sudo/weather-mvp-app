@@ -314,3 +314,5 @@ related-topic references, and this guide together.
 On first launch, OMNIwx offers to open Explore OMNIwx. Choosing **Not now**
 keeps the app usable immediately; the handbook remains available through
 wxLearn.
+
+National radar displays history/map loading feedback in Explore, Animate and Inspect. The first MRMS frame gets a bounded opportunity to render before playback advances. Slow or missing imagery does not indicate clear conditions. Recent product histories are reused when still fresh.
