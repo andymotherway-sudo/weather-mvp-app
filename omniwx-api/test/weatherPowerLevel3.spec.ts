@@ -4,7 +4,7 @@ const env={WEATHERPOWER_API_KEY:'test-only'};
 function fixture(site='ATX',product='N0B',age=5) {
  const time=new Date(Math.floor((Date.now()-age*60000)/1000)*1000);
  const key=`${site}_${product}_${time.toISOString().slice(0,19).replace(/[-T:]/g,'_')}`;
- return {site,product,units:product==='N0G'?'kt':'dBZ',frames:[{key,valid:time.toISOString()}]};
+ return {site,product,units:product==='N0G'?'kt':product==='N0C'?'':product==='N0X'?'dB':'dBZ',frames:[{key,valid:time.toISOString()}]};
 }
 function setup() {
  const entries=new Map<string,Response>();const waits:Promise<unknown>[]=[];
@@ -14,6 +14,24 @@ function setup() {
  return {call,cache,ctx,waits};
 }
 describe('WeatherPower Level III delivery',()=>{
+ it.each(['N0C','N0X'])('rejects cross-product tiles and wrong units for %s',async product=>{
+  const {call}=setup();const fetcher=vi.fn();const frame=fixture('ATX',product).frames[0].key;
+  const wrongProduct=product==='N0C'?'N0X':'N0C';
+  expect((await call(`site=ATX&product=${wrongProduct}&frame=${frame}`,fetcher,'tiles/7/20/44.png')).status).toBe(400);
+  expect(fetcher).not.toHaveBeenCalled();
+  const body=fixture('ATX',product);body.units=product==='N0C'?'%':'dBZ';
+  expect((await call(`site=ATX&product=${product}`,(async()=>new Response(JSON.stringify(body))) as typeof fetch)).status).toBe(502);
+ });
+ it.each(['N0C','N0X'])('serves and caches immutable %s PNG tiles',async product=>{
+  const {call,waits}=setup();const frame=fixture('ATX',product).frames[0].key;
+  const png=new Uint8Array([137,80,78,71,13,10,26,10,0]);
+  const fetcher=vi.fn(async()=>new Response(png,{headers:{'content-type':'image/png'}}));
+  const query=`site=ATX&product=${product}&frame=${frame}`;
+  const first=await call(query,fetcher as typeof fetch,'tiles/7/20/44.png');expect(first.status).toBe(200);
+  expect(first.headers.get('x-omni-attribution')).toBe('Data: WeatherPower');
+  await Promise.all(waits);const cached=await call(query,fetcher as typeof fetch,'tiles/7/20/44.png');
+  expect(cached.headers.get('x-omni-cache-hit')).toBe('1');expect(fetcher).toHaveBeenCalledTimes(1);
+ });
  it('only forwards credentials across provider-owned matching-path redirects',async()=>{
   const {call}=setup();const fetcher=vi.fn().mockResolvedValueOnce(new Response(null,{status:302,headers:{location:'https://render.weatherpower.app/v1/radar/history?site=ATX&product=N0B&minutes=60'}})).mockResolvedValueOnce(new Response(JSON.stringify(fixture())));
   expect((await call(undefined,fetcher)).status).toBe(200);expect(fetcher).toHaveBeenCalledTimes(2);
@@ -34,7 +52,7 @@ describe('WeatherPower Level III delivery',()=>{
   } finally {vi.useRealTimers();}
  });
 
- it.each(['N0B','N0G'])('retains %s scan identity, native time, units and attribution',async product=>{
+ it.each(['N0B','N0G','N0C','N0X'])('retains %s scan identity, native time, units and attribution',async product=>{
   const {call}=setup();const body=fixture('ATX',product);
   const fetcher=vi.fn(async()=>new Response(JSON.stringify(body)));
   const res=await call(`site=KATX&product=${product}&minutes=60`,fetcher as typeof fetch);

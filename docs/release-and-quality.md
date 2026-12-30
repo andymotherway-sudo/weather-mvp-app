@@ -4,21 +4,25 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.371` |
-| Android version code | `10389` |
-| Scope | Street basemap in dark/day modes, roads and labels above live radar, matching street basemap in MP4 exports. |
+| App version | `1.1.372` |
+| Android version code | `10390` |
+| Scope | WeatherPower CC and ZDR local radar; product legends, strict quantity identity and unavailable states. Worker activation pending approval. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.371-10389.aab` |
-| Built | 2026-12-30 08:08:49 America/Phoenix |
-| Size | 171,805,550 bytes |
-| SHA-256 | `4DBBCC27DF368C0B7267505921AE5392315A2D47508FE7B6542CBC1EB3015636` |
+| Handoff copy | `builds/omniwx-alpha-1.1.372-10390.aab` |
+| Built | 2026-12-30 08:56:30 America/Phoenix |
+| Size | 171,807,691 bytes |
+| SHA-256 | `5D8651CC0861ECE11CEBFC7696370B32683267B619822C71D34F01A73D03292A` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-10389 app TypeScript, lint and 27 focused tests pass, including stable radar sources retaining their road-layer insertion anchor. Both MapTiler street style variants returned successfully with the expected anchor. A Mesa-area dark street raster returned a valid 512×512 PNG and was visually inspected for road names and building detail. The canonical Windows build completed in 4m 7s. Fresh canonical/handoff AAB copies match; the embedded manifest confirms 1.1.371 / 10389 and the JavaScript contains the street style and road insertion anchor. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. No Worker deployment or Play upload is included. Street-map device/export acceptance remains pending.
+10390 app TypeScript, lint and 29 focused tests pass. WSL Worker TypeScript, 118 integration/service tests and 17 unit tests pass. WSL TypeScript initially exhausted the default 2 GB heap, then passed with a 6 GB limit. Twelve public histories and four decoded tiles passed at ATX/IWA; this does not establish authenticated API parity. The canonical Windows build completed in 4m 37s. Fresh canonical/handoff AAB copies match; the embedded manifest confirms 1.1.372 / 10390 and the packaged JavaScript includes dual-pol legends, unavailable handling, the updated handbook and preserved street-map anchors. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. Production new-product activation, authenticated delivery checks, device acceptance and Play upload remain pending.
+
+### Previous Street-Map Candidate
+
+10389 app TypeScript, lint and 27 focused tests pass, including stable radar sources retaining their road-layer insertion anchor. Both MapTiler street style variants returned successfully with the expected anchor. A Mesa-area dark street raster returned a valid 512×512 PNG and was visually inspected for road names and building detail. The canonical Windows build completed in 4m 7s. Fresh canonical/handoff AAB copies match; the embedded manifest confirms 1.1.371 / 10389 and the JavaScript contains the street style and road insertion anchor. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. No Worker deployment or Play upload is included. Street-map presentation is accepted by the user for the December 30 session; see the acceptance record below.
 
 ### Previous Single-Site Candidate
 
@@ -38,13 +42,15 @@ Hail integration is deployed with approval. Public provider histories for an exp
 
 ### Tester-Facing Notes
 
+For 10390, first activate and verify the approved Worker candidate. In Storm Scope Local select WeatherPower CC and ZDR at ATX/IWA. Verify unitless CC and dB ZDR legends, 1h/2h/3h history, playback and product/station switching, attribution in map and exports, unavailable behavior and unchanged street-map gestures. CC/ZDR must not substitute reflectivity during failure.
+
 For 10389, zoom from metro view to neighborhood/street view in dark/day modes. Confirm roads/names stay visible above reflectivity and velocity, then test pinch, pan, zoom buttons, playback and export readability/credits.
 
 Open Maps > Inspect > Storm Scope > Local. Test WeatherPower reflectivity and base radial velocity at ATX/IWA; switch stations/products during playback. Check 1h/2h/3h histories, signed knot legend, loading/unavailable states and IEM fallback. Verify pan/pinch/zoom and video attribution/units. This exact build requires device acceptance.
 
 ### Store-Facing Notes
 
-Adds detailed street basemaps with roads and labels above live radar. Zoom in for neighborhood context; exported videos now use the matching dark street map.
+Adds local radar correlation coefficient (CC) and differential reflectivity (ZDR), with product-specific colors, units, scan histories and attributed video exports. Missing scans display unavailable without substituting another radar quantity.
 
 ### Internal Test Focus
 
@@ -282,3 +288,7 @@ The current signed Android candidate remains 1.1.369 / 10387; it does not includ
 ### Local Radar Session Acceptance — December 30
 
 The user reported local radar works and resolution looks good on December 30. Screenshots show KIWA/Phoenix WeatherPower base velocity (6 minutes old) and reflectivity (2 minutes old), with attribution. Record this as session acceptance of local imagery; the installed version is inferred from the release sequence, not independently visible. History, fallback, export and full gesture scenarios remain separate checks.
+
+### Street-map acceptance — December 30
+
+On December 30, after receiving 1.1.371 / 10389, the user reported: "It's perfect. Everything checks out." Close the street-basemap/device presentation acceptance item as user-reported session acceptance, including the requested street-detail and road-label checks. This follows the successful KIWA local reflectivity/velocity screenshots. No new detailed test checklist or installed-version capture was supplied; do not infer a Play upload, a multi-device/network soak, or acceptance of unrelated products.

@@ -97,8 +97,8 @@ const NWS_HEATRISK_RENDERING_RULE = JSON.stringify({ rasterFunction: 'heatrisk.r
 const RADAR_MODE_STORAGE_KEY = 'omniwx:maps:radarMode:v1';
 const STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v2';
 const LEGACY_STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v1';
-const STATION_PRODUCT_IDS = new Set<RadarProductId>(['N0Q', 'N0B', 'N0U', 'N0Z', 'N0S', 'EET']);
-const WEATHERPOWER_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0U']);
+const STATION_PRODUCT_IDS = new Set<RadarProductId>(['N0Q', 'N0B', 'N0U', 'N0Z', 'N0S', 'EET', 'N0C', 'N0X']);
+const WEATHERPOWER_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0U', 'N0C', 'N0X']);
 type MapChromeDensity = 'comfortable' | 'compact' | 'ultraCompact';
 type MapInteractionMode = 'explore' | 'animate' | 'inspect';
 
@@ -2440,7 +2440,7 @@ export default function MapsScreen() {
   const weatherPowerLevel3Active = radarCtl.usingLevel3 && !!radarCtl.debug?.activeFrameTemplate?.includes('/v1/radar/weatherpower/level3/tiles/');
   const weatherPowerActive = weatherPowerMrmsActive || weatherPowerLevel3Active;
   const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct)
-    : weatherPowerLevel3Active ? getWeatherPowerLevel3Scale(product === 'N0U' ? 'N0G' : product) : null;
+    : weatherPowerLevel3Active || (stationRadarMode && effectiveRadarProvider === 'level3' && (product === 'N0C' || product === 'N0X')) ? getWeatherPowerLevel3Scale(product === 'N0U' ? 'N0G' : product) : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
   const wideRadarLegendLeft = showingSelectedMrmsProduct
@@ -2612,6 +2612,8 @@ export default function MapsScreen() {
     uiTemplates,
   ]);
 
+  const dualPolSelected = product === 'N0C' || product === 'N0X';
+  const localFallbackMessage = dualPolSelected ? 'No compatible fallback for this product' : 'IEM fallback when available';
   const weatherPowerLevel3Requested = stormScopeLocalZoom && stormScopeLocalProvider === 'level3';
   const weatherPowerLevel3ProductSupported = WEATHERPOWER_LEVEL3_PRODUCT_IDS.has(product);
   const stationProductLoading =
@@ -2640,7 +2642,7 @@ export default function MapsScreen() {
           : weatherPowerLevel3Requested && !weatherPowerLevel3ProductSupported
             ? 'WeatherPower product unsupported; using IEM fallback'
           : weatherPowerLevel3Requested && radarCtl.level3Error
-            ? 'WeatherPower unavailable; using IEM fallback'
+            ? `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}`
           : radarCtl.usingLocalImage && (product === 'N0Q' || product === 'N0B' || product === 'N0Z')
             ? 'live local NEXRAD image'
           : stationProductLatestOnly
@@ -2653,8 +2655,8 @@ export default function MapsScreen() {
 
   const stormScopeHealthLine = weatherPowerLevel3Requested
     ? weatherPowerLevel3Active ? `${weatherPowerLevel3FrameCount} native scans · Data: WeatherPower`
-      : radarCtl.level3Loading ? 'Loading WeatherPower scans; IEM fallback when available'
-      : radarCtl.level3Error ? 'WeatherPower unavailable; IEM fallback when available' : null
+      : radarCtl.level3Loading ? `Loading WeatherPower scans; ${localFallbackMessage.toLowerCase()}`
+      : radarCtl.level3Error ? `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}` : null
     : null;
 
   const stormScopeMode: 'mosaic' | 'local' = stormScopeLocalZoom ? 'local' : 'mosaic';
@@ -2729,7 +2731,7 @@ export default function MapsScreen() {
         stormScopeLocalZoom && weatherPowerLevel3Mode
           ? weatherPowerLevel3Available
           : stormScopeLocalZoom
-            ? item.enabled
+            ? item.enabled && item.id !== 'N0C' && item.id !== 'N0X'
           : item.id === 'N0Q';
       const active = stormScopeLocalZoom
         ? displayedStationProduct === item.id
@@ -2737,7 +2739,7 @@ export default function MapsScreen() {
       const isAnimatedReflectivity = item.id === 'N0Q' || item.id === 'N0B';
       const readyLabel =
         weatherPowerLevel3Available
-          ? item.id === 'N0U' ? 'WeatherPower N0G · radial velocity in knots' : 'WeatherPower N0B · reflectivity in dBZ'
+          ? item.id === 'N0U' ? 'WeatherPower N0G · radial velocity in knots' : item.id === 'N0C' ? 'WeatherPower N0C · unitless target consistency' : item.id === 'N0X' ? 'WeatherPower N0X · differential reflectivity in dB' : 'WeatherPower N0B · reflectivity in dBZ'
         : item.id === 'N0U'
           ? 'Upstream animated velocity when available'
           : item.id === 'N0Z'
@@ -2753,11 +2755,13 @@ export default function MapsScreen() {
         stormScopeLocalZoom && weatherPowerLevel3Mode && !weatherPowerLevel3Available
           ? item.id === 'N0Q'
             ? 'Select N0B reflectivity for WeatherPower.'
-            : 'Use IEM for this product; WeatherPower currently supports reflectivity and base velocity.'
+            : 'Use IEM for this product; WeatherPower supports reflectivity, base velocity, CC and ZDR.'
         : !stormScopeLocalZoom && item.id !== 'N0Q'
           ? stormScopeSourceMode === 'mosaic'
             ? 'Switch Storm Scope source to Local for NEXRAD products.'
             : 'Zoom closer or switch Storm Scope source to Local.'
+          : stormScopeLocalProvider === 'iem' && (item.id === 'N0C' || item.id === 'N0X')
+            ? 'Select WeatherPower for the validated dual-pol colors and units.'
           : !item.enabled
             ? LIGHTNING_UNSUPPORTED_REASON
             : null;
@@ -2836,6 +2840,10 @@ export default function MapsScreen() {
       active: stormScopeLocalProvider === 'iem',
       onPress: () => {
         setStormScopeLocalProvider('iem');
+        if (stationProduct === 'N0C' || stationProduct === 'N0X') {
+          setPendingStationProduct(null);
+          setStationProduct('N0B');
+        }
         setStormScopeSourceMode('local');
       },
     },
@@ -4200,7 +4208,7 @@ export default function MapsScreen() {
     if (stationRadarMode) {
       if (weatherPowerLevel3Requested) {
         if (radarCtl.level3Loading) return 'Refreshing WeatherPower scans';
-        if (radarCtl.level3Error) return 'WeatherPower unavailable; IEM fallback';
+        if (radarCtl.level3Error) return `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}`;
         if (weatherPowerLevel3FrameCount > 1) return `${weatherPowerLevel3FrameCount} frames / WeatherPower`;
         if (weatherPowerLevel3FrameCount === 1) return 'Latest WeatherPower scan only';
         return 'Loading WeatherPower scans';
@@ -4252,6 +4260,7 @@ export default function MapsScreen() {
     radarCtl.level3Error,
     radarCtl.level3Loading,
     weatherPowerLevel3FrameCount,
+    localFallbackMessage,
     stationProductLatestOnly,
     stationRadarMode,
     wideRadarProvider,
@@ -4316,7 +4325,7 @@ export default function MapsScreen() {
     ? radarCtl.level3Loading && !weatherPowerLevel3Active ? 'Loading WeatherPower station scans…'
       : weatherPowerLevel3Active && radarCtl.initialRender.waiting
         ? radarCtl.initialRender.slow ? 'Map imagery is taking longer to load. Missing imagery does not mean clear conditions.' : 'Loading station map imagery…'
-        : radarCtl.level3Error ? 'WeatherPower unavailable; IEM fallback when available.' : null
+        : radarCtl.level3Error ? `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}.` : null
     : !radarViewActive || stormScopeActive || wideRadarProvider === 'rainviewer' ? null
     : radarCtl.mrmsLoading && !radarCtl.mrmsFrameCount
       ? 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' history…'
@@ -6345,7 +6354,7 @@ export default function MapsScreen() {
                 loadingMessage={stormScopeLoadingMessage}
                 warningMessage={stormScopeWarningMessage}
                 stale={stormScopeIsStale}
-                legendUnavailable={weatherPowerActive && !weatherPowerScale}
+                legendUnavailable={(weatherPowerActive || dualPolSelected) && !weatherPowerScale}
                 weatherPowerScale={weatherPowerScale}
                 legend={{
                   style: stormScopeNexradVisible ? radarProductMeta.legendStyle : 'reflectivity',

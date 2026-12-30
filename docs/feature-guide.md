@@ -330,3 +330,7 @@ The provider legend shows dBZ or signed knots. Negative velocity is toward the r
 ### Street-level map detail — 1.1.371 / 10389
 
 The dark/day basemap now uses street mapping with roads, road names and neighborhood detail as you zoom in. Live radar sits below roads and labels so geographic references remain legible. Camera, pinch/pan and saved map selections retain their existing behavior. Exports use the matching dark street basemap, with existing radar opacity and source credits. Native device/export appearance still requires acceptance.
+
+### Dual-pol radar — candidate 1.1.372 / 10390, activation pending
+
+Storm Scope Local adds CC (correlation coefficient, unitless) and ZDR (differential reflectivity, dB) under WeatherPower. CC describes target consistency, not forecast confidence. ZDR is a particle-shape clue, not rainfall intensity. Neither alone identifies hail or tornado debris. Legends use WeatherPower's actual colors and scale intervals, including CC up to 1.05. Native histories and exports retain scan times and source credits. No compatible fallback is offered for these two products; unavailable imagery is explicit. The app and Worker source are integrated, but the new production products and device acceptance remain pending. Existing reflectivity/base velocity and street-map acceptance are recorded separately.

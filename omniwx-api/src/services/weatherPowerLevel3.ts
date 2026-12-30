@@ -1,7 +1,7 @@
 /** Narrow WeatherPower Level III delivery; owned ingestion remains independent. */
 const BASE = 'https://weatherpower.app/wpcc-render/v1/radar';
 const ROUTE = '/v1/radar/weatherpower/level3';
-const PRODUCTS = { N0B: { units: 'dBZ', label: 'Base reflectivity' }, N0G: { units: 'kt', label: 'Base radial velocity' } } as const;
+const PRODUCTS = { N0B: { units: 'dBZ', label: 'Base reflectivity' }, N0G: { units: 'kt', label: 'Base radial velocity' }, N0C: { units: '', label: 'Correlation coefficient' }, N0X: { units: 'dB', label: 'Differential reflectivity' } } as const;
 type Env = { WEATHERPOWER_API_KEY?: string };
 type Product = keyof typeof PRODUCTS;
 type Selection = { site: string; product: Product; minutes: number };
@@ -22,7 +22,7 @@ function selection(url: URL): Selection | null {
 }
 function frameTime(key: unknown, site: string, product: Product): number | null {
   if (typeof key !== 'string') return null;
-  const parts = /^([A-Z0-9]{3})_(N0B|N0G)_(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})_(\d{2})$/.exec(key);
+  const parts = /^([A-Z0-9]{3})_(N0B|N0G|N0C|N0X)_(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})_(\d{2})$/.exec(key);
   if (!parts || parts[1] !== site || parts[2] !== product) return null;
   const iso = `${parts[3]}-${parts[4]}-${parts[5]}T${parts[6]}:${parts[7]}:${parts[8]}Z`;
   const time = Date.parse(iso);

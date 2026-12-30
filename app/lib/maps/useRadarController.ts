@@ -730,7 +730,7 @@ export function useRadarController(args: {
     radarId3?: string;
   } | null>(null);
 
-  const iemSelectionKey = `${stationMode}:${radarSiteId3}:${product}`;
+  const iemSelectionKey = `${stationMode}:${radarSiteId3}:${product}:${level3Requested}`;
   const iemUnified = iemResponse?.selectionKey === iemSelectionKey ? iemResponse : null;
   const [iemError, setIemError] = useState<string | null>(null);
   const [iemLoading, setIemLoading] = useState(false);
@@ -741,9 +741,10 @@ export function useRadarController(args: {
     async function run() {
       const iemFallbackForWeatherPowerLocal =
         level3Requested &&
+        (product === 'N0B' || product === 'N0U') &&
         stationMode &&
         (!level3Supported || !!level3Error || !level3Frames?.length);
-      if (!radarEnabled || usingLocalImage || (effectiveTileProvider !== 'iem' && !iemFallbackForWeatherPowerLocal)) {
+      if (!radarEnabled || usingLocalImage || product === 'N0C' || product === 'N0X' || (effectiveTileProvider !== 'iem' && !iemFallbackForWeatherPowerLocal)) {
         setIemLoading(false);
         return;
       }

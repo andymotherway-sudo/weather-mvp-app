@@ -8,8 +8,8 @@ export type Level3RadarFrame = {
 };
 
 // N0U is the existing app's base-velocity selection; WeatherPower delivers N0G.
-export function weatherPowerLevel3Product(product: RadarProductId): 'N0B' | 'N0G' | null {
-  return product === 'N0B' ? 'N0B' : product === 'N0U' ? 'N0G' : null;
+export function weatherPowerLevel3Product(product: RadarProductId): 'N0B' | 'N0G' | 'N0C' | 'N0X' | null {
+  return product === 'N0B' ? 'N0B' : product === 'N0U' ? 'N0G' : product === 'N0C' || product === 'N0X' ? product : null;
 }
 export function supportsLevel3Product(product: RadarProductId) {
   return weatherPowerLevel3Product(product) !== null;
@@ -42,7 +42,7 @@ export async function fetchLevel3Frames(args: {
       if (!res.ok) throw new Error(`WeatherPower timeline unavailable (${res.status})`);
       const json = JSON.parse(await res.text());
       if (json.ok !== true || json.source !== 'weatherpower' || json.site !== site || json.product !== providerProduct ||
-          json.units !== (providerProduct === 'N0G' ? 'kt' : 'dBZ') || !Array.isArray(json.frames)) {
+          json.units !== ({ N0B: 'dBZ', N0G: 'kt', N0C: '', N0X: 'dB' }[providerProduct]) || !Array.isArray(json.frames)) {
         throw new Error('WeatherPower timeline identity unavailable');
       }
       const received = Date.now();

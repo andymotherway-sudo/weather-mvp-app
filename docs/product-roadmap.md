@@ -735,4 +735,12 @@ The approved N0B/N0G WeatherPower Worker foundation is connected in Android cand
 
 The user reported local radar works and resolution looks good on December 30. Screenshots show KIWA/Phoenix WeatherPower base velocity (6 minutes old) and reflectivity (2 minutes old), with attribution. Record this as session acceptance of local imagery; the installed version is inferred from the release sequence, not independently visible. History, fallback, export and full gesture scenarios remain separate checks.
 
-Candidate 1.1.371 / 10389 uses the existing MapTiler provider with Streets v4 dark/day styling and places radar below roads and labels. Native MP4 basemaps use the matching dark street raster style. No Worker, provider credentials, billing or ingestion changes. Street-map device/export acceptance remains pending.
+Candidate 1.1.371 / 10389 uses the existing MapTiler provider with Streets v4 dark/day styling and places radar below roads and labels. Native MP4 basemaps use the matching dark street raster style. No Worker, provider credentials, billing or ingestion changes. Street-map presentation is accepted by the user for the December 30 session; see the acceptance record below.
+
+### Street-map acceptance — December 30
+
+On December 30, after receiving 1.1.371 / 10389, the user reported: "It's perfect. Everything checks out." Close the street-basemap/device presentation acceptance item as user-reported session acceptance, including the requested street-detail and road-label checks. This follows the successful KIWA local reflectivity/velocity screenshots. No new detailed test checklist or installed-version capture was supplied; do not infer a Play upload, a multi-device/network soak, or acceptance of unrelated products.
+
+### December 30 continuation — dual-pol selected
+
+User chose option two (WeatherPower correlation coefficient and differential reflectivity) and is satisfied with current behavior under option one; the broader reliability/aggregate usage review is deferred, not closed. Candidate 1.1.372 / 10390 integrates N0C/N0X with provider units/colors, bounded native histories, explicit unavailable behavior and source-aware exports. Public ATX/IWA histories and decoded tile samples pass; authenticated parity, production activation and physical-device acceptance remain separate gates. Rotation remains deferred, owned ingestion stays paused, and no broader PEI implementation is authorized. See radar-operations.md and release-and-quality.md for evidence and remaining gates.

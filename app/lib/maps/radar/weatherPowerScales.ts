@@ -345,6 +345,113 @@ export function getWeatherPowerLevel3Scale(product: string): WeatherPowerScale |
     ...scales.ReflectivityAtLowestAltitude, product: 'N0B', title: 'Base reflectivity',
     detail: 'Single-site lowest-tilt reflectivity · dBZ',
   };
+  // Public catalog and two-station history/tile identity checked 2026-12-30.
+  if (product === 'N0C') return {
+  "product": "N0C",
+  "title": "Correlation coefficient",
+  "units": "unitless",
+  "stops": [
+    [
+      0.2,
+      "#15154a"
+    ],
+    [
+      0.45,
+      "#3838b8"
+    ],
+    [
+      0.6,
+      "#6f8cff"
+    ],
+    [
+      0.75,
+      "#3fcf7c"
+    ],
+    [
+      0.85,
+      "#ffe14a"
+    ],
+    [
+      0.9,
+      "#ff9a1f"
+    ],
+    [
+      0.95,
+      "#ff3c3c"
+    ],
+    [
+      0.97,
+      "#b3005c"
+    ],
+    [
+      1,
+      "#ff9ce8"
+    ],
+    [
+      1.05,
+      "#ffffff"
+    ]
+  ],
+  "ticks": [
+    0.2,
+    0.9,
+    1.05
+  ],
+  "detail": "Target consistency in the radar beam; not a confidence percentage. Low values alone do not identify hail or tornado debris."
+};
+  if (product === 'N0X') return {
+  "product": "N0X",
+  "title": "Differential reflectivity",
+  "units": "dB",
+  "stops": [
+    [
+      -4,
+      "#2a2a2a"
+    ],
+    [
+      -2,
+      "#5a5a7a"
+    ],
+    [
+      0,
+      "#a0a0a0"
+    ],
+    [
+      0.5,
+      "#4f9cff"
+    ],
+    [
+      1,
+      "#3fcf7c"
+    ],
+    [
+      2,
+      "#ffe14a"
+    ],
+    [
+      3,
+      "#ff9a1f"
+    ],
+    [
+      4,
+      "#ff3c3c"
+    ],
+    [
+      6,
+      "#ff4fd8"
+    ],
+    [
+      8,
+      "#ffffff"
+    ]
+  ],
+  "ticks": [
+    -4,
+    0,
+    8
+  ],
+  "detail": "Horizontal versus vertical reflectivity in dB; a particle-shape clue, not rainfall intensity or a stand-alone precipitation classification."
+};
   if (product !== 'N0G') return null;
   return {
     product: 'N0G', title: 'Base radial velocity', units: 'kt', ticks: [-120, 0, 120],
