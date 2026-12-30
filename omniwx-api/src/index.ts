@@ -1,3 +1,4 @@
+import { handleWeatherPowerLevel3 } from './services/weatherPowerLevel3';
 // omniwx-api/src/index.ts
 // Cloudflare Worker entrypoint for cached and normalized OMNIwx data sources.
 
@@ -13208,6 +13209,10 @@ async function handleWorkerRequest(
         status: 200,
         headers: withCors({ "content-type": "application/json; charset=utf-8" }),
       });
+    }
+
+    if (url.pathname.startsWith('/v1/radar/weatherpower/level3/')) {
+      return cloneWithCors(await handleWeatherPowerLevel3(request, env, ctx, caches.default));
     }
 
     if (url.pathname === "/v1/radar/mrms/timeline") {

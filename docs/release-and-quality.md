@@ -263,3 +263,8 @@ remains a separate validation gate.
   token-owner mailbox.
 - Keep release notes short, factual, and user-facing; keep operational evidence
   in this document.
+
+
+## Backend-Only Level III Candidate — December 30, 2026
+
+The current signed Android candidate remains 1.1.369 / 10387; it does not include WeatherPower single-site selection. New dedicated Worker routes implement N0B reflectivity and N0G velocity delivery, with strict station/product/time identity, bounded caching, freshness and redirect controls. WSL TypeScript, 112 integration/service tests and the 17-test unit suite passed. Four public PNG samples decoded at ATX/IWA. Production activation and authenticated parity remain pending approval; app integration and a new signed AAB follow that validation. See radar-operations.md. Rotation is deferred at the user's request. No build, deployment or Play upload occurred for this backend preparation.

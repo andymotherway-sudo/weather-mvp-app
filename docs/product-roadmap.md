@@ -721,3 +721,8 @@ WeatherPower precipitation-total increment, December 29: 1.1.369 / 10387 adds se
 ### Rotation readiness — December 30, 2026
 
 The next-product audit found that WeatherPower rotation/rotation_mid labels conflict with returned low-/mid-level frame identities in all six bounded public-history probes. Rotation integration is blocked pending identity and unit clarification; no new release or deployment was made. See [reproducible evidence and provider clarification draft](weatherpower-rotation-validation.md). Rainfall device acceptance remains pending.
+
+
+### Next increment after deferred rotation — December 30, 2026
+
+User explicitly chose to skip rotation for now. The next candidate is Worker-only single-site N0B reflectivity and N0G velocity delivery. Two-station public samples and local automated tests pass. Authenticated production deployment, broader coverage, Storm Scope client integration, product-specific legends/attribution/exports and device validation remain pending. The current Android artifact remains 1.1.369 / 10387. This does not activate owned ingestion or a broader PEI implementation phase.

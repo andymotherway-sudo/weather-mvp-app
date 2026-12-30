@@ -232,3 +232,23 @@ All seven wrong-window tile probes returned 400. An unsupported 5-hour accumulat
 ### Rotation readiness — December 30, 2026
 
 The next-product audit found that WeatherPower rotation/rotation_mid labels conflict with returned low-/mid-level frame identities in all six bounded public-history probes. Rotation integration is blocked pending identity and unit clarification; no new release or deployment was made. See [reproducible evidence and provider clarification draft](weatherpower-rotation-validation.md). Rainfall device acceptance remains pending.
+
+
+### Single-site Level III delivery candidate — December 30, 2026
+
+The user deferred rotation and asked to continue. Rotation remains unintegrated; the next increment is a Worker-only delivery foundation for WeatherPower N0B base reflectivity and N0G base radial velocity. Do not restore the paused Owned L3 UI option. No Android version bump or AAB rebuild is needed for this server-only stage, and no client uses these routes yet.
+
+Candidate routes (not deployed):
+
+- /v1/radar/weatherpower/level3/timeline?site=KATX&product=N0B&minutes=60
+- /v1/radar/weatherpower/level3/tiles/{z}/{x}/{y}.png?site=ATX&product=N0B&frame={scan-key}
+
+Only N0B and N0G are allowed. Site input accepts three-character radar identifiers or their K-prefixed form, normalizing the latter. History duration is 60/120/180 minutes, retaining at most 60 real chronological scans. Response site, product and units must match the request; each immutable key must contain the same station/product and encode exactly the supplied scan time. Future timestamps beyond a one-minute clock tolerance, stale latest scans older than 30 minutes, empty histories and mismatched frames return explicit errors. The candidate does not fabricate scans or infer clear conditions.
+
+Histories cache for 60 seconds; immutable PNGs cache for one day. Canonical keys include station, product, duration or immutable frame and coordinates. Concurrent history misses coalesce only within one isolate, bounded to 32 in-flight selections. A stale cache cannot become indefinite outage fallback. The 12-second upstream timeout includes body consumption. PNG signatures and a 2 MB body limit are checked before caching. Redirects may only target matching radar paths on weatherpower.app or render.weatherpower.app; no credentials are forwarded to arbitrary hosts. Upstream error bodies and credentials are never returned. Cache headers identify hits and age; no global single-fetch guarantee is claimed.
+
+Public catalog checks identify N0B in dBZ and N0G in knots. At the public probe, ATX reflectivity returned 14 one-hour scans, newest 2026-12-30T13:44:13Z; ATX velocity returned 13 scans, newest 13:40:17Z. IWA returned 13 scans for each product, newest 13:40:10Z. Four representative 256x256 PNGs decoded and contained nontransparent pixels: ATX N0B/N0G at z7/x20/y44 had 669/1,468; IWA N0B/N0G at z7/x23/y51 had 55/60. Public delivery redirected to render.weatherpower.app. These are two-station samples, not nationwide coverage or authenticated API parity. See [provider endpoint documentation](https://weatherpower.app/developers/).
+
+WSL Worker type checking, 112 integration/service tests and the 17-test unit suite passed. Tests cover route validation, identity/units, stale/future scans, bounded history, coalescing/cache isolation, expired-cache outage behavior, PNG rejection, credential isolation across redirects and a stalled response body. Production deployment requires explicit approval. After deployment, verify authenticated histories and same-frame public/API PNG parity at ATX/IWA, wrong-site/product/coordinate rejection, cache headers and existing MRMS/RainViewer regression. Only then wire Storm Scope attribution, native product colors/units, freshness and exports into a fresh Android candidate. Velocity must be described as radial motion toward/away from the radar, not surface wind or storm-relative velocity.
+
+Owned MRMS/Level III ingestion, existing radar routes and the Android camera/gesture contracts remain unchanged. No billing, provider-secret or rotation changes were made.

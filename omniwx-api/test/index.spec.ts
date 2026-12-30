@@ -8,6 +8,15 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it('exposes a separate Level III route with strict product and frame validation', async () => {
+    const invalidProduct = await SELF.fetch(new Request('https://omniwx.test/v1/radar/weatherpower/level3/timeline?site=ATX&product=N0S'));
+    expect(invalidProduct.status).toBe(400);
+    expect(await invalidProduct.json()).toMatchObject({ error: 'invalid-level3-site-product-or-duration' });
+    const invalidFrame = await SELF.fetch(new Request('https://omniwx.test/v1/radar/weatherpower/level3/tiles/7/20/44.png?site=ATX&product=N0B&frame=IWA_N0B_2026_12_30_13_00_00'));
+    expect(invalidFrame.status).toBe(400);
+    expect(await invalidFrame.json()).toMatchObject({ error: 'invalid-level3-frame-or-tile' });
+  });
+
   it.each(['01', '03', '06', '12', '24', '48', '72'])('recognizes %s-hour precipitation totals and rejects another accumulation tile', async (window) => {
     const duration = await SELF.fetch(new Request(`https://omniwx.test/v1/radar/mrms/timeline?product=MultiSensor_QPE_${window}H_Pass2&minutes=300`));
     expect(await duration.json()).toEqual({ ok: false, error: 'history-minutes-must-be-60-120-or-180' });
