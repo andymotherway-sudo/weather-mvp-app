@@ -4,19 +4,23 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.369` |
-| Android version code | `10387` |
-| Scope | Add 1/3/6/12/24/48/72-hour precipitation totals with provider inch scale, delayed hourly analysis times, window validation and separate accumulation controls. Production rainfall activation approved and validated; device acceptance pending. |
+| App version | `1.1.370` |
+| Android version code | `10388` |
+| Scope | WeatherPower local N0B reflectivity and N0G base radial velocity, provider palettes/units, 1/2/3-hour native histories, compatible IEM fallback and map/export attribution. Device acceptance pending. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.369-10387.aab` |
-| Built | 2026-12-29 20:03:45 America/Phoenix |
-| Size | 171,805,601 bytes |
-| SHA-256 | `8AA011EB020A4E756A6B31A63718DC78F482FB6482315395C3C90705168A5D3C` |
+| Handoff copy | `builds/omniwx-alpha-1.1.370-10388.aab` |
+| Built | 2026-12-30 07:14:27 America/Phoenix |
+| Size | 171,805,763 bytes |
+| SHA-256 | `F72F5C1291632AE57B33B093407D6EBE13D624BCF4576AFCC92052B48A8CD8E2` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
+
+10388 app TypeScript, lint and 27 focused tests pass. The actual client passed four production history requests (ATX/IWA × reflectivity/base velocity), returning 12–14 native scans per 60-minute request and max zoom 16. The canonical Windows build completed in 4m 27s. Both fresh copies match in size/hash; the embedded manifest confirms 1.1.370 / 10388, and the packaged JavaScript includes the new client route and handbook text. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. This is an app-only release against the approved, deployed single-site Worker. No new Worker deployment or Play upload is included.
+
+### Previous Candidate Evidence
 
 The canonical Windows build completed in 5m 46s. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. Both fresh AAB copies match in size and SHA-256; the embedded manifest confirms 1.1.369 / 10387, and the packaged JavaScript contains the updated totals handbook text. For 10387, app TypeScript, lint and 20 focused tests pass. WSL Worker type checking, 91 integration/service tests and the 17-test unit suite pass. Catalog/history and one public-renderer PNG per period are validated. Production rainfall activation was explicitly approved and deployed as c46bb934-fec4-4665-bb1a-544d03aa5ec7 from source commit 1fce69c. All seven authenticated timelines and decoded PNGs passed; each sample matched the public renderer. Wrong-window checks, existing product regression and RainViewer fallback passed. Source CI 52667980478 passed. Device rainfall acceptance remains pending. The user reported hail looks good; this is session acceptance, without a new screenshot or independently confirmed installed version.
 
@@ -30,11 +34,11 @@ Hail integration is deployed with approval. Public provider histories for an exp
 
 ### Tester-Facing Notes
 
-The backend is activated. Open Maps > Inspect > national product picker > Totals. Check all seven accumulation periods, provider inch colors, delayed hourly analysis/end time, sparse playback and fallback labels. Verify attribution and the selected accumulation period in exports, then pan/zoom and return to reflectivity. Production rainfall delivery is validated; device acceptance remains pending.
+Open Maps > Inspect > Storm Scope > Local. Test WeatherPower reflectivity and base radial velocity at ATX/IWA; switch stations/products during playback. Check 1h/2h/3h histories, signed knot legend, loading/unavailable states and IEM fallback. Verify pan/pinch/zoom and video attribution/units. This exact build requires device acceptance.
 
 ### Store-Facing Notes
 
-Adds 1- to 72-hour precipitation totals with provider colors, attribution and clear delayed-analysis times. Accumulation period and playback history are separate.
+Adds WeatherPower single-site reflectivity and base radial velocity with provider colors, signed knot units, 1- to 3-hour scan histories and export attribution. IEM remains available as a local radar fallback.
 
 ### Internal Test Focus
 

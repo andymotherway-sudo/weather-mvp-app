@@ -42,7 +42,7 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Radar history and camera contracts
-        run: node --test scripts/weatherpower-client.test.mjs scripts/map-camera-contract.test.mjs scripts/explore-omniwx-handbook-contract.test.mjs scripts/radar-source-lifecycle.test.mjs
+        run: node --test scripts/weatherpower-level3-client.test.mjs scripts/weatherpower-client.test.mjs scripts/map-camera-contract.test.mjs scripts/explore-omniwx-handbook-contract.test.mjs scripts/radar-source-lifecycle.test.mjs
 
   worker:
     name: Worker tests

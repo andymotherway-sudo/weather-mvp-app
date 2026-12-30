@@ -338,3 +338,19 @@ export function getWeatherPowerScale(product: string): WeatherPowerScale | null 
   };
   return scales[product] ?? null;
 }
+
+// Single-site catalog verified 2026-12-30 against immutable renderer/API tiles.
+export function getWeatherPowerLevel3Scale(product: string): WeatherPowerScale | null {
+  if (product === 'N0B') return {
+    ...scales.ReflectivityAtLowestAltitude, product: 'N0B', title: 'Base reflectivity',
+    detail: 'Single-site lowest-tilt reflectivity · dBZ',
+  };
+  if (product !== 'N0G') return null;
+  return {
+    product: 'N0G', title: 'Base radial velocity', units: 'kt', ticks: [-120, 0, 120],
+    stops: [[-120, '#8cf7ff'], [-80, '#00ff5a'], [-50, '#00d23c'], [-25, '#00a332'],
+      [-10, '#2f7a3a'], [-2, '#5a6b5a'], [0, '#666666'], [2, '#6b5a5a'],
+      [10, '#8f2f2f'], [25, '#c40000'], [50, '#ff2a2a'], [80, '#ff6b6b'], [120, '#ffb8e0']],
+    detail: 'Negative: toward radar · Positive: away. Knots along the beam; not surface wind or storm-relative velocity.',
+  };
+}

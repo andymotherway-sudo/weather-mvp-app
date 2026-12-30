@@ -726,3 +726,7 @@ The next-product audit found that WeatherPower rotation/rotation_mid labels conf
 ### Next increment after deferred rotation — December 30, 2026
 
 User explicitly chose to skip rotation for now. The next candidate is Worker-only single-site N0B reflectivity and N0G velocity delivery. Two-station public samples and local automated tests pass. Production deployment was explicitly approved as 09f207ce-9145-4f11-a00b-bac392e7cc22; authenticated ATX/IWA timelines and tiles passed. Broader coverage, Storm Scope client integration, product-specific legends/attribution/exports and device validation remain pending. The current Android artifact remains 1.1.369 / 10387. This does not activate owned ingestion or a broader PEI implementation phase.
+
+### December 30 continuation — local radar Android integration
+
+The approved N0B/N0G WeatherPower Worker foundation is connected in Android candidate 1.1.370 / 10388. This adds local reflectivity/base radial velocity, signed knot legend, bounded native histories, source-aware export attribution and compatible IEM fallback. Release validation is recorded in release-and-quality.md. Device acceptance remains pending; rotation stays deferred. This increment does not authorize additional Product Evolution and Intelligence Initiative implementation.

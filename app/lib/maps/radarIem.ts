@@ -250,9 +250,9 @@ async function fetchRidgeWithProductFallback(args: {
       : preferred === 'N0B'
         ? ['N0B', 'N0Q', 'N0Z']
         : preferred === 'N0U'
-          ? ['N0S', 'N0U', 'N0Z']
+          ? ['N0U']
           : preferred === 'N0S'
-            ? ['N0S', 'N0U', 'N0Z']
+            ? ['N0S']
           : preferred === 'EET'
             ? ['EET', 'NET']
             : preferred === 'NET'

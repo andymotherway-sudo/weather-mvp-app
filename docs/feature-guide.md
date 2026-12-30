@@ -320,3 +320,9 @@ Hail (backend deployed; user reports it looks good, active-event validation pend
 
 
 Precipitation Totals (1.1.369; backend deployed and delivery validated, device acceptance pending): In Maps > Inspect, open the national product picker and choose Totals. Select 1, 3, 6, 12, 24, 48 or 72 hours under Accumulation. The default is 24 hours. These are delayed hourly multi-sensor estimates of liquid-equivalent precipitation in inches, ending at the displayed analysis time. They are not individual gauge observations. Animate steps through the available hourly analyses; fewer frames are expected and the accumulation period does not determine playback length. Missing/stale totals do not mean no precipitation. Explore OMNIwx includes this distinction.
+
+### WeatherPower single-site radar — 1.1.370 / 10388
+
+Storm Scope Local defaults to WeatherPower N0B base reflectivity and N0G base radial velocity. The existing app base-velocity selection maps explicitly to provider N0G; IEM uses N0U. Advanced source offers WeatherPower and IEM, never Owned L3. Select IEM for its other products. WeatherPower histories request 1/2/3 hours and retain up to 60 actual chronological scans; available duration depends on station cadence.
+
+The provider legend shows dBZ or signed knots. Negative velocity is toward the radar, positive away; it is neither surface wind nor storm-relative velocity. Source attribution follows active imagery in Explore, Animate, Inspect, recording mode and native MP4 jobs. Automatic IEM fallback accepts compatible timestamped scans, without relabeling reflectivity or storm-relative velocity as base velocity. Missing/stale data does not mean clear conditions. Device acceptance of this candidate remains pending.

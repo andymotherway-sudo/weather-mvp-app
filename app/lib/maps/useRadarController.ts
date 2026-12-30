@@ -7,7 +7,6 @@ import { fetchMrmsFrames, type MrmsRadarFrame } from './radar/providers/mrms';
 import { getRainfallProduct, type RainfallProductId } from './radar/rainfallProducts';
 import { useInitialRadarRender } from './radar/useInitialRadarRender';
 import { createRainViewerProvider } from './radar/providers/rainviewer';
-import { fetchRadarBackendStatus, type RadarBackendStatus } from './radar/providers/status';
 import type { RadarFrame } from './radar/providers/types';
 import {
   iemNationalMosaicTimestamps,
@@ -88,11 +87,6 @@ function latestRenderableTileFrameIndex(templates: Array<string | null>) {
     if (templates[index]) return index;
   }
   return templates.length ? templates.length - 1 : 0;
-}
-
-function normalizeLevel3SiteForHealth(site: string | null | undefined) {
-  const raw = String(site ?? '').trim().toUpperCase();
-  return raw.length === 4 && raw.startsWith('K') ? raw.slice(1) : raw.slice(-3);
 }
 
 function lonLatToMercatorMeters(lon: number, lat: number) {
@@ -399,11 +393,14 @@ export function useRadarController(args: {
   const [mrmsFrames, setMrmsFrames] = useState<MrmsRadarFrame[] | null>(null);
   const [mrmsError, setMrmsError] = useState<string | null>(null);
   const [mrmsLoading, setMrmsLoading] = useState(false);
-  const [level3Frames, setLevel3Frames] = useState<Level3RadarFrame[] | null>(null);
+  const [level3ResponseFrames, setLevel3Frames] = useState<Level3RadarFrame[] | null>(null);
   const [level3Error, setLevel3Error] = useState<string | null>(null);
   const [level3Loading, setLevel3Loading] = useState(false);
-  const [radarBackendStatus, setRadarBackendStatus] = useState<RadarBackendStatus | null>(null);
-  const [radarBackendStatusError, setRadarBackendStatusError] = useState<string | null>(null);
+  const level3HistoryMinutes = Math.min(3, Math.max(1, Math.round(requestedLoopHours ?? 1))) * 60;
+  const level3Frames = useMemo(() => level3ResponseFrames?.filter(frame =>
+    frame.site === String(radarSiteId3 ?? '').toUpperCase().replace(/^K(?=.{3}$)/, '') &&
+    frame.product === product && frame.historyMinutes === level3HistoryMinutes) ?? null,
+    [level3ResponseFrames, radarSiteId3, product, level3HistoryMinutes]);
   const autoRadarSelected = sheetValue.radarProvider === 'auto';
   const rainViewerFetchSelected =
     sheetValue.radarProvider === 'rainviewer' ||
@@ -468,44 +465,6 @@ export function useRadarController(args: {
   const level3Selected = effectiveTileProvider === 'level3';
   const usingRainViewer = rainViewerSelected && !!rvFrames?.length;
   const usingLevel3 = level3Selected && !!level3Frames?.length;
-  const selectedLevel3Health = useMemo(() => {
-    const requestedSite = normalizeLevel3SiteForHealth(radarSiteId3);
-    const phaseSite = radarBackendStatus?.level3Phase1?.sites?.find(
-      (site) => normalizeLevel3SiteForHealth(site.site) === requestedSite,
-    );
-    return phaseSite ?? radarBackendStatus?.level3 ?? null;
-  }, [radarBackendStatus, radarSiteId3]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let interval: ReturnType<typeof setInterval> | null = null;
-
-    async function run() {
-      if (!radarEnabled || !level3Requested) {
-        setRadarBackendStatus(null);
-        setRadarBackendStatusError(null);
-        return;
-      }
-
-      try {
-        const status = await fetchRadarBackendStatus();
-        if (cancelled) return;
-        setRadarBackendStatus(status);
-        setRadarBackendStatusError(null);
-      } catch (e: any) {
-        if (cancelled) return;
-        setRadarBackendStatusError(String(e?.message ?? e ?? 'Radar backend status failed'));
-      }
-    }
-
-    run();
-    if (radarEnabled && level3Requested) interval = setInterval(run, 60_000);
-
-    return () => {
-      cancelled = true;
-      if (interval) clearInterval(interval);
-    };
-  }, [level3Requested, radarEnabled]);
   const animationProfile = useMemo(() => {
     if (!mrmsSelected) return profile;
     const wideView = mapZoom < 8.5;
@@ -565,13 +524,16 @@ export function useRadarController(args: {
   }, [mrmsFetchSelected, radarEnabled, stationMode, stormMode, mrmsProduct, mrmsHistoryMinutes]);
 
   /* =========================================================================
-   * Owned NOAA Level III frames
+   * WeatherPower single-site frames
    * ========================================================================= */
   useEffect(() => {
     let cancelled = false;
     let interval: ReturnType<typeof setInterval> | null = null;
 
+    let running = false;
+    setLevel3Frames(null);
     async function run() {
+      if (running) return;
       if (!level3Requested || !radarEnabled || !stationMode || !level3Supported) {
         setLevel3Loading(false);
         setLevel3Frames(null);
@@ -579,18 +541,19 @@ export function useRadarController(args: {
       }
 
       try {
+        running = true;
         setLevel3Error(null);
         setLevel3Loading(true);
-        const frames = await fetchLevel3Frames({ site: radarSiteId3, product });
+        const frames = await fetchLevel3Frames({ site: radarSiteId3, product, minutes: level3HistoryMinutes });
         if (cancelled) return;
         setLevel3Frames(frames);
         setLevel3Loading(false);
       } catch (e: any) {
         if (cancelled) return;
         setLevel3Frames(null);
-        setLevel3Error(String(e?.message ?? e ?? 'Owned Level III failed'));
+        setLevel3Error(String(e?.message ?? e ?? 'WeatherPower single-site radar unavailable'));
         setLevel3Loading(false);
-      }
+      } finally { running = false; }
     }
 
     run();
@@ -602,7 +565,7 @@ export function useRadarController(args: {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [level3Requested, level3Supported, radarEnabled, stationMode, radarSiteId3, product]);
+  }, [level3Requested, level3Supported, radarEnabled, stationMode, radarSiteId3, product, level3HistoryMinutes]);
 
   /* =========================================================================
    * Hyperlocal WMS image mode
@@ -759,13 +722,16 @@ export function useRadarController(args: {
   /* =========================================================================
    * IEM unified frames
    * ========================================================================= */
-  const [iemUnified, setIemUnified] = useState<{
+  const [iemResponse, setIemUnified] = useState<{
     frames: RadarFrameUnified[];
     mode: 'mosaic' | 'ridge';
     debugLabel: string;
+    selectionKey: string;
     radarId3?: string;
   } | null>(null);
 
+  const iemSelectionKey = `${stationMode}:${radarSiteId3}:${product}`;
+  const iemUnified = iemResponse?.selectionKey === iemSelectionKey ? iemResponse : null;
   const [iemError, setIemError] = useState<string | null>(null);
   const [iemLoading, setIemLoading] = useState(false);
 
@@ -773,11 +739,11 @@ export function useRadarController(args: {
     let cancelled = false;
 
     async function run() {
-      const iemFallbackForOwnedLocal =
+      const iemFallbackForWeatherPowerLocal =
         level3Requested &&
         stationMode &&
-        (!level3Supported || level3Loading || !!level3Error || !level3Frames?.length);
-      if (!radarEnabled || usingLocalImage || (effectiveTileProvider !== 'iem' && !iemFallbackForOwnedLocal)) {
+        (!level3Supported || !!level3Error || !level3Frames?.length);
+      if (!radarEnabled || usingLocalImage || (effectiveTileProvider !== 'iem' && !iemFallbackForWeatherPowerLocal)) {
         setIemLoading(false);
         return;
       }
@@ -806,7 +772,11 @@ export function useRadarController(args: {
         });
 
         if (cancelled) return;
-        setIemUnified(out);
+        setIemUnified({ ...out, selectionKey: iemSelectionKey,
+          // Automatic fallback must have a real scan time and the selected quantity.
+          frames: level3Requested ? out.frames.filter(frame => !frame.label?.endsWith(' latest') &&
+            (product === 'N0U' ? frame.label?.includes(' N0U ') : frame.label?.includes(' N0B ') || frame.label?.includes(' N0Q '))) : out.frames,
+        });
         setIemLoading(false);
       } catch (e: any) {
         if (cancelled) return;
@@ -822,6 +792,7 @@ export function useRadarController(args: {
     };
   }, [
     effectiveTileProvider,
+    iemSelectionKey,
     level3Error,
     level3Frames,
     level3Loading,
@@ -871,11 +842,11 @@ export function useRadarController(args: {
     } else {
       const frames = iemUnified?.frames;
       if (iemUnified) out = frames?.map((f) => ({ iso: f.iso })) ?? [];
-      else out = iemFramesFallback.map((f) => ({ iso: f.iso }));
+      else if (!stationMode) out = iemFramesFallback.map((f) => ({ iso: f.iso }));
     }
 
     return [...out].sort((a, b) => isoMs(a.iso) - isoMs(b.iso));
-  }, [usingLocalImage, localImageFrameIso, rainViewerSelected, mrmsSelected, level3Selected, rvFrames, mrmsFrames, level3Frames, iemUnified, iemFramesFallback]);
+  }, [usingLocalImage, localImageFrameIso, rainViewerSelected, mrmsSelected, level3Selected, rvFrames, mrmsFrames, level3Frames, iemUnified, iemFramesFallback, stationMode]);
 
   const liveTemplates: Array<string | null> = useMemo(() => {
     if (!radarEnabled) return [];
@@ -919,10 +890,11 @@ export function useRadarController(args: {
         .map((f) => f.template ?? null);
     }
 
+    if (stationMode) return [];
     return [...iemFramesFallback]
       .sort((a, b) => isoMs(a.iso) - isoMs(b.iso))
       .map(() => null);
-  }, [radarEnabled, usingLocalImage, rainViewerSelected, mrmsSelected, level3Selected, rvFrames, mrmsFrames, level3Frames, iemUnified, iemFramesFallback]);
+  }, [radarEnabled, usingLocalImage, rainViewerSelected, mrmsSelected, level3Selected, rvFrames, mrmsFrames, level3Frames, iemUnified, iemFramesFallback, stationMode]);
 
   /* =========================================================================
    * Stable playback playlist
@@ -943,17 +915,19 @@ export function useRadarController(args: {
         : 'wide';
 
       return [
-        effectiveTileProvider,
+        usingLevel3 ? 'weatherpower-level3' : effectiveTileProvider === 'level3' ? 'iem-fallback' : effectiveTileProvider,
         radarModeKey,
         stationMode ? product : 'mosaic',
-        mrmsSelected ? `${mrmsProduct}:${mrmsHistoryMinutes}` : '',
+        mrmsSelected ? `${mrmsProduct}:${mrmsHistoryMinutes}` : level3Selected ? String(level3HistoryMinutes) : '',
         usingLocalImage ? 'image' : 'tiles',
       ].join('|');
     },
-    [effectiveTileProvider, stationMode, stormMode, radarSiteId3, product, usingLocalImage, mrmsSelected, mrmsProduct, mrmsHistoryMinutes],
+    [effectiveTileProvider, usingLevel3, level3Selected, level3HistoryMinutes, stationMode, stormMode, radarSiteId3, product, usingLocalImage, mrmsSelected, mrmsProduct, mrmsHistoryMinutes],
   );
 
+  const [playContext, setPlayContext] = useState(playlistContextKey);
   useEffect(() => {
+    setPlayContext(playlistContextKey);
     const currentIso =
       lastDisplayedIsoRef.current ??
       playFrames[clampIndex(state.radarTime.frameIndex, playFrames.length)]?.iso ??
@@ -1028,13 +1002,13 @@ export function useRadarController(args: {
     pendingTemplatesRef.current = liveTemplates;
   }, [framesSignature, templatesSignature, liveFrames, liveTemplates, state.radarTime.playing]);
 
-  const effectiveFrames = playFrames.length ? playFrames : liveFrames;
-  const effectiveTemplates = playTemplates.length ? playTemplates : liveTemplates;
+  const effectiveFrames = playContext === playlistContextKey && playFrames.length ? playFrames : liveFrames;
+  const effectiveTemplates = playContext === playlistContextKey && playTemplates.length ? playTemplates : liveTemplates;
 
   const frameCount = effectiveFrames.length;
   const safeFrameIndex = clampIndex(state.radarTime.frameIndex, frameCount);
   const initialRender = useInitialRadarRender(
-    radarEnabled && mrmsSelected && frameCount > 0 ? playlistContextKey : null,
+    radarEnabled && (mrmsSelected || usingLevel3) && frameCount > 0 ? playlistContextKey : null,
   );
 
   useEffect(() => {
@@ -1387,7 +1361,7 @@ export function useRadarController(args: {
    * =========================================================================
    */
   const radarOverlay: RadarOverlay = useMemo(() => {
-    const productStyle = mrmsSelected && (mrmsProduct === 'MESH_Max_30min' || getRainfallProduct(mrmsProduct)) ? 'neutral' : getRadarProductStyle(product);
+    const productStyle = usingLevel3 || mrmsSelected && (mrmsProduct === 'MESH_Max_30min' || getRainfallProduct(mrmsProduct)) ? 'neutral' : getRadarProductStyle(product);
 
     const activeFrameTemplate = effectiveTemplates[safeFrameIndex] ?? '';
     const visibleTemplate =
@@ -1460,6 +1434,8 @@ export function useRadarController(args: {
     activeRadar.warmTemplates,
     mrmsSelected,
     mrmsProduct,
+    usingLevel3,
+    effectiveTemplates,
     playlistContextKey,
     safeFrameIndex,
   ]);
@@ -1552,8 +1528,6 @@ export function useRadarController(args: {
     level3Error,
     level3Loading,
     level3Supported,
-    level3Health: selectedLevel3Health,
-    level3HealthError: radarBackendStatusError,
     usingLevel3,
     level3FrameCount: level3Frames?.length ?? 0,
     level3TemplateAvailable: !!level3Frames?.some((frame) => !!frame.template),

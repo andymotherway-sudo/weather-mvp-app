@@ -2,137 +2,75 @@ import { API_BASE } from '../../../net/apiBase';
 import type { RadarProductId } from '../../radarIem';
 
 export type Level3RadarFrame = {
-  iso: string;
-  template: string;
-  maxZ: number;
-  label: string;
-  site: string;
-  product: RadarProductId;
-  tileDelivery: string | null;
+  iso: string; template: string; maxZ: number; label: string;
+  site: string; product: RadarProductId; historyMinutes: number;
+  tileDelivery: string; source: 'weatherpower';
 };
 
-type Level3TimelineResponse = {
-  ok?: boolean;
-  site?: string;
-  product?: string;
-  validTime?: string | null;
-  productTime?: string | null;
-  frame?: string;
-  maxZoom?: number;
-  maxFrameAgeMinutes?: number;
-  tileDelivery?: string | null;
-  frames?: Array<{
-    frame?: string;
-    site?: string;
-    product?: string;
-    validTime?: string | null;
-    productTime?: string | null;
-    maxZoom?: number;
-    tileDelivery?: string | null;
-  }>;
-};
-
-const DEFAULT_LEVEL3_STALE_AFTER_MS = 6 * 60 * 60_000;
-const LEVEL3_PRODUCTS = new Set<RadarProductId>(['N0B', 'N0S', 'EET', 'N0C', 'N0X', 'DVL', 'N0H']);
-
-let cachedFrames: Level3RadarFrame[] | null = null;
-let cachedExpiresAt = 0;
-let cachedKey = '';
-
+// N0U is the existing app's base-velocity selection; WeatherPower delivers N0G.
+export function weatherPowerLevel3Product(product: RadarProductId): 'N0B' | 'N0G' | null {
+  return product === 'N0B' ? 'N0B' : product === 'N0U' ? 'N0G' : null;
+}
 export function supportsLevel3Product(product: RadarProductId) {
-  return LEVEL3_PRODUCTS.has(product);
+  return weatherPowerLevel3Product(product) !== null;
 }
-
-function normalizeLevel3Site(site: string | null | undefined) {
-  const raw = String(site ?? '').trim().toUpperCase();
-  return raw.length === 4 && raw.startsWith('K') ? raw.slice(1) : raw.slice(-3);
-}
-
-function normalizeUtcIso(value: unknown) {
-  const raw = String(value ?? '').trim();
-  if (!raw) return null;
-  const utcRaw = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? raw : `${raw}Z`;
-  const ms = Date.parse(utcRaw);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
-}
-
-function safeMaxZoom(value: unknown) {
-  const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 10;
-  return Math.max(3, Math.min(10, n));
-}
-
-function buildLevel3TileTemplate(site: string, product: RadarProductId, frame?: string | null) {
-  const params = new URLSearchParams();
-  params.set('site', site);
-  params.set('product', product);
-  if (frame) params.set('frame', frame);
-  return `${API_BASE.replace(/\/+$/, '')}/v1/radar/level3/tiles/{z}/{x}/{y}.png?${params.toString()}`;
-}
+const cache = new Map<string, { expires: number; frames: Level3RadarFrame[] }>();
+const pending = new Map<string, Promise<Level3RadarFrame[]>>();
+const STALE_MS = 30 * 60_000;
 
 export async function fetchLevel3Frames(args: {
-  site: string | null | undefined;
-  product: RadarProductId;
-  ttlMs?: number;
-  staleAfterMs?: number;
+  site: string | null | undefined; product: RadarProductId; minutes?: number;
 }): Promise<Level3RadarFrame[]> {
-  const site = normalizeLevel3Site(args.site);
-  const product = args.product;
-  if (!/^[A-Z0-9]{3}$/.test(site)) throw new Error('Level III site missing');
-  if (!supportsLevel3Product(product)) throw new Error(`Owned Level III does not support ${product} yet`);
-
-  const ttlMs = Math.max(10_000, args.ttlMs ?? 60_000);
-  const staleAfterMs = Math.max(15 * 60_000, args.staleAfterMs ?? DEFAULT_LEVEL3_STALE_AFTER_MS);
-  const cacheKey = `${site}:${product}`;
+  const site = String(args.site ?? '').trim().toUpperCase().replace(/^K(?=.{3}$)/, '');
+  const providerProduct = weatherPowerLevel3Product(args.product);
+  if (!/^[A-Z0-9]{3}$/.test(site)) throw new Error('Radar site unavailable');
+  if (!providerProduct) throw new Error('WeatherPower product unavailable');
+  const minutes = [60, 120, 180].includes(args.minutes ?? 60) ? args.minutes ?? 60 : 60;
+  const key = `${site}:${providerProduct}:${minutes}`;
   const now = Date.now();
-  if (cachedFrames && cachedKey === cacheKey && now < cachedExpiresAt) return cachedFrames;
-
-  const u = new URL(`${API_BASE}/v1/radar/level3/timeline`);
-  u.searchParams.set('site', site);
-  u.searchParams.set('product', product);
-
-  const res = await fetch(u.toString());
-  const text = await res.text();
-  if (!res.ok) {
-    throw new Error(`Owned Level III timeline failed: ${res.status}${text ? ` ${text.slice(0, 160)}` : ''}`);
-  }
-
-  const json = JSON.parse(text) as Level3TimelineResponse;
-  if (!json.ok) throw new Error('Owned Level III timeline missing a valid frame');
-
-  const sourceFrames = Array.isArray(json.frames) && json.frames.length
-    ? json.frames
-    : [{ frame: json.frame, site: json.site, product: json.product, validTime: json.validTime, productTime: json.productTime, maxZoom: json.maxZoom }];
-
-  const frames = sourceFrames
-    .map((frame) => {
-      const frameSite = normalizeLevel3Site(frame.site ?? site);
-      const frameProduct = String(frame.product ?? product).trim().toUpperCase() as RadarProductId;
-      const iso = normalizeUtcIso(frame.validTime || frame.productTime);
-      if (!iso || frameProduct !== product || frameSite !== site) return null;
-      return {
-        iso,
-        template: buildLevel3TileTemplate(site, product, frame.frame),
-        maxZ: safeMaxZoom(frame.maxZoom ?? json.maxZoom),
-        label: `Owned Level III ${site} ${product} ${frame.frame || iso}`,
-        site,
-        product,
-        tileDelivery: frame.tileDelivery ?? json.tileDelivery ?? null,
-      } satisfies Level3RadarFrame;
-    })
-    .filter((frame): frame is Level3RadarFrame => !!frame)
-    .sort((a, b) => new Date(a.iso).getTime() - new Date(b.iso).getTime());
-
-  const newestMs = frames.reduce((best, frame) => {
-    const ms = new Date(frame.iso).getTime();
-    return Number.isFinite(ms) ? Math.max(best, ms) : best;
-  }, Number.NEGATIVE_INFINITY);
-  if (!frames.length || !Number.isFinite(newestMs) || now - newestMs > staleAfterMs) {
-    const ageMinutes = Number.isFinite(newestMs) ? Math.round((now - newestMs) / 60_000) : null;
-    throw new Error(`Owned Level III is unavailable${ageMinutes == null ? '' : ` (${ageMinutes} minutes old)`}`);
-  }
-
-  cachedKey = cacheKey;
-  cachedFrames = frames;
-  cachedExpiresAt = now + ttlMs;
-  return frames;
+  const hit = cache.get(key);
+  if (hit && hit.expires > now && now - Date.parse(hit.frames.at(-1)!.iso) <= STALE_MS) return hit.frames;
+  const inflight = pending.get(key);
+  if (inflight) return inflight;
+  const request = (async () => {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15_000);
+    try {
+      const url = new URL(`${API_BASE.replace(/\/+$/, '')}/v1/radar/weatherpower/level3/timeline`);
+      url.search = new URLSearchParams({ site, product: providerProduct, minutes: String(minutes) }).toString();
+      const res = await fetch(url.toString(), { signal: controller.signal });
+      if (!res.ok) throw new Error(`WeatherPower timeline unavailable (${res.status})`);
+      const json = JSON.parse(await res.text());
+      if (json.ok !== true || json.source !== 'weatherpower' || json.site !== site || json.product !== providerProduct ||
+          json.units !== (providerProduct === 'N0G' ? 'kt' : 'dBZ') || !Array.isArray(json.frames)) {
+        throw new Error('WeatherPower timeline identity unavailable');
+      }
+      const received = Date.now();
+      const frames: Level3RadarFrame[] = [];
+      const seen = new Set<string>();
+      for (const frame of json.frames) {
+        const ms = Date.parse(frame.validTime);
+        if (!Number.isFinite(ms) || ms > received + 60_000 || ms < received - minutes * 60_000 - 60_000 ||
+            frame.site !== site || frame.product !== providerProduct) continue;
+        const iso = new Date(ms).toISOString();
+        const expectedKey = `${site}_${providerProduct}_${iso.slice(0, 19).replace(/[-T:]/g, '_')}`;
+        if (frame.frame !== expectedKey || seen.has(iso)) continue;
+        seen.add(iso);
+        const params = new URLSearchParams({ site, product: providerProduct, frame: frame.frame });
+        frames.push({ iso, site, product: args.product, historyMinutes: minutes, source: 'weatherpower',
+          template: `${API_BASE.replace(/\/+$/, '')}/v1/radar/weatherpower/level3/tiles/{z}/{x}/{y}.png?${params}`,
+          maxZ: Math.min(16, Math.max(0, Number.isFinite(frame.maxZoom) ? Math.floor(frame.maxZoom) : 16)),
+          label: `WeatherPower ${site} ${providerProduct} ${iso}`, tileDelivery: 'weatherpower-immutable-frame' });
+      }
+      frames.sort((a, b) => Date.parse(a.iso) - Date.parse(b.iso));
+      const bounded = frames.slice(-60);
+      if (!bounded.length || received - Date.parse(bounded.at(-1)!.iso) > STALE_MS) throw new Error('WeatherPower scans unavailable or stale');
+      cache.delete(key);
+      cache.set(key, { expires: received + 60_000, frames: bounded });
+      while (cache.size > 8) cache.delete(cache.keys().next().value!);
+      return bounded;
+    } finally { clearTimeout(timeout); }
+  })();
+  pending.set(key, request);
+  try { return await request; } finally { pending.delete(key); }
 }

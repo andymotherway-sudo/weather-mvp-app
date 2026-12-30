@@ -34,7 +34,7 @@ import { MarinePointForecastInspector } from '../../components/maps/MarinePointF
 import { RadarLegend } from '../../components/maps/RadarLegend';
 import { WeatherPowerLegend } from '../../components/maps/WeatherPowerLegend';
 import { getRainfallProduct, RAINFALL_PRODUCTS } from '../lib/maps/radar/rainfallProducts';
-import { getWeatherPowerScale } from '../lib/maps/radar/weatherPowerScales';
+import { getWeatherPowerScale, getWeatherPowerLevel3Scale } from '../lib/maps/radar/weatherPowerScales';
 import { TimelineScrubber } from '../../components/maps/TimelineScrubber';
 import { StormScopeController } from '../../components/maps/storm-scope/StormScopeController';
 import {
@@ -98,7 +98,7 @@ const RADAR_MODE_STORAGE_KEY = 'omniwx:maps:radarMode:v1';
 const STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v2';
 const LEGACY_STATION_PRODUCT_STORAGE_KEY = 'omniwx:maps:stationProduct:v1';
 const STATION_PRODUCT_IDS = new Set<RadarProductId>(['N0Q', 'N0B', 'N0U', 'N0Z', 'N0S', 'EET']);
-const OWNED_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0S', 'EET', 'N0C', 'N0X', 'DVL', 'N0H']);
+const WEATHERPOWER_LEVEL3_PRODUCT_IDS = new Set<RadarProductId>(['N0B', 'N0U']);
 type MapChromeDensity = 'comfortable' | 'compact' | 'ultraCompact';
 type MapInteractionMode = 'explore' | 'animate' | 'inspect';
 
@@ -1498,7 +1498,7 @@ export default function MapsScreen() {
   const [marineForecastInspectorCollapsed, setMarineForecastInspectorCollapsed] = useState(false);
   const [mapInteractionMode, setMapInteractionMode] = useState<MapInteractionMode>('explore');
   const [stormScopeSourceMode, setStormScopeSourceMode] = useState<'auto' | 'mosaic' | 'local'>('auto');
-  const [stormScopeLocalProvider, setStormScopeLocalProvider] = useState<'iem' | 'level3'>('iem');
+  const [stormScopeLocalProvider, setStormScopeLocalProvider] = useState<'iem' | 'level3'>('level3');
   const [stormScopeRangeRingsEnabled, setStormScopeRangeRingsEnabled] = useState(true);
   const [stormScopeSitesVisible, setStormScopeSitesVisible] = useState(false);
   const [stationAnchor, setStationAnchor] = useState<{ lat: number; lon: number } | null>(null);
@@ -2381,7 +2381,7 @@ export default function MapsScreen() {
     return { lat: 39.5, lon: -98.35 };
   }, [region, selectedRadarSite, stationRadarMode]);
 
-  const nationalHistorySelected = !stationRadarMode && effectiveRadarProvider !== 'rainviewer';
+  const nationalHistorySelected = (!stationRadarMode && effectiveRadarProvider !== 'rainviewer') || (stationRadarMode && effectiveRadarProvider === 'level3');
   const effectiveRadarLoopHours = nationalHistorySelected ? Math.min(3, radarLoopHours) : radarLoopHours;
   const radarCtl = useRadarController({
     state,
@@ -2437,7 +2437,10 @@ export default function MapsScreen() {
   const weatherPowerMrmsActive = activeRadarProvider === 'mrms' && radarCtl.mrmsSource === 'weatherpower';
   const rainfallStatusText = weatherPowerMrmsActive && rainfallHours !== null && activeFrameIso
     ? `${rainfallHours}h total · Delayed hourly analysis · Ending ${new Date(activeFrameIso).toLocaleString()}` : null;
-  const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct) : null;
+  const weatherPowerLevel3Active = radarCtl.usingLevel3 && !!radarCtl.debug?.activeFrameTemplate?.includes('/v1/radar/weatherpower/level3/tiles/');
+  const weatherPowerActive = weatherPowerMrmsActive || weatherPowerLevel3Active;
+  const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct)
+    : weatherPowerLevel3Active ? getWeatherPowerLevel3Scale(product === 'N0U' ? 'N0G' : product) : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
   const wideRadarLegendLeft = showingSelectedMrmsProduct
@@ -2609,12 +2612,12 @@ export default function MapsScreen() {
     uiTemplates,
   ]);
 
-  const ownedLevel3Requested = stormScopeLocalZoom && stormScopeLocalProvider === 'level3';
-  const ownedLevel3ProductSupported = OWNED_LEVEL3_PRODUCT_IDS.has(product);
+  const weatherPowerLevel3Requested = stormScopeLocalZoom && stormScopeLocalProvider === 'level3';
+  const weatherPowerLevel3ProductSupported = WEATHERPOWER_LEVEL3_PRODUCT_IDS.has(product);
   const stationProductLoading =
     stormScopeLocalZoom &&
     (
-      ownedLevel3Requested
+      weatherPowerLevel3Requested
         ? radarCtl.level3Loading
         : radarCtl.iemLoading
     );
@@ -2624,19 +2627,7 @@ export default function MapsScreen() {
 
   const stationProductLatestOnly =
     product === 'N0Z' || product === 'EET' || product === 'NET';
-  const ownedLevel3HasTemplate = !!radarCtl.debug?.activeFrameTemplate?.includes('/v1/radar/level3/tiles/');
-  const ownedLevel3FrameCount = radarCtl.level3FrameCount ?? (radarCtl.usingLevel3 ? frameCount : 0);
-  const ownedLevel3RenderLine = ownedLevel3Requested
-    ? [
-        `provider=${radarCtl.effectiveRadarProvider}`,
-        `requested=${radarCtl.requestedRadarProvider}`,
-        `ownedFrames=${ownedLevel3FrameCount}`,
-        `visibleFrames=${frameCount}`,
-        radarCtl.level3TileDelivery ? `delivery=${radarCtl.level3TileDelivery}` : null,
-        `template=${radarCtl.level3TemplateAvailable || ownedLevel3HasTemplate ? 'level3' : 'missing'}`,
-        radarCtl.level3Error ? `error=${radarCtl.level3Error}` : null,
-      ].filter(Boolean).join(' | ')
-    : null;
+  const weatherPowerLevel3FrameCount = radarCtl.level3FrameCount ?? 0;
   const stationProductSourceLabel =
     !stormScopeEnabled
       ? 'Storm Scope off'
@@ -2645,11 +2636,11 @@ export default function MapsScreen() {
       : !stormScopeLocalZoom
           ? 'zoom in for local NEXRAD products'
           : radarCtl.usingLevel3
-            ? 'owned NOAA Level III'
-          : ownedLevel3Requested && !ownedLevel3ProductSupported
-            ? 'owned Level III unsupported here; using IEM fallback'
-          : ownedLevel3Requested && radarCtl.level3Error
-            ? 'owned Level III unavailable; using IEM fallback'
+            ? 'Data: WeatherPower'
+          : weatherPowerLevel3Requested && !weatherPowerLevel3ProductSupported
+            ? 'WeatherPower product unsupported; using IEM fallback'
+          : weatherPowerLevel3Requested && radarCtl.level3Error
+            ? 'WeatherPower unavailable; using IEM fallback'
           : radarCtl.usingLocalImage && (product === 'N0Q' || product === 'N0B' || product === 'N0Z')
             ? 'live local NEXRAD image'
           : stationProductLatestOnly
@@ -2660,31 +2651,11 @@ export default function MapsScreen() {
               ? 'source unavailable'
             : 'loading station scans';
 
-  const level3HealthProducts = radarCtl.level3Health?.products ?? [];
-  const level3HealthProduct = level3HealthProducts.find((item) => item.product === product) ?? null;
-  const stormScopeHealthLine =
-    ownedLevel3Requested && level3HealthProduct?.ok
-      ? [
-          `${product} healthy`,
-          typeof level3HealthProduct.ageMinutes === 'number'
-            ? `${level3HealthProduct.ageMinutes}m old`
-            : null,
-          typeof level3HealthProduct.frameCount === 'number'
-            ? `${level3HealthProduct.frameCount} frame${level3HealthProduct.frameCount === 1 ? '' : 's'}`
-            : null,
-          typeof level3HealthProduct.tileCount === 'number'
-            ? `${level3HealthProduct.tileCount} tiles`
-            : null,
-          typeof level3HealthProduct.maxZoom === 'number'
-            ? `z${level3HealthProduct.maxZoom}`
-            : null,
-          ownedLevel3RenderLine,
-        ].filter(Boolean).join(' · ')
-      : ownedLevel3Requested && level3HealthProduct && !level3HealthProduct.ok
-        ? `${product} unhealthy: ${level3HealthProduct.reason ?? 'status check failed'}`
-        : ownedLevel3Requested && radarCtl.level3HealthError
-          ? `Health check unavailable: ${radarCtl.level3HealthError}`
-          : ownedLevel3RenderLine;
+  const stormScopeHealthLine = weatherPowerLevel3Requested
+    ? weatherPowerLevel3Active ? `${weatherPowerLevel3FrameCount} native scans · Data: WeatherPower`
+      : radarCtl.level3Loading ? 'Loading WeatherPower scans; IEM fallback when available'
+      : radarCtl.level3Error ? 'WeatherPower unavailable; IEM fallback when available' : null
+    : null;
 
   const stormScopeMode: 'mosaic' | 'local' = stormScopeLocalZoom ? 'local' : 'mosaic';
   const stormScopeStatusLabel = stormScopeLocalZoom ? 'Local' : 'National';
@@ -2694,7 +2665,7 @@ export default function MapsScreen() {
       : 'Distance pending';
   const stormScopeTiltLabel =
     stormScopeLocalZoom && product !== 'EET' && product !== 'NET'
-      ? '0.5° tilt'
+      ? weatherPowerLevel3Active ? 'Lowest tilt' : '0.5° tilt'
       : null;
   const stormScopeSiteTitle = stormScopeLocalZoom && selectedRadarSite
     ? `${getStationDisplayId(selectedRadarSite)} · ${selectedRadarSite.name}`
@@ -2712,7 +2683,7 @@ export default function MapsScreen() {
       ? 'Broad mosaic selected. Switch to Local for NEXRAD products.'
       : 'Local products available when zoomed closer or by selecting Local.';
   const stormScopeWarningMessage =
-    radarCtl.iemError && stormScopeLocalZoom
+    radarCtl.iemError && stormScopeLocalZoom && !weatherPowerLevel3Active
       ? `${radarProductMeta.legendTitle} unavailable: ${radarCtl.iemError}`
       : stationProductUnavailable
       ? `${radarProductMeta.legendTitle} temporarily unavailable`
@@ -2732,7 +2703,7 @@ export default function MapsScreen() {
 
   useEffect(() => {
     if (!stormScopeLocalZoom) return;
-    if (ownedLevel3Requested) return;
+    if (weatherPowerLevel3Requested) return;
     if (pendingStationProduct) return;
     if (stationProductLoading) return;
     if (stationProduct !== 'N0B') return;
@@ -2747,16 +2718,16 @@ export default function MapsScreen() {
     stationProductUnavailable,
     stormScopeIsStale,
     stormScopeLocalZoom,
-    ownedLevel3Requested,
+    weatherPowerLevel3Requested,
   ]);
 
   const stormScopeProductOptions = useMemo(() => {
     return STATION_RADAR_PRODUCTS.map((item) => {
-      const ownedLevel3Mode = stormScopeLocalProvider === 'level3';
-      const ownedLevel3Available = ownedLevel3Mode && OWNED_LEVEL3_PRODUCT_IDS.has(item.id as RadarProductId);
+      const weatherPowerLevel3Mode = stormScopeLocalProvider === 'level3';
+      const weatherPowerLevel3Available = weatherPowerLevel3Mode && WEATHERPOWER_LEVEL3_PRODUCT_IDS.has(item.id as RadarProductId);
       const available =
-        stormScopeLocalZoom && ownedLevel3Mode
-          ? ownedLevel3Available
+        stormScopeLocalZoom && weatherPowerLevel3Mode
+          ? weatherPowerLevel3Available
           : stormScopeLocalZoom
             ? item.enabled
           : item.id === 'N0Q';
@@ -2765,8 +2736,8 @@ export default function MapsScreen() {
         : item.id === 'N0Q';
       const isAnimatedReflectivity = item.id === 'N0Q' || item.id === 'N0B';
       const readyLabel =
-        ownedLevel3Available
-          ? 'Owned NOAA Level III beta'
+        weatherPowerLevel3Available
+          ? item.id === 'N0U' ? 'WeatherPower N0G · radial velocity in knots' : 'WeatherPower N0B · reflectivity in dBZ'
         : item.id === 'N0U'
           ? 'Upstream animated velocity when available'
           : item.id === 'N0Z'
@@ -2779,10 +2750,10 @@ export default function MapsScreen() {
                     ? 'Upstream animated local scans'
                     : 'Animated local scans';
       const unavailableReason =
-        stormScopeLocalZoom && ownedLevel3Mode && !ownedLevel3Available
+        stormScopeLocalZoom && weatherPowerLevel3Mode && !weatherPowerLevel3Available
           ? item.id === 'N0Q'
-            ? 'Owned Level III reflectivity uses HREFL right now.'
-            : 'This product is not owned yet; use IEM fallback for now.'
+            ? 'Select N0B reflectivity for WeatherPower.'
+            : 'Use IEM for this product; WeatherPower currently supports reflectivity and base velocity.'
         : !stormScopeLocalZoom && item.id !== 'N0Q'
           ? stormScopeSourceMode === 'mosaic'
             ? 'Switch Storm Scope source to Local for NEXRAD products.'
@@ -2795,8 +2766,8 @@ export default function MapsScreen() {
 
       return {
         id: String(item.id),
-        shortLabel: item.shortLabel,
-        title: item.label,
+        shortLabel: weatherPowerLevel3Available && item.id === 'N0U' ? 'Velocity' : item.shortLabel,
+        title: weatherPowerLevel3Available && item.id === 'N0U' ? 'Base radial velocity (N0G)' : item.label,
         subtitle: available ? readyLabel : item.subtitle,
         available,
         unavailableReason,
@@ -2807,8 +2778,8 @@ export default function MapsScreen() {
             ? 'Switching...'
             : 'Loading...'
           : available
-            ? ownedLevel3Available
-                ? 'Owned beta'
+            ? weatherPowerLevel3Available
+                ? 'WeatherPower'
               : item.id === 'N0B' || item.id === 'N0Q'
                 ? 'Upstream'
                 : item.id === 'N0Z' || item.id === 'EET'
@@ -2849,6 +2820,17 @@ export default function MapsScreen() {
       onPress: () => setStormScopeSourceMode('local'),
     },
     {
+      id: 'local-weatherpower',
+      label: 'WeatherPower',
+      active: stormScopeLocalProvider === 'level3',
+      onPress: () => {
+        setStormScopeLocalProvider('level3');
+        setStormScopeSourceMode('local');
+        setPendingStationProduct(null);
+        if (!WEATHERPOWER_LEVEL3_PRODUCT_IDS.has(stationProduct)) setStationProduct('N0B');
+      },
+    },
+    {
       id: 'local-iem',
       label: 'IEM',
       active: stormScopeLocalProvider === 'iem',
@@ -2886,6 +2868,7 @@ export default function MapsScreen() {
     dispatch,
     lightningEnabled,
     stormScopeLocalProvider,
+    stationProduct,
     stormScopeRangeRingsEnabled,
     stormScopeSitesVisible,
     stormScopeSourceMode,
@@ -4215,12 +4198,12 @@ export default function MapsScreen() {
     }
 
     if (stationRadarMode) {
-      if (ownedLevel3Requested) {
-        if (radarCtl.level3Loading) return 'Refreshing owned Level III';
-        if (radarCtl.level3Error) return 'Owned Level III unavailable';
-        if (ownedLevel3FrameCount > 1) return `${ownedLevel3FrameCount} frames / owned Level III`;
-        if (ownedLevel3FrameCount === 1) return 'Latest owned Level III frame only';
-        return 'Loading owned Level III';
+      if (weatherPowerLevel3Requested) {
+        if (radarCtl.level3Loading) return 'Refreshing WeatherPower scans';
+        if (radarCtl.level3Error) return 'WeatherPower unavailable; IEM fallback';
+        if (weatherPowerLevel3FrameCount > 1) return `${weatherPowerLevel3FrameCount} frames / WeatherPower`;
+        if (weatherPowerLevel3FrameCount === 1) return 'Latest WeatherPower scan only';
+        return 'Loading WeatherPower scans';
       }
       if (frameCount > 1) return `${frameCount} frames / local radar history`;
       if (radarCtl.iemLoading) return 'Refreshing local radar history';
@@ -4265,10 +4248,10 @@ export default function MapsScreen() {
     ownedMrmsFrameCount,
     uiFrames,
     radarCtl.usingLocalImage,
-    ownedLevel3Requested,
+    weatherPowerLevel3Requested,
     radarCtl.level3Error,
     radarCtl.level3Loading,
-    ownedLevel3FrameCount,
+    weatherPowerLevel3FrameCount,
     stationProductLatestOnly,
     stationRadarMode,
     wideRadarProvider,
@@ -4329,7 +4312,12 @@ export default function MapsScreen() {
   const showFireDetailPanel = fireInteractionEnabled && (wildfireDetailLoading || selectedWildfire != null || showRestrictionDetail);
   const showAviationPanel = state.viewId === 'aviation' && aviationOverlayEnabled;
   const animationViewportRegion = animationRecordRegion ?? effectiveRegion;
-  const radarLoadMessage = !radarViewActive || stormScopeActive || wideRadarProvider === 'rainviewer' ? null
+  const radarLoadMessage = radarViewActive && weatherPowerLevel3Requested
+    ? radarCtl.level3Loading && !weatherPowerLevel3Active ? 'Loading WeatherPower station scans…'
+      : weatherPowerLevel3Active && radarCtl.initialRender.waiting
+        ? radarCtl.initialRender.slow ? 'Map imagery is taking longer to load. Missing imagery does not mean clear conditions.' : 'Loading station map imagery…'
+        : radarCtl.level3Error ? 'WeatherPower unavailable; IEM fallback when available.' : null
+    : !radarViewActive || stormScopeActive || wideRadarProvider === 'rainviewer' ? null
     : radarCtl.mrmsLoading && !radarCtl.mrmsFrameCount
       ? 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' history…'
       : activeRadarProvider === 'mrms' && radarCtl.initialRender.waiting
@@ -4606,7 +4594,7 @@ export default function MapsScreen() {
   const animationProductLabel = useMemo(() => {
     let label = 'Weather loop';
     if (activeAnimationKind === 'radar') {
-      const radarLabel = weatherPowerMrmsActive ? wideMrmsProductMeta.title : radarProductMeta?.summaryLabel ?? radarProductMeta?.chipLabel ?? 'Radar';
+      const radarLabel = weatherPowerMrmsActive ? wideMrmsProductMeta.title : weatherPowerLevel3Active ? `${weatherPowerScale?.title ?? 'Radar'} (${weatherPowerScale?.units ?? ''})` : radarProductMeta?.summaryLabel ?? radarProductMeta?.chipLabel ?? 'Radar';
       const layers = [radarLabel];
       if (cloudsEnabled) layers.push('visible clouds');
       if (goesTrueColorEnabled) layers.push('true color');
@@ -4641,6 +4629,8 @@ export default function MapsScreen() {
     radarProductMeta?.chipLabel,
     radarProductMeta?.summaryLabel,
     weatherPowerMrmsActive,
+    weatherPowerLevel3Active,
+    weatherPowerScale,
     wideMrmsProductMeta.title,
     windParticlesEnabled,
   ]);
@@ -4822,7 +4812,7 @@ export default function MapsScreen() {
         title: 'OMNIwx',
         subtitle: placeLabel,
         productLabel: animationProductLabel,
-        attribution: activeAnimationKind === 'radar' && weatherPowerMrmsActive ? 'Data: WeatherPower' : '',
+        attribution: activeAnimationKind === 'radar' && weatherPowerActive ? 'Data: WeatherPower' : '',
         width,
         height,
         fps: 30,
@@ -4855,7 +4845,7 @@ export default function MapsScreen() {
     animationExportFrames,
     animationExportSize,
     animationProductLabel,
-    weatherPowerMrmsActive,
+    weatherPowerActive,
   ]);
 
   const animationExportPercent = useMemo(() => {
@@ -6291,14 +6281,14 @@ export default function MapsScreen() {
               </Text>
             </Pressable>
             {animationExporting ? <Text style={styles.recordExportHint}>Building smooth MP4 in the background</Text> : null}
-            {weatherPowerMrmsActive ? <Text style={styles.recordExportHint}>Data: WeatherPower</Text> : null}
+            {weatherPowerActive ? <Text style={styles.recordExportHint}>Data: WeatherPower</Text> : null}
           </View>
         ) : (
           <View pointerEvents="box-none" style={styles.topChrome}>
-            {(weatherPowerMrmsActive || radarLoadMessage) && !showRadarInspector ? (
+            {(weatherPowerActive || radarLoadMessage) && !showRadarInspector ? (
               <View pointerEvents="none" style={styles.radarSourceAttributionWrap}>
                 <Glass style={styles.astroLegendCard}>
-                  {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                  {weatherPowerActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
                   {rainfallStatusText ? <Text style={styles.restrictionLegendLabel}>{rainfallStatusText}</Text> : null}
                   {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
                 </Glass>
@@ -6333,9 +6323,9 @@ export default function MapsScreen() {
 
         {!animationRecordMode && showRadarInspector ? (
           <View style={[styles.legendWrap, styles.topLegendWrap]}>
-            {weatherPowerMrmsActive || radarLoadMessage ? (
+            {weatherPowerActive || radarLoadMessage ? (
               <Glass style={styles.astroLegendCard}>
-                {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                {weatherPowerActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
                   {rainfallStatusText ? <Text style={styles.restrictionLegendLabel}>{rainfallStatusText}</Text> : null}
                 {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
               </Glass>
@@ -6355,7 +6345,7 @@ export default function MapsScreen() {
                 loadingMessage={stormScopeLoadingMessage}
                 warningMessage={stormScopeWarningMessage}
                 stale={stormScopeIsStale}
-                legendUnavailable={weatherPowerMrmsActive && !weatherPowerScale}
+                legendUnavailable={weatherPowerActive && !weatherPowerScale}
                 weatherPowerScale={weatherPowerScale}
                 legend={{
                   style: stormScopeNexradVisible ? radarProductMeta.legendStyle : 'reflectivity',
