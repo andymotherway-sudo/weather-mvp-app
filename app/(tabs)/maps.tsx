@@ -33,6 +33,7 @@ import { MarineMapLayers } from '../../components/maps/MarineMapLayers';
 import { MarinePointForecastInspector } from '../../components/maps/MarinePointForecastInspector';
 import { RadarLegend } from '../../components/maps/RadarLegend';
 import { WeatherPowerLegend } from '../../components/maps/WeatherPowerLegend';
+import { getRainfallProduct, RAINFALL_PRODUCTS } from '../lib/maps/radar/rainfallProducts';
 import { getWeatherPowerScale } from '../lib/maps/radar/weatherPowerScales';
 import { TimelineScrubber } from '../../components/maps/TimelineScrubber';
 import { StormScopeController } from '../../components/maps/storm-scope/StormScopeController';
@@ -124,6 +125,12 @@ const MRMS_PRODUCT_OPTIONS: {
     label: 'Tops',
     title: 'Echo tops',
     note: 'Preview product for storm height context.',
+  },
+  {
+    id: 'MultiSensor_QPE_24H_Pass2',
+    label: 'Totals',
+    title: '24h precipitation total (estimate)',
+    note: 'Delayed hourly multi-sensor analysis.',
   },
   {
     id: 'MESH_Max_30min',
@@ -2420,12 +2427,16 @@ export default function MapsScreen() {
   const activeRadarProvider = radarCtl.effectiveRadarProvider ?? effectiveRadarProvider;
   const radarProductMeta = RADAR_PRODUCT_META[product];
   const wideMrmsProductMeta =
-    MRMS_PRODUCT_OPTIONS.find((item) => item.id === wideMrmsProduct) ?? MRMS_PRODUCT_OPTIONS[0];
+    getRainfallProduct(wideMrmsProduct) ?? MRMS_PRODUCT_OPTIONS.find((item) => item.id === wideMrmsProduct) ?? MRMS_PRODUCT_OPTIONS[0];
   const ownedMrmsFrameCount = radarCtl.mrmsFrameCount ?? (activeRadarProvider === 'mrms' ? frameCount : 0);
   const ownedMrmsHasTemplate = !!radarCtl.mrmsTemplateAvailable || (
     activeRadarProvider === 'mrms' && uiTemplates.some((template) => !!template)
   );
+  const rainfallHours = getRainfallProduct(wideMrmsProduct)?.hours ?? null;
+  const rainfallTimeline = activeRadarProvider === 'mrms' && rainfallHours !== null;
   const weatherPowerMrmsActive = activeRadarProvider === 'mrms' && radarCtl.mrmsSource === 'weatherpower';
+  const rainfallStatusText = weatherPowerMrmsActive && rainfallHours !== null && activeFrameIso
+    ? `${rainfallHours}h total · Delayed hourly analysis · Ending ${new Date(activeFrameIso).toLocaleString()}` : null;
   const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct) : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
@@ -4034,7 +4045,7 @@ export default function MapsScreen() {
   const satelliteFrameCount = satellitePlaybackFrames.length;
   const satelliteTimelineActive = !radarEnabled && animatedSatelliteEnabled && satelliteFrameCount > 1;
   const timelineLoopHours = radarEnabled ? effectiveRadarLoopHours : satelliteLoopHours;
-  const timelineHourOptions = radarEnabled && nationalHistorySelected
+  const timelineHourOptions = rainfallTimeline ? [] : radarEnabled && nationalHistorySelected
     ? WEATHERPOWER_LOOP_HOUR_OPTIONS
     : radarEnabled ? RADAR_LOOP_HOUR_OPTIONS : SATELLITE_LOOP_HOUR_OPTIONS;
   const setAtmosphericFrameByIso = useCallback((iso: string | null) => {
@@ -4226,6 +4237,7 @@ export default function MapsScreen() {
       return 'Using RainViewer fallback';
     }
     if (activeRadarProvider === 'mrms' && radarCtl.mrmsLoading) return 'Refreshing MRMS preview';
+    if (rainfallTimeline && ownedMrmsFrameCount > 0) return `${frameCount} hourly analyses · ${rainfallHours}h totals`;
     if (activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 2) {
       const spanMinutes = uiFrames.length > 1 ? Math.round((Date.parse(uiFrames[uiFrames.length - 1].iso) - Date.parse(uiFrames[0].iso)) / 60_000) : 0;
       return weatherPowerMrmsActive ? `${frameCount} frames · ${spanMinutes}m available` : `${ownedMrmsFrameCount} frames / MRMS`;
@@ -4247,6 +4259,8 @@ export default function MapsScreen() {
     radarCtl.iemLoading,
     radarCtl.localError,
     radarCtl.mrmsError,
+    rainfallTimeline,
+    rainfallHours,
     radarCtl.mrmsLoading,
     ownedMrmsFrameCount,
     uiFrames,
@@ -6285,6 +6299,7 @@ export default function MapsScreen() {
               <View pointerEvents="none" style={styles.radarSourceAttributionWrap}>
                 <Glass style={styles.astroLegendCard}>
                   {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                  {rainfallStatusText ? <Text style={styles.restrictionLegendLabel}>{rainfallStatusText}</Text> : null}
                   {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
                 </Glass>
               </View>
@@ -6321,6 +6336,7 @@ export default function MapsScreen() {
             {weatherPowerMrmsActive || radarLoadMessage ? (
               <Glass style={styles.astroLegendCard}>
                 {weatherPowerMrmsActive ? <Text style={styles.restrictionLegendLabel}>Data: WeatherPower</Text> : null}
+                  {rainfallStatusText ? <Text style={styles.restrictionLegendLabel}>{rainfallStatusText}</Text> : null}
                 {radarLoadMessage ? <Text accessibilityLiveRegion="polite" style={styles.restrictionLegendLabel}>{radarLoadMessage}</Text> : null}
               </Glass>
             ) : null}
@@ -6413,7 +6429,7 @@ export default function MapsScreen() {
                       <MiniToggle
                         key={item.id}
                         label={item.label}
-                        active={wideMrmsProduct === item.id}
+                        active={item.id === 'MultiSensor_QPE_24H_Pass2' ? rainfallHours !== null : wideMrmsProduct === item.id}
                         onPress={() => {
                           setWideMrmsProduct(item.id);
                           if (wideRadarProvider === 'rainviewer') setWideRadarProvider('auto');
@@ -6421,6 +6437,12 @@ export default function MapsScreen() {
                         }}
                       />
                     ))}
+                  </View>
+                ) : null}
+                {rainfallHours !== null ? (
+                  <View style={styles.radarChooserPanel}>
+                    <Text style={styles.restrictionLegendLabel}>Accumulation</Text>
+                    {RAINFALL_PRODUCTS.map(item => <MiniToggle key={item.id} label={item.hours + 'h'} active={wideMrmsProduct === item.id} onPress={() => setWideMrmsProduct(item.id)} />)}
                   </View>
                 ) : null}
                 <Text style={styles.legendCardMeta}>
@@ -6711,7 +6733,7 @@ export default function MapsScreen() {
                   <Glass style={styles.timelineDock}>
                   {(radarEnabled || animatedSatelliteEnabled) && timelineDockExpanded ? (
                     <View style={styles.satelliteLoopControls}>
-                      <Text style={styles.satelliteLoopLabel}>{radarEnabled ? 'Range' : 'Loop'}</Text>
+                      <Text style={styles.satelliteLoopLabel}>{rainfallTimeline ? 'Recent analyses' : radarEnabled ? 'Range' : 'Loop'}</Text>
                       <View style={styles.satelliteLoopChips}>
                         {timelineHourOptions.map((hours) => {
                           const active = timelineLoopHours === hours;

@@ -8,6 +8,21 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it.each(['01', '03', '06', '12', '24', '48', '72'])('recognizes %s-hour precipitation totals and rejects another accumulation tile', async (window) => {
+    const duration = await SELF.fetch(new Request(`https://omniwx.test/v1/radar/mrms/timeline?product=MultiSensor_QPE_${window}H_Pass2&minutes=300`));
+    expect(await duration.json()).toEqual({ ok: false, error: 'history-minutes-must-be-60-120-or-180' });
+    const other = window === '24' ? '01' : '24';
+    const tile = await SELF.fetch(new Request(`https://omniwx.test/v1/radar/mrms/tiles/3/1/2.png?product=MultiSensor_QPE_${window}H_Pass2&frame=MultiSensor_QPE_${other}H_Pass2_00.00__20261230-010000`));
+    expect(tile.status).toBe(400);
+    expect(await tile.json()).toEqual({ ok: false, error: 'weatherpower-mrms-frame-or-tile-invalid' });
+  });
+
+  it('rejects unsupported precipitation accumulation periods', async () => {
+    const response = await SELF.fetch(new Request('https://omniwx.test/v1/radar/mrms/timeline?product=MultiSensor_QPE_05H_Pass2&minutes=180'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: 'weatherpower-mrms-product-not-supported' });
+  });
+
   it('recognizes only the explicit 30-minute hail product and validates history duration', async () => {
     const response = await SELF.fetch(new Request('https://omniwx.test/v1/radar/mrms/timeline?product=MESH_Max_30min&minutes=300'));
     expect(response.status).toBe(400);

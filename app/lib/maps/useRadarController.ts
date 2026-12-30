@@ -4,6 +4,7 @@ import { Dimensions, PixelRatio } from 'react-native';
 import type { RadarOverlay, Region } from '../../../components/maps/MapRenderer';
 import { fetchLevel3Frames, supportsLevel3Product, type Level3RadarFrame } from './radar/providers/level3';
 import { fetchMrmsFrames, type MrmsRadarFrame } from './radar/providers/mrms';
+import { getRainfallProduct, type RainfallProductId } from './radar/rainfallProducts';
 import { useInitialRadarRender } from './radar/useInitialRadarRender';
 import { createRainViewerProvider } from './radar/providers/rainviewer';
 import { fetchRadarBackendStatus, type RadarBackendStatus } from './radar/providers/status';
@@ -243,7 +244,8 @@ export type MrmsProductId =
   | 'ReflectivityAtLowestAltitude'
   | 'EchoTop_18'
   | 'PrecipRate'
-  | 'MESH_Max_30min';
+  | 'MESH_Max_30min'
+  | RainfallProductId;
 
 function getRadarFetchProfile(
   zoom: number,
@@ -329,7 +331,7 @@ export function useRadarController(args: {
   const stationMode = args.stationMode === true;
   const radarSiteId3 = args.radarSiteId3 ?? null;
   const requestedLoopHours = Number.isFinite(args.loopHours as number) ? Math.max(1, Number(args.loopHours)) : null;
-  const mrmsHistoryMinutes = Math.min(3, Math.max(1, Math.round(requestedLoopHours ?? 1))) * 60;
+  const mrmsHistoryMinutes = getRainfallProduct(mrmsProduct) ? 180 : Math.min(3, Math.max(1, Math.round(requestedLoopHours ?? 1))) * 60;
 
   const radarEnabled = !!state.layers?.['radar.reflectivity']?.enabled;
   const rawStormMode = getStormMode(state);
@@ -1385,7 +1387,7 @@ export function useRadarController(args: {
    * =========================================================================
    */
   const radarOverlay: RadarOverlay = useMemo(() => {
-    const productStyle = mrmsSelected && mrmsProduct === 'MESH_Max_30min' ? 'neutral' : getRadarProductStyle(product);
+    const productStyle = mrmsSelected && (mrmsProduct === 'MESH_Max_30min' || getRainfallProduct(mrmsProduct)) ? 'neutral' : getRadarProductStyle(product);
 
     const activeFrameTemplate = effectiveTemplates[safeFrameIndex] ?? '';
     const visibleTemplate =

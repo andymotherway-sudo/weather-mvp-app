@@ -4,35 +4,37 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.368` |
-| Android version code | `10386` |
-| Scope | Add radar-estimated 30-minute maximum MESH hail size with provider scale and explicit Worker window. Worker activation approved and deployed; authenticated histories/tiles passed. Device and active-event acceptance remain pending. |
+| App version | `1.1.369` |
+| Android version code | `10387` |
+| Scope | Add 1/3/6/12/24/48/72-hour precipitation totals with provider inch scale, delayed hourly analysis times, window validation and separate accumulation controls. Production rainfall activation and device validation pending. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.368-10386.aab` |
-| Built | 2026-12-29 19:22:09 America/Phoenix |
-| Size | 171,803,608 bytes |
-| SHA-256 | `7622626C38A49C6119894457EFEF3AA61547B6893E58007FD0C0E43CA77FB84F` |
+| Handoff copy | `builds/omniwx-alpha-1.1.369-10387.aab` |
+| Built | 2026-12-29 20:03:45 America/Phoenix |
+| Size | 171,805,601 bytes |
+| SHA-256 | `8AA011EB020A4E756A6B31A63718DC78F482FB6482315395C3C90705168A5D3C` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
+The canonical Windows build completed in 5m 46s. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. Both fresh AAB copies match in size and SHA-256; the embedded manifest confirms 1.1.369 / 10387, and the packaged JavaScript contains the updated totals handbook text. For 10387, app TypeScript, lint and 20 focused tests pass. WSL Worker type checking, 91 integration/service tests and the 17-test unit suite pass. Catalog/history and one public-renderer PNG per period are validated. No production rainfall deployment or authenticated rainfall parity check has occurred. The user reported hail looks good; this is session acceptance, without a new screenshot or independently confirmed installed version.
+
 Production Worker version `efd91f4f-c4fa-4fe3-bdef-9d23971f1cd0` was deployed with explicit user approval from source commit `98d871f`. All five products passed 60/120/180-minute timeline and PNG checks after deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
 
 The user confirmed that 1.1.367 / 10385 works, closing the reported Tops initial-loading issue for that session. After being asked to verify export attribution and basemap readability, the user replied "looks good." Record this as user-reported export presentation acceptance; no new exported file, device model, or detailed scenario checklist was supplied. Broader playback/fallback/gesture regression remains separate. Prior commit a72f973 passed GitHub CI 52659103051.
 
-Hail integration is deployed with approval. Public provider histories for an explicit 30-minute accumulation returned 15/30/45 frames for 60/120/180 minutes; the default upstream hail response instead uses a 24-hour maximum. The Worker pins window=30 and rejects mismatched frame keys. Initial public samples were transparent. Post-deployment authenticated hail histories returned the correct 30-minute window and 15/30/45 frames; immutable PNGs decoded, and a same-frame public/API tile matched byte-for-byte. Four z3 production samples had 0/1/0/0 nontransparent pixels. This verifies delivery, not a meaningful active-hail event or ground-truth accuracy. Device acceptance remains pending. App TypeScript, lint and 19 focused tests passed. WSL Worker type checking, 75 integration/service tests and the 17-test unit suite passed. The canonical Windows runner completed in 4m 53s; fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.368 / 10386. Jarsigner returned `jar verified` with the existing certificate/timestamp/ZIP-order warnings. Source commit `98d871f` passed CI run `52662325635`.
+Hail integration is deployed with approval. Public provider histories for an explicit 30-minute accumulation returned 15/30/45 frames for 60/120/180 minutes; the default upstream hail response instead uses a 24-hour maximum. The Worker pins window=30 and rejects mismatched frame keys. Initial public samples were transparent. Post-deployment authenticated hail histories returned the correct 30-minute window and 15/30/45 frames; immutable PNGs decoded, and a same-frame public/API tile matched byte-for-byte. Four z3 production samples had 0/1/0/0 nontransparent pixels. This verifies delivery, not a meaningful active-hail event or ground-truth accuracy. The user subsequently reported it looks good; active-event validation remains pending. For the preceding 10386 release, app TypeScript, lint and 19 focused tests passed. WSL Worker type checking, 75 integration/service tests and the 17-test unit suite passed. The canonical Windows runner completed in 4m 53s; fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.368 / 10386. Jarsigner returned `jar verified` with the existing certificate/timestamp/ZIP-order warnings. Source commit `98d871f` passed CI run `52662325635`.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Hail shows the radar-estimated maximum over the 30 minutes ending at each frame time, in inches. Verify provider imagery, attribution, export labels and history on device. Backend delivery is validated.
+After backend activation, open Maps > Inspect > national product picker > Totals. Check all seven accumulation periods, provider inch colors, delayed hourly analysis/end time, sparse playback and fallback labels. Verify attribution and the selected accumulation period in exports, then pan/zoom and return to reflectivity. Production rainfall delivery and device acceptance are still pending.
 
 ### Store-Facing Notes
 
-Adds a clearly labeled 30-minute maximum hail-size estimate with provider colors and attribution. The matching backend is activated.
+Adds 1- to 72-hour precipitation totals with provider colors, attribution and clear delayed-analysis times. Accumulation period and playback history are separate.
 
 ### Internal Test Focus
 

@@ -57,9 +57,40 @@ function client(fetch, globals = {}) {
   const source = fs.readFileSync(new URL('../app/lib/maps/radar/providers/mrms.ts', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
   const exports = {};
-  vm.runInNewContext(compiled, { exports, require: () => ({ API_BASE: 'https://worker.test' }), fetch, URL, URLSearchParams, Date, AbortController, setTimeout, clearTimeout, ...globals });
+  const rainfall = {};
+  const rainfallSource = fs.readFileSync(new URL('../app/lib/maps/radar/rainfallProducts.ts', import.meta.url), 'utf8');
+  vm.runInNewContext(ts.transpileModule(rainfallSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: rainfall });
+  vm.runInNewContext(compiled, { exports, require: (name) => name.includes('rainfallProducts') ? rainfall : ({ API_BASE: 'https://worker.test' }), fetch, URL, URLSearchParams, Date, AbortController, setTimeout, clearTimeout, ...globals });
   return exports.fetchMrmsFrames;
 }
+
+test('accumulation windows preserve sparse delayed hourly analyses and isolate caches', async () => {
+  const calls = [];
+  const newest = Date.now() - 120 * 60_000;
+  const fetchFrames = client(async url => {
+    calls.push(new URL(url));
+    return { ok: true, text: async () => JSON.stringify({ ok: true, source: 'weatherpower', frames: [
+      { frame: 'hour-1', validTime: new Date(newest - 60 * 60_000).toISOString() },
+      { frame: 'hour-2', validTime: new Date(newest).toISOString() },
+    ] }) };
+  });
+  for (const window of ['01', '03', '06', '12', '24', '48', '72']) {
+    const product = `MultiSensor_QPE_${window}H_Pass2`;
+    const frames = await fetchFrames({ product, minutes: 60 });
+    assert.equal(frames.length, 2);
+    assert.equal(frames.at(-1).iso, new Date(newest).toISOString());
+    assert.match(frames[0].template, new RegExp(product));
+    await fetchFrames({ product, minutes: 180 });
+    const scale = providerScales()(product);
+    assert.equal(scale.units, 'in');
+    assert.match(scale.detail, /Delayed hourly.*liquid-equivalent/);
+  }
+  assert.equal(calls.length, 7);
+  assert.ok(calls.every(url => url.searchParams.get('minutes') === '180'));
+  assert.equal(providerScales()('MultiSensor_QPE_05H_Pass2'), null);
+  const stale = client(async () => ({ ok: true, text: async () => JSON.stringify({ ok: true, frames: [{ frame: 'old', validTime: new Date(Date.now() - 181 * 60_000).toISOString() }] }) }));
+  await assert.rejects(stale({ product: 'MultiSensor_QPE_24H_Pass2' }), /stale/);
+});
 
 test('history cache separates durations and products, preserves times, and caps frames', async () => {
   const calls = [];

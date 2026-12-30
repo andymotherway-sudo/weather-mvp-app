@@ -2,6 +2,30 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "../src/services/weatherPowerMrms";
 
 describe("WeatherPower MRMS service", () => {
+  it.each(['01', '03', '06', '12', '24', '48', '72'])("requests explicit %s-hour accumulation without inventing radar cadence", async (window) => {
+    const frames = ['00', '01'].map(hour => ({ key: `MultiSensor_QPE_${window}H_Pass2_00.00__20261230-${hour}0000`, valid: `2026-12-30T${hour}:00:00Z` }));
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames })));
+    const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: 'test-only' }, 'rain', fetchSpy as typeof fetch, 180, window);
+    const url = new URL(String(fetchSpy.mock.calls[0][0]));
+    expect(url.searchParams.get('window')).toBe(window);
+    expect(url.searchParams.get('minutes')).toBe('180');
+    expect(result).toMatchObject({ ok: true, frames: frames.map(frame => ({ key: frame.key, validTime: frame.valid.replace('Z', '.000Z') })) });
+  });
+
+  it('isolates concurrent accumulation windows and rejects mislabeled frames', async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: 'MultiSensor_QPE_24H_Pass2_00.00__20261230-010000', valid: '2026-12-30T01:00:00Z' }] })));
+    const env = { WEATHERPOWER_API_KEY: 'test-only' };
+    const [day, hour] = await Promise.all([
+      fetchWeatherPowerMrmsHistory(env, 'rain', fetchSpy as typeof fetch, 180, '24'),
+      fetchWeatherPowerMrmsHistory(env, 'rain', fetchSpy as typeof fetch, 180, '01'),
+    ]);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(day.ok).toBe(true);
+    expect(hour).toMatchObject({ ok: false, error: 'invalid-response' });
+    await expect(fetchWeatherPowerMrmsHistory(env, 'rain', fetchSpy as typeof fetch, 180, '05')).resolves.toMatchObject({ ok: false, status: 400 });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+  });
+
   it.each([60, 120, 180])("pins hail to a 30-minute maximum for %i-minute playback history", async (minutes) => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: "MESH_Max_30min_00.50__20261230-021000", valid: "2026-12-30T02:10:00Z" }] })));
     const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: "test-only" }, "hail", fetchSpy as typeof fetch, minutes);

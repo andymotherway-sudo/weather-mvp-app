@@ -1,6 +1,10 @@
 const WEATHERPOWER_RENDER_BASE_URL = "https://weatherpower.app/wpcc-render";
 const WEATHERPOWER_TIMEOUT_MS = 12_000;
 
+export function weatherPowerRainWindow(product: string): string | null {
+  return /^MultiSensor_QPE_(01|03|06|12|24|48|72)H_Pass2$/.exec(product)?.[1] ?? null;
+}
+
 export type WeatherPowerMrmsEnv = { WEATHERPOWER_API_KEY?: string };
 export type WeatherPowerMrmsFrame = { key: string; validTime: string };
 type WeatherPowerHistoryResult =
@@ -63,25 +67,27 @@ const historyInFlight = new Map<string, Promise<WeatherPowerHistoryResult>>();
 
 // Coalesce concurrent misses inside this isolate only. Edge caches and other
 // isolates remain independent; this is not a global upstream request limit.
-export function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch, minutes = 60): Promise<WeatherPowerHistoryResult> {
+export function fetchWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product = "composite", fetchImpl: typeof fetch = fetch, minutes = 60, accumulationWindow?: string): Promise<WeatherPowerHistoryResult> {
   if (!env.WEATHERPOWER_API_KEY?.trim()) return Promise.resolve({ ok: false, status: 503, error: "not-configured" });
   const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
-  const identity = `${product}:${historyMinutes}`;
+  if (product === "rain" && !["01", "03", "06", "12", "24", "48", "72"].includes(accumulationWindow ?? "")) return Promise.resolve({ ok: false, status: 400, error: "invalid-response" });
+  const identity = `${product}:${accumulationWindow ?? ''}:${historyMinutes}`;
   const pending = historyInFlight.get(identity);
   if (pending) return pending;
-  const task = requestWeatherPowerMrmsHistory(env, product, fetchImpl, historyMinutes)
+  const task = requestWeatherPowerMrmsHistory(env, product, fetchImpl, historyMinutes, accumulationWindow)
     .finally(() => historyInFlight.delete(identity));
   historyInFlight.set(identity, task);
   return task;
 }
 
-async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product: string, fetchImpl: typeof fetch, minutes: number): Promise<WeatherPowerHistoryResult> {
+async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product: string, fetchImpl: typeof fetch, minutes: number, accumulationWindow?: string): Promise<WeatherPowerHistoryResult> {
   const apiKey = String(env.WEATHERPOWER_API_KEY ?? "").trim();
   if (!apiKey) return { ok: false, status: 503, error: "not-configured" };
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history`);
   url.searchParams.set("product", product);
   // Hail defaults to a 24-hour maximum upstream; pin the advertised 30-minute product.
   if (product === "hail") url.searchParams.set("window", "30");
+  if (product === "rain") url.searchParams.set("window", accumulationWindow!);
   const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
   url.searchParams.set("minutes", String(historyMinutes));
   url.searchParams.set("step", "4");
@@ -96,6 +102,9 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
     if (!response.ok) return { ok: false, status: response.status, error: "upstream-error" };
     const ordered = extractFrames(await response.json());
     if (product === "hail" && ordered.some(frame => !frame.key.startsWith("MESH_Max_30min_"))) {
+      return { ok: false, status: 502, error: "invalid-response" };
+    }
+    if (product === "rain" && ordered.some(frame => !frame.key.startsWith(`MultiSensor_QPE_${accumulationWindow}H_Pass2_`))) {
       return { ok: false, status: 502, error: "invalid-response" };
     }
     const newest = ordered.length ? Date.parse(ordered[ordered.length - 1].validTime) : 0;

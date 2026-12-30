@@ -1,3 +1,4 @@
+import { getRainfallProduct } from '../rainfallProducts';
 import { API_BASE } from '../../../net/apiBase';
 
 export type MrmsRadarFrame = {
@@ -42,9 +43,9 @@ type HistoryArgs = { product?: string; minutes?: number; ttlMs?: number; staleAf
 
 export async function fetchMrmsFrames(args?: HistoryArgs): Promise<MrmsRadarFrame[]> {
   const product = (args?.product || 'MergedReflectivityQCComposite').trim();
-  const minutes = [60, 120, 180].includes(args?.minutes ?? 60) ? (args?.minutes ?? 60) : 60;
+  const minutes = getRainfallProduct(product) ? 180 : [60, 120, 180].includes(args?.minutes ?? 60) ? (args?.minutes ?? 60) : 60;
   const ttlMs = Math.max(10_000, args?.ttlMs ?? 60_000);
-  const staleAfterMs = Math.max(5 * 60_000, args?.staleAfterMs ?? DEFAULT_MRMS_STALE_AFTER_MS);
+  const staleAfterMs = Math.max(5 * 60_000, args?.staleAfterMs ?? (getRainfallProduct(product) ? 180 * 60_000 : DEFAULT_MRMS_STALE_AFTER_MS));
   const key = [product, minutes, ttlMs, staleAfterMs].join(':');
   const cached = historyCache.get(key);
   if (cached && Date.now() < cached.expiresAt && Date.now() - Date.parse(cached.frames[cached.frames.length - 1].iso) <= staleAfterMs) return cached.frames;

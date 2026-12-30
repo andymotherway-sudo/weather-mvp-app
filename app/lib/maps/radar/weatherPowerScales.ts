@@ -322,5 +322,19 @@ const scales: Record<string, WeatherPowerScale> = {
 };
 
 export function getWeatherPowerScale(product: string): WeatherPowerScale | null {
+  const rain = /^MultiSensor_QPE_(01|03|06|12|24|48|72)H_Pass2$/.exec(product);
+  if (rain) return {
+    product: "rain",
+    title: `${Number(rain[1])}h precipitation total`,
+    units: "in",
+    ticks: [0.01, 5, 10],
+    stops: [
+      [0.01, "#a8ecff"], [0.1, "#4fb3ff"], [0.25, "#2f7bff"],
+      [0.5, "#2fd35a"], [1, "#0f8a3c"], [1.5, "#ffe14a"],
+      [2, "#ffb020"], [3, "#ff5a1f"], [4, "#d40000"],
+      [6, "#ff4fd8"], [8, "#b388ff"], [10, "#ffffff"],
+    ],
+    detail: `${Number(rain[1])} hours ending at frame time. Delayed hourly multi-sensor estimate of liquid-equivalent precipitation; not a gauge reading.`,
+  };
   return scales[product] ?? null;
 }

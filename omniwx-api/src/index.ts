@@ -10,7 +10,7 @@ import { pruneRadarManifests, readLatestRadarManifest, upsertRadarManifest } fro
 import { readRadarPipelineRun, recordRadarPipelineRun } from "./services/radarPipelineStatus";
 import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services/radarSiteActivity";
 import { probeWeatherPowerSounding } from "./services/weatherPower";
-import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
+import { weatherPowerRainWindow, fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
 import { configuredMarineForecastProvider, fetchOpenMeteoMarineForecast } from "./services/marineForecast";
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
@@ -10808,7 +10808,7 @@ const WEATHERPOWER_MRMS_PRODUCT_CODES: Record<string, string> = {
 };
 
 function weatherPowerMrmsProductCode(product: string) {
-  return WEATHERPOWER_MRMS_PRODUCT_CODES[product] ?? null;
+  return weatherPowerRainWindow(product) ? "rain" : WEATHERPOWER_MRMS_PRODUCT_CODES[product] ?? null;
 }
 
 function weatherPowerMrmsFrameKey(value: string | null) {
@@ -13221,6 +13221,7 @@ async function handleWorkerRequest(
 
       if (isWeatherPowerMrmsEnabled(env)) {
         const providerProduct = weatherPowerMrmsProductCode(parsedProduct.product);
+        const rainWindow = weatherPowerRainWindow(parsedProduct.product);
         if (!providerProduct) {
           return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-product-not-supported" }), {
             status: 400,
@@ -13233,13 +13234,13 @@ async function handleWorkerRequest(
             status: 400, headers: withCors({ "content-type": "application/json; charset=utf-8" }),
           });
         }
-        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct === "hail" ? "hail-window30" : providerProduct}-${historyMinutes}m-step4`);
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct === "hail" ? "hail-window30" : rainWindow ? `rain-window${rainWindow}` : providerProduct}-${historyMinutes}m-step4`);
         return swrFetchJson(request, ctx, {
           cacheKey,
           ttlSeconds: WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS,
           staleSeconds: WEATHERPOWER_MRMS_HISTORY_STALE_SECONDS,
           fetchUpstream: async () => {
-            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct, fetch, historyMinutes);
+            const history = await fetchWeatherPowerMrmsHistory(env, providerProduct, fetch, historyMinutes, rainWindow ?? undefined);
             if (!history.ok) {
               return new Response(JSON.stringify({ ok: false, error: `weatherpower-${history.error}` }), {
                 status: history.status,
@@ -13257,7 +13258,8 @@ async function handleWorkerRequest(
               maxZoom: 14,
               maxFrameAgeMinutes: historyMinutes,
               historyMinutes,
-              frameStepMinutes: 4,
+              frameStepMinutes: rainWindow ? 60 : 4,
+              ...(rainWindow ? { accumulationMinutes: Number(rainWindow) * 60, units: "in", analysis: "MultiSensor QPE Pass2", delayed: true } : {}),
               tileDelivery: "weatherpower-immutable-frame",
               frames: history.frames.map((frame) => ({
                 frame: frame.key,
@@ -13308,6 +13310,7 @@ async function handleWorkerRequest(
 
       if (isWeatherPowerMrmsEnabled(env)) {
         const providerProduct = weatherPowerMrmsProductCode(parsedProduct.product);
+        const rainWindow = weatherPowerRainWindow(parsedProduct.product);
         if (!providerProduct) {
           return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-product-not-supported" }), {
             status: 400,
@@ -13316,13 +13319,13 @@ async function handleWorkerRequest(
         }
         const frame = weatherPowerMrmsFrameKey(url.searchParams.get("frame"));
         const z = Number(tile.z);
-        if (!frame || (providerProduct === "hail" && !frame.startsWith("MESH_Max_30min_")) || !Number.isInteger(z) || z < 0 || z > 14) {
+        if (!frame || (providerProduct === "hail" && !frame.startsWith("MESH_Max_30min_")) || (rainWindow && !frame.startsWith(`MultiSensor_QPE_${rainWindow}H_Pass2_`)) || !Number.isInteger(z) || z < 0 || z > 14) {
           return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-frame-or-tile-invalid" }), {
             status: 400,
             headers: withCors({ "content-type": "application/json; charset=utf-8" }),
           });
         }
-        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/${providerProduct}/${frame}/${tile.z}/${tile.x}/${tile.y}.png`);
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/${rainWindow ? `rain-window${rainWindow}` : providerProduct}/${frame}/${tile.z}/${tile.x}/${tile.y}.png`);
         return swrFetchJson(request, ctx, {
           cacheKey,
           ttlSeconds: WEATHERPOWER_MRMS_TILE_TTL_SECONDS,
