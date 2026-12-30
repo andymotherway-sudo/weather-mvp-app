@@ -4,21 +4,25 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.370` |
-| Android version code | `10388` |
-| Scope | WeatherPower local N0B reflectivity and N0G base radial velocity, provider palettes/units, 1/2/3-hour native histories, compatible IEM fallback and map/export attribution. Device acceptance pending. |
+| App version | `1.1.371` |
+| Android version code | `10389` |
+| Scope | Street basemap in dark/day modes, roads and labels above live radar, matching street basemap in MP4 exports. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.370-10388.aab` |
-| Built | 2026-12-30 07:14:27 America/Phoenix |
-| Size | 171,805,763 bytes |
-| SHA-256 | `F72F5C1291632AE57B33B093407D6EBE13D624BCF4576AFCC92052B48A8CD8E2` |
+| Handoff copy | `builds/omniwx-alpha-1.1.371-10389.aab` |
+| Built | 2026-12-30 08:08:49 America/Phoenix |
+| Size | 171,805,550 bytes |
+| SHA-256 | `4DBBCC27DF368C0B7267505921AE5392315A2D47508FE7B6542CBC1EB3015636` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
 
 ### Build Validation Status
 
-10388 app TypeScript, lint and 27 focused tests pass. The actual client passed four production history requests (ATX/IWA × reflectivity/base velocity), returning 12–14 native scans per 60-minute request and max zoom 16. The canonical Windows build completed in 4m 27s. Both fresh copies match in size/hash; the embedded manifest confirms 1.1.370 / 10388, and the packaged JavaScript includes the new client route and handbook text. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. This is an app-only release against the approved, deployed single-site Worker. No new Worker deployment or Play upload is included.
+10389 app TypeScript, lint and 27 focused tests pass, including stable radar sources retaining their road-layer insertion anchor. Both MapTiler street style variants returned successfully with the expected anchor. A Mesa-area dark street raster returned a valid 512×512 PNG and was visually inspected for road names and building detail. The canonical Windows build completed in 4m 7s. Fresh canonical/handoff AAB copies match; the embedded manifest confirms 1.1.371 / 10389 and the JavaScript contains the street style and road insertion anchor. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. GitHub CI is checked on the release commit before handoff. No Worker deployment or Play upload is included. Street-map device/export acceptance remains pending.
+
+### Previous Single-Site Candidate
+
+10388 app TypeScript, lint and 27 focused tests pass. The actual client passed four production history requests (ATX/IWA × reflectivity/base velocity), returning 12–14 native scans per 60-minute request and max zoom 16. The canonical Windows build completed in 4m 27s. Both fresh copies match in size/hash; the embedded manifest confirms 1.1.370 / 10388, and the packaged JavaScript includes the new client route and handbook text. Jarsigner returned jar verified with the existing certificate-chain/self-signed, timestamp and ZIP-order warnings. Source commit 218bc35 passed GitHub CI 52767833803. This is an app-only release against the approved, deployed single-site Worker. No new Worker deployment or Play upload is included.
 
 ### Previous Candidate Evidence
 
@@ -34,11 +38,13 @@ Hail integration is deployed with approval. Public provider histories for an exp
 
 ### Tester-Facing Notes
 
+For 10389, zoom from metro view to neighborhood/street view in dark/day modes. Confirm roads/names stay visible above reflectivity and velocity, then test pinch, pan, zoom buttons, playback and export readability/credits.
+
 Open Maps > Inspect > Storm Scope > Local. Test WeatherPower reflectivity and base radial velocity at ATX/IWA; switch stations/products during playback. Check 1h/2h/3h histories, signed knot legend, loading/unavailable states and IEM fallback. Verify pan/pinch/zoom and video attribution/units. This exact build requires device acceptance.
 
 ### Store-Facing Notes
 
-Adds WeatherPower single-site reflectivity and base radial velocity with provider colors, signed knot units, 1- to 3-hour scan histories and export attribution. IEM remains available as a local radar fallback.
+Adds detailed street basemaps with roads and labels above live radar. Zoom in for neighborhood context; exported videos now use the matching dark street map.
 
 ### Internal Test Focus
 
@@ -272,3 +278,7 @@ remains a separate validation gate.
 ## Backend-Only Level III Deployment — December 30, 2026
 
 The current signed Android candidate remains 1.1.369 / 10387; it does not include WeatherPower single-site selection. New dedicated Worker routes implement N0B reflectivity and N0G velocity delivery, with strict station/product/time identity, bounded caching, freshness and redirect controls. WSL TypeScript, 112 integration/service tests and the 17-test unit suite passed. Four public PNG samples decoded at ATX/IWA. Production activation was explicitly approved and deployed as 09f207ce-9145-4f11-a00b-bac392e7cc22 from commit 407091c (CI 52763875039 passed). Twelve authenticated history cases and four decoded same-frame public/API PNG pairs passed at ATX/IWA. Invalid requests and existing MRMS/RainViewer timeline regression passed. App integration and a new signed AAB are next; device acceptance remains pending. See radar-operations.md. Rotation is deferred at the user's request. No Android build or Play upload occurred for this backend-only deployment. The initial immediate schema probe failed; the subsequent complete matrix passed, as detailed in radar-operations.md.
+
+### Local Radar Session Acceptance — December 30
+
+The user reported local radar works and resolution looks good on December 30. Screenshots show KIWA/Phoenix WeatherPower base velocity (6 minutes old) and reflectivity (2 minutes old), with attribution. Record this as session acceptance of local imagery; the installed version is inferred from the release sequence, not independently visible. History, fallback, export and full gesture scenarios remain separate checks.

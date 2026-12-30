@@ -39,12 +39,13 @@ export function RadarRasterSources(props: {
   requestMaxZ: number;
   layerMaxZ: number;
   rasterStyle: (opacity: number) => any;
+  belowLayerID?: string;
 }) {
   return <>{radarRasterEntries(props.templates, props.opacities, props.warmTemplates).map(({ template, opacity }) => {
     const id = radarTemplateKey(template);
     const tileSize = radarTileSizeForTemplate(template);
     return <MapLibreGL.RasterSource key={template} id={`radar-src-${id}`} tileUrlTemplates={[template]} tileSize={tileSize} maxZoomLevel={props.requestMaxZ}>
-      <MapLibreGL.RasterLayer id={`radar-lyr-${id}`} sourceID={`radar-src-${id}`} maxZoomLevel={props.layerMaxZ} style={props.rasterStyle(opacity)} />
+      <MapLibreGL.RasterLayer id={`radar-lyr-${id}`} sourceID={`radar-src-${id}`} belowLayerID={props.belowLayerID} maxZoomLevel={props.layerMaxZ} style={props.rasterStyle(opacity)} />
     </MapLibreGL.RasterSource>;
   })}</>;
 }

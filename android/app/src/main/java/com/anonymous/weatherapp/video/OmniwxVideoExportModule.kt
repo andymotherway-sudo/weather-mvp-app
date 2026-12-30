@@ -518,10 +518,10 @@ class OmniwxVideoExportModule(private val reactContext: ReactApplicationContext)
   }
 
   private fun prepareStaticMapLayers(width: Int, height: Int, frame: ExportFrame): StaticMapLayers {
-    // Reuse the authenticated dark raster style already used by our widgets.
+    // Use the street basemap with the existing MapTiler access for geographic context.
     val key = com.anonymous.weatherapp.BuildConfig.MAPTILER_API_KEY.trim()
     check(key.isNotBlank()) { "The export basemap is not configured. Please update the app." }
-    val template = frame.basemapTemplate ?: "https://api.maptiler.com/maps/dataviz-v4-dark/{z}/{x}/{y}.png?key=${java.net.URLEncoder.encode(key, "UTF-8")}"
+    val template = frame.basemapTemplate ?: "https://api.maptiler.com/maps/streets-v4-dark/{z}/{x}/{y}.png?key=${java.net.URLEncoder.encode(key, "UTF-8")}"
     return StaticMapLayers(
       base = renderStaticTileLayer(width, height, template, frame.region, frame.zoom, 255),
       boundaries = renderBoundaryDataLayer(width, height, frame.boundaryDataUrls, frame.region, frame.zoom),

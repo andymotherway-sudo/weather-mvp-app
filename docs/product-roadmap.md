@@ -730,3 +730,9 @@ User explicitly chose to skip rotation for now. The next candidate is Worker-onl
 ### December 30 continuation — local radar Android integration
 
 The approved N0B/N0G WeatherPower Worker foundation is connected in Android candidate 1.1.370 / 10388. This adds local reflectivity/base radial velocity, signed knot legend, bounded native histories, source-aware export attribution and compatible IEM fallback. Release validation is recorded in release-and-quality.md. Device acceptance remains pending; rotation stays deferred. This increment does not authorize additional Product Evolution and Intelligence Initiative implementation.
+
+### December 30 local-radar device report and street-map follow-up
+
+The user reported local radar works and resolution looks good on December 30. Screenshots show KIWA/Phoenix WeatherPower base velocity (6 minutes old) and reflectivity (2 minutes old), with attribution. Record this as session acceptance of local imagery; the installed version is inferred from the release sequence, not independently visible. History, fallback, export and full gesture scenarios remain separate checks.
+
+Candidate 1.1.371 / 10389 uses the existing MapTiler provider with Streets v4 dark/day styling and places radar below roads and labels. Native MP4 basemaps use the matching dark street raster style. No Worker, provider credentials, billing or ingestion changes. Street-map device/export acceptance remains pending.

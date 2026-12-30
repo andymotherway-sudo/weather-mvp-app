@@ -326,3 +326,7 @@ Precipitation Totals (1.1.369; backend deployed and delivery validated, device a
 Storm Scope Local defaults to WeatherPower N0B base reflectivity and N0G base radial velocity. The existing app base-velocity selection maps explicitly to provider N0G; IEM uses N0U. Advanced source offers WeatherPower and IEM, never Owned L3. Select IEM for its other products. WeatherPower histories request 1/2/3 hours and retain up to 60 actual chronological scans; available duration depends on station cadence.
 
 The provider legend shows dBZ or signed knots. Negative velocity is toward the radar, positive away; it is neither surface wind nor storm-relative velocity. Source attribution follows active imagery in Explore, Animate, Inspect, recording mode and native MP4 jobs. Automatic IEM fallback accepts compatible timestamped scans, without relabeling reflectivity or storm-relative velocity as base velocity. Missing/stale data does not mean clear conditions. Device acceptance of this candidate remains pending.
+
+### Street-level map detail — 1.1.371 / 10389
+
+The dark/day basemap now uses street mapping with roads, road names and neighborhood detail as you zoom in. Live radar sits below roads and labels so geographic references remain legible. Camera, pinch/pan and saved map selections retain their existing behavior. Exports use the matching dark street basemap, with existing radar opacity and source credits. Native device/export appearance still requires acceptance.

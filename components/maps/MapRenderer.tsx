@@ -159,7 +159,7 @@ function mapStyleUrlFor(style: 'dark' | 'light') {
     return style === 'dark' ? MAPLIBRE_DARK_STYLE_URL : MAPLIBRE_LIGHT_STYLE_URL;
   }
 
-  const mapId = style === 'dark' ? 'dataviz-v4-dark' : 'dataviz-v4-light';
+  const mapId = style === 'dark' ? 'streets-v4-dark' : 'streets-v4';
   return `https://api.maptiler.com/maps/${mapId}/style.json?key=${encodeURIComponent(MAPTILER_API_KEY)}`;
 }
 
@@ -278,6 +278,9 @@ export function MapRenderer(props: MapRendererProps) {
   const cameraRef = props.cameraRef ?? internalCameraRef;
 
   const mapStyleUrl = mapStyleUrlFor(mapStyle);
+  // Verified in both Streets v4 variants: land/buildings below radar, roads
+  // and labels above it. Keep this independent of camera and playback state.
+  const radarBelowLayerID = MAPTILER_API_KEY ? 'No access road outline' : undefined;
 
   const mountInitialRegionRef = useRef<Region>(initialRegion);
   const startRegion = mountInitialRegionRef.current;
@@ -634,6 +637,7 @@ export function MapRenderer(props: MapRendererProps) {
                   <MapLibreGL.RasterLayer
                     id={lyrId}
                     sourceID={srcId}
+                    belowLayerID={radarBelowLayerID}
                     maxZoomLevel={layerMaxZ}
                     style={radarRasterStyle(opacity)}
                   />
@@ -650,6 +654,7 @@ export function MapRenderer(props: MapRendererProps) {
             requestMaxZ={requestMaxZ}
             layerMaxZ={layerMaxZ}
             rasterStyle={radarRasterStyle}
+            belowLayerID={radarBelowLayerID}
           />
         ) : null}
 

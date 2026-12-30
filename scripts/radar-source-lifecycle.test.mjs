@@ -46,7 +46,7 @@ function renderRoot() {
   const root = renderer.createContainer(container, 0, null, false, null, '', fail, fail, fail, null);
   return element => { renderer.updateContainerSync(element, root, null, null); renderer.flushSyncWork(); renderer.flushPassiveEffects(); return container; };
 }
-const props = { templates: ['A'], opacities: [0.8], warmTemplates: ['B'], requestMaxZ: 14, layerMaxZ: 24, rasterStyle: opacity => ({ rasterOpacity: opacity }) };
+const props = { belowLayerID: 'No access road outline', templates: ['A'], opacities: [0.8], warmTemplates: ['B'], requestMaxZ: 14, layerMaxZ: 24, rasterStyle: opacity => ({ rasterOpacity: opacity }) };
 
 test('preloaded source survives promotion, playback wrap, and demotion without native remount', () => {
   mounts.length = unmounts.length = 0;
@@ -54,6 +54,7 @@ test('preloaded source survives promotion, playback wrap, and demotion without n
   render(React.createElement(RadarRasterSources, props));
   const before = mounts.length;
   const container = render(React.createElement(RadarRasterSources, { ...props, templates: ['B'], warmTemplates: ['A'] }));
+  assert.ok(container.children.every(child => child.children[0].props.belowLayerID === 'No access road outline'));
   assert.equal(mounts.length, before);
   assert.equal(unmounts.length, 0);
   assert.equal(container.children.find(child => child.props.id === `radar-src-${radarTemplateKey('B')}`).children[0].props.style.rasterOpacity, 0.8);

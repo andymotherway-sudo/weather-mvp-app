@@ -269,3 +269,9 @@ All tested wrong-site, wrong-product, zoom-17 and out-of-range tile requests ret
 The new app candidate consumes the approved deployed N0B/N0G routes. WeatherPower is the default local source, with IEM selectable and automatic compatible fallback. No Owned L3 option, ingestion schedule, secret, billing or Worker deployment changes are included. Provider catalog units/palettes are reflected in the single-site legend; velocity is base radial velocity in knots. Local history requests are 60/120/180 minutes, capped at 60 native scans, with a 30-minute freshness limit. Attribution is included in map chrome and persisted export jobs.
 
 Acceptance still required on the fresh candidate: ATX and IWA reflectivity/velocity, station and product switches during playback, all three histories, IEM fallback/unavailable states, initial loading on slow networks, pan/pinch/zoom, and export attribution/product units. Prior Worker delivery checks are not Android device acceptance. Rotation remains deferred; self-hosted ingestion remains paused.
+
+### December 30 local-radar device report and street-map follow-up
+
+The user reported local radar works and resolution looks good on December 30. Screenshots show KIWA/Phoenix WeatherPower base velocity (6 minutes old) and reflectivity (2 minutes old), with attribution. Record this as session acceptance of local imagery; the installed version is inferred from the release sequence, not independently visible. History, fallback, export and full gesture scenarios remain separate checks.
+
+Candidate 1.1.371 / 10389 uses the existing MapTiler provider with Streets v4 dark/day styling and places radar below roads and labels. Native MP4 basemaps use the matching dark street raster style. No Worker, provider credentials, billing or ingestion changes. Street-map device/export acceptance remains pending.
