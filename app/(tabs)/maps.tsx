@@ -126,6 +126,12 @@ const MRMS_PRODUCT_OPTIONS: {
     note: 'Preview product for storm height context.',
   },
   {
+    id: 'MESH_Max_30min',
+    label: 'Hail',
+    title: 'Hail size — 30-minute maximum (radar estimate)',
+    note: 'MESH maximum over the 30 minutes ending at each frame time; not a ground report.',
+  },
+  {
     id: 'PrecipRate',
     label: 'Rate',
     title: 'Precip rate',

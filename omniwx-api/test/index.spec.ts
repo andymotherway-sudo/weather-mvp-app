@@ -8,6 +8,17 @@ function geometryRings(geometry: any): any[][][] {
 }
 
 describe('worker module', () => {
+  it('recognizes only the explicit 30-minute hail product and validates history duration', async () => {
+    const response = await SELF.fetch(new Request('https://omniwx.test/v1/radar/mrms/timeline?product=MESH_Max_30min&minutes=300'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: 'history-minutes-must-be-60-120-or-180' });
+  });
+  it('rejects a 24-hour hail tile under the 30-minute hail label', async () => {
+    const response = await SELF.fetch(new Request('https://omniwx.test/v1/radar/mrms/tiles/3/1/2.png?product=MESH_Max_30min&frame=MESH_Max_1440min_00.50__20261230-020000'));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ ok: false, error: 'weatherpower-mrms-frame-or-tile-invalid' });
+  });
+
   it.each(['0', '61', '300', 'NaN'])('rejects unsupported MRMS history %s before provider access', async (minutes) => {
     const response = await SELF.fetch(new Request(`https://omniwx.test/v1/radar/mrms/timeline?product=PrecipRate&minutes=${minutes}`));
     expect(response.status).toBe(400);

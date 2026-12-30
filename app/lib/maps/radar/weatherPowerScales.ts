@@ -6,6 +6,63 @@ export type WeatherPowerScale = {
   stops: [number, string][]; ticks: [number, number, number];
 };
 const scales: Record<string, WeatherPowerScale> = {
+  "MESH_Max_30min": {
+  "product": "hail",
+  "title": "Hail size — 30-minute maximum",
+  "units": "in",
+  "stops": [
+    [
+      0.25,
+      "#7fdcff"
+    ],
+    [
+      0.5,
+      "#2f9bff"
+    ],
+    [
+      0.75,
+      "#2fd35a"
+    ],
+    [
+      1,
+      "#ffe14a"
+    ],
+    [
+      1.25,
+      "#ffb020"
+    ],
+    [
+      1.5,
+      "#ff7a1f"
+    ],
+    [
+      1.75,
+      "#ff2a2a"
+    ],
+    [
+      2,
+      "#c40000"
+    ],
+    [
+      2.5,
+      "#ff4fd8"
+    ],
+    [
+      3,
+      "#9b30ff"
+    ],
+    [
+      4,
+      "#ffffff"
+    ]
+  ],
+  "ticks": [
+    0.25,
+    2,
+    4
+  ],
+  "detail": "Radar-estimated MESH in inches; 30 minutes ending at frame time. Not a ground report. Missing shading does not confirm no hail."
+},
   "MergedReflectivityQCComposite": {
     "product": "composite",
     "title": "Composite reflectivity (national mosaic)",

@@ -157,12 +157,11 @@ own legends. New legend device acceptance remains pending.
 
 Build 1.1.366 also keeps preloaded radar sources mounted when they become visible,
 addressing a lifecycle defect found during a blank Echo tops investigation.
-Confirmation that this resolves the reported device symptom remains pending.
+The user confirmed the blank display and subsequent initial-loading fix worked.
 
 Android MP4 exports include a geographic basemap and map credits. WeatherPower
 radar exports retain `Data: WeatherPower` within the video. Background saving
-has been confirmed by the user; the updated export presentation awaits device
-acceptance in a new build.
+and the updated export presentation have been confirmed by the user for the reported session.
 
 ## Specialty Weather
 
@@ -316,3 +315,5 @@ keeps the app usable immediately; the handbook remains available through
 wxLearn.
 
 National radar displays history/map loading feedback in Explore, Animate and Inspect. The first MRMS frame gets a bounded opportunity to render before playback advances. Slow or missing imagery does not indicate clear conditions. Recent product histories are reused when still fresh.
+
+Hail candidate (backend activation pending): Hail size shows a 30-minute maximum radar estimate in inches, ending at the displayed frame time. It is not a ground report. A 1h/2h/3h loop is a history of these overlapping 30-minute maxima. Missing shading does not establish no hail.

@@ -10797,13 +10797,14 @@ function isWeatherPowerMrmsEnabled(env: Env) {
   return String(env.WEATHERPOWER_MRMS_ENABLED || "").trim() === "1";
 }
 
-// These are the four visual MRMS products already represented by existing
-// Maps controls. Each label maps to its verified WeatherPower catalog code.
+// Explicit Maps products mapped to provider catalog codes. Hail is pinned
+// to the 30-minute accumulation in the history service.
 const WEATHERPOWER_MRMS_PRODUCT_CODES: Record<string, string> = {
   MergedReflectivityQCComposite: "composite",
   ReflectivityAtLowestAltitude: "reflectivity",
   EchoTop_18: "echotop",
   PrecipRate: "rainrate",
+  MESH_Max_30min: "hail",
 };
 
 function weatherPowerMrmsProductCode(product: string) {
@@ -13232,7 +13233,7 @@ async function handleWorkerRequest(
             status: 400, headers: withCors({ "content-type": "application/json; charset=utf-8" }),
           });
         }
-        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct}-${historyMinutes}m-step4`);
+        const cacheKey = new Request(`https://cache.omniwx.internal/v1/radar/weatherpower/mrms/history/${providerProduct === "hail" ? "hail-window30" : providerProduct}-${historyMinutes}m-step4`);
         return swrFetchJson(request, ctx, {
           cacheKey,
           ttlSeconds: WEATHERPOWER_MRMS_HISTORY_TTL_SECONDS,
@@ -13249,6 +13250,7 @@ async function handleWorkerRequest(
               ok: true,
               product: parsedProduct.product,
               providerProduct,
+              ...(providerProduct === "hail" ? { accumulationMinutes: 30, units: "in", productLabel: "Hail size — 30-minute maximum (radar estimate)" } : {}),
               source: "weatherpower",
               attribution: "Data: WeatherPower",
               minZoom: 0,
@@ -13314,7 +13316,7 @@ async function handleWorkerRequest(
         }
         const frame = weatherPowerMrmsFrameKey(url.searchParams.get("frame"));
         const z = Number(tile.z);
-        if (!frame || !Number.isInteger(z) || z < 0 || z > 14) {
+        if (!frame || (providerProduct === "hail" && !frame.startsWith("MESH_Max_30min_")) || !Number.isInteger(z) || z < 0 || z > 14) {
           return new Response(JSON.stringify({ ok: false, error: "weatherpower-mrms-frame-or-tile-invalid" }), {
             status: 400,
             headers: withCors({ "content-type": "application/json; charset=utf-8" }),

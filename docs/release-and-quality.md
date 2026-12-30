@@ -4,14 +4,14 @@
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.367` |
-| Android version code | `10385` |
-| Scope | Hold the initial MRMS frame until map rendering completes (bounded at 12 seconds), show loading feedback, cache up to 12 product/duration histories and coalesce duplicate loads. No Worker deployment. |
+| App version | `1.1.368` |
+| Android version code | `10386` |
+| Scope | Add radar-estimated 30-minute maximum MESH hail size with provider scale and explicit Worker window. Worker activation pending approval; candidate is not production-ready until authenticated checks pass. |
 | Bundle | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff copy | `builds/omniwx-alpha-1.1.367-10385.aab` |
-| Built | 2026-12-29 18:59:10 America/Phoenix |
-| Size | 171,802,916 bytes |
-| SHA-256 | `A10D9027828B5798B37F4CD730DD47F1E03F25D46668F9FFD289999A8D20FA0F` |
+| Handoff copy | `builds/omniwx-alpha-1.1.368-10386.aab` |
+| Built | 2026-12-29 19:22:09 America/Phoenix |
+| Size | 171,803,608 bytes |
+| SHA-256 | `7622626C38A49C6119894457EFEF3AA61547B6893E58007FD0C0E43CA77FB84F` |
 
 This is a candidate, not an automatically published release. Play upload and
 physical-device acceptance remain independent gates.
@@ -20,32 +20,19 @@ physical-device acceptance remain independent gates.
 
 Production Worker version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` remains deployed. All four products passed 60/120/180-minute timeline and PNG checks after its approved deployment. Owned-ingestion schedules remain paused. The provider catalog supplies color stops/units; same-frame public-renderer and Worker PNGs matched for all four products (see radar-operations.md). Aggregate upstream volume/cost remains open.
 
-App TypeScript, nineteen focused client/export/legend/camera/handbook/source-lifecycle tests, and lint passed before packaging. Worker source is unchanged. The Windows production runner completed in 5m 53s. Both fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.367 / 10385. Jarsigner returned `jar verified` with the existing self-signed chain, missing timestamp and ZIP-order warnings. CI status is reported in the release handoff after push.
+The user confirmed that 1.1.367 / 10385 works, closing the reported Tops initial-loading issue for that session. After being asked to verify export attribution and basemap readability, the user replied "looks good." Record this as user-reported export presentation acceptance; no new exported file, device model, or detailed scenario checklist was supplied. Broader playback/fallback/gesture regression remains separate. Prior commit a72f973 passed GitHub CI 52659103051.
 
-The user confirmed that the prior 1.1.366 / 10384 fix restored Echo tops imagery,
-but reported slow initial loading. Device model and installed-version evidence
-were not independently captured. This closes the reported blank-map symptom;
-loading performance and broader gesture/playback acceptance remain open.
-
-A bounded production probe measured 1,044 ms for a 15-frame Echo tops timeline
-and 2,152 ms for one z4/x2/y6 PNG (8,558 bytes). These desktop timings do not
-establish device performance. The previous first advance could occur after
-350 ms. This candidate waits for native map-wide full-render completion before
-automatic advance, with a 12-second escape for stalled tiles/other overlays.
-Completion is not evidence of precipitation, coverage, or every tile succeeding.
-After the escape, loading text remains until a full render is reported.
-
-No Play upload is recorded. Physical-device acceptance of this candidate is pending.
+Hail integration is implemented but not deployed. Public provider histories for an explicit 30-minute accumulation returned 15/30/45 frames for 60/120/180 minutes; the default upstream hail response instead uses a 24-hour maximum. The Worker pins window=30 and rejects mismatched frame keys. Four z3 samples were valid, fully transparent PNGs; active hail pixels, authenticated provider parity and device acceptance are unverified. No new product should be called live until the Worker is approved, deployed and checked. App TypeScript, lint and 19 focused tests passed. WSL Worker type checking, 75 integration/service tests and the 17-test unit suite passed. The canonical Windows runner completed in 4m 53s; fresh AAB copies match in size/hash, and the embedded manifest confirms 1.1.368 / 10386. Jarsigner returned `jar verified` with the existing certificate/timestamp/ZIP-order warnings. CI status is reported after push.
 
 ## Internal Testing Release Notes
 
 ### Tester-Facing Notes
 
-Echo tops and other national products now show loading feedback and allow the first map frame to load before automatic playback. Verify cold loading, product switches, slow/offline recovery, playback, and zoom/pan.
+Hail shows the radar-estimated maximum over the 30 minutes ending at each frame time, in inches. Verify provider imagery, attribution, export labels and history after backend activation.
 
 ### Store-Facing Notes
 
-Improved national radar startup with visible loading feedback and a bounded wait for the first map render. Faster repeat product switches reuse recent histories.
+Adds a clearly labeled 30-minute maximum hail-size estimate with provider colors and attribution. Availability requires the matching backend activation.
 
 ### Internal Test Focus
 
@@ -236,7 +223,7 @@ pass WeatherPower attribution into the persisted native export job and burn
 it into every video frame. The exporter uses the existing authenticated
 MapTiler dark raster style, including geographic context and place labels,
 with map credits and reduced radar opacity for readability. Basemap load
-failure reports an error rather than saving a grid-only video. These changes are included in the prior 1.1.364 candidate; exported-video visual acceptance remains pending.
+failure reports an error rather than saving a grid-only video. These changes are included in the prior 1.1.364 candidate; the user has since confirmed the updated export presentation looks good for their tested session.
 
 Validation: TypeScript and `git diff --check` passed; Expo lint completed with
 0 errors and 170 warnings; Windows `:app:compileReleaseKotlin` passed using

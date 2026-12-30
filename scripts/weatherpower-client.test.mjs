@@ -19,6 +19,7 @@ test('provider scales retain product-specific units and nonuniform thresholds', 
     ['ReflectivityAtLowestAltitude', 'dBZ', 5, 75],
     ['EchoTop_18', 'kft', 5, 65],
     ['PrecipRate', 'in/hr', 0.01, 6],
+    ['MESH_Max_30min', 'in', 0.25, 4],
   ]) {
     const scale = getScale(id);
     assert.equal(scale.units, units);
@@ -29,6 +30,9 @@ test('provider scales retain product-specific units and nonuniform thresholds', 
   assert.equal(getScale('PrecipRate').stops.find(([v]) => v === 0.5)[1], '#0f8a3c');
   assert.equal(getScale('EchoTop_18').stops.find(([v]) => v === 50)[1], '#d40000');
   assert.match(getScale('EchoTop_18').detail, /18 dBZ.*mean sea level/);
+  assert.match(getScale('MESH_Max_30min').detail, /30 minutes ending at frame time/);
+  assert.match(getScale('MESH_Max_30min').detail, /Not a ground report/);
+  assert.equal(getScale('MESH_Max_30min').stops.find(([v]) => v === 1)[1], '#ffe14a');
   assert.equal(getScale('N0B'), null);
   assert.equal(getScale('rainviewer'), null);
 });

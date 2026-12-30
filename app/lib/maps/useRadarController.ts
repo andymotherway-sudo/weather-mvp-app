@@ -242,7 +242,8 @@ export type MrmsProductId =
   | 'MergedReflectivityQCComposite'
   | 'ReflectivityAtLowestAltitude'
   | 'EchoTop_18'
-  | 'PrecipRate';
+  | 'PrecipRate'
+  | 'MESH_Max_30min';
 
 function getRadarFetchProfile(
   zoom: number,
@@ -1384,7 +1385,7 @@ export function useRadarController(args: {
    * =========================================================================
    */
   const radarOverlay: RadarOverlay = useMemo(() => {
-    const productStyle = getRadarProductStyle(product);
+    const productStyle = mrmsSelected && mrmsProduct === 'MESH_Max_30min' ? 'neutral' : getRadarProductStyle(product);
 
     const activeFrameTemplate = effectiveTemplates[safeFrameIndex] ?? '';
     const visibleTemplate =
@@ -1455,6 +1456,8 @@ export function useRadarController(args: {
     activeRadar.templates,
     activeRadar.opacities,
     activeRadar.warmTemplates,
+    mrmsSelected,
+    mrmsProduct,
     playlistContextKey,
     safeFrameIndex,
   ]);

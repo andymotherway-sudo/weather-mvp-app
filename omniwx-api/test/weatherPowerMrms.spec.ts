@@ -2,6 +2,21 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "../src/services/weatherPowerMrms";
 
 describe("WeatherPower MRMS service", () => {
+  it.each([60, 120, 180])("pins hail to a 30-minute maximum for %i-minute playback history", async (minutes) => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: "MESH_Max_30min_00.50__20261230-021000", valid: "2026-12-30T02:10:00Z" }] })));
+    const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: "test-only" }, "hail", fetchSpy as typeof fetch, minutes);
+    const url = new URL(String(fetchSpy.mock.calls[0][0]));
+    expect(url.searchParams.get("product")).toBe("hail");
+    expect(url.searchParams.get("window")).toBe("30");
+    expect(url.searchParams.get("minutes")).toBe(String(minutes));
+    expect(result.ok).toBe(true);
+  });
+
+  it("rejects a default 24-hour hail frame rather than relabeling it", async () => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: "MESH_Max_1440min_00.50__20261230-020000", valid: "2026-12-30T02:00:00Z" }] })));
+    await expect(fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: "test-only" }, "hail", fetchSpy as typeof fetch)).resolves.toMatchObject({ ok: false, error: "invalid-response" });
+  });
+
   it.each([60, 120, 180])("requests %i minutes and bounds chronological immutable frames", async (minutes) => {
     const newest = Date.parse("2026-12-29T12:00:00Z");
     const source = Array.from({ length: 100 }, (_, i) => ({ key: `frame-${i}`, validTime: new Date(newest - i * 4 * 60_000).toISOString() }));

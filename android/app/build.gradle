@@ -125,8 +125,8 @@ android {
         applicationId 'com.anonymous.weatherapp'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10385
-        versionName "1.1.367"
+        versionCode 10386
+        versionName "1.1.368"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         buildConfigField "String", "MAPTILER_API_KEY", "\"${escapedMapTilerApiKey}\""

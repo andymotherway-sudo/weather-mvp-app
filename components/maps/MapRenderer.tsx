@@ -27,7 +27,7 @@ export type RadarOverlay = {
   warmTemplates?: (string | null)[];
   tileMaxZ: number;
   sourceKey?: string;
-  productStyle?: 'reflectivity' | 'velocity' | 'echoTops';
+  productStyle?: 'reflectivity' | 'velocity' | 'echoTops' | 'neutral';
   localImage?: RadarLocalImage | null;
 };
 
@@ -573,7 +573,7 @@ export function MapRenderer(props: MapRendererProps) {
     const productTuning =
       productStyle === 'velocity'
         ? { saturation: -0.05, contrast: 0.18, brightnessMin: 0.08, brightnessMax: 0.96 }
-        : productStyle === 'echoTops'
+        : (productStyle === 'echoTops' || productStyle === 'neutral')
           ? { saturation: 0, contrast: 0, brightnessMin: 0, brightnessMax: 1.0 }
           : { saturation: -0.2, contrast: 0.12, brightnessMin: 0.10, brightnessMax: 0.92 };
 

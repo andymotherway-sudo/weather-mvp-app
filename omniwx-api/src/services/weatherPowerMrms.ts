@@ -80,6 +80,8 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
   if (!apiKey) return { ok: false, status: 503, error: "not-configured" };
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history`);
   url.searchParams.set("product", product);
+  // Hail defaults to a 24-hour maximum upstream; pin the advertised 30-minute product.
+  if (product === "hail") url.searchParams.set("window", "30");
   const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
   url.searchParams.set("minutes", String(historyMinutes));
   url.searchParams.set("step", "4");
@@ -93,6 +95,9 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
     upstreamStatus = response.status;
     if (!response.ok) return { ok: false, status: response.status, error: "upstream-error" };
     const ordered = extractFrames(await response.json());
+    if (product === "hail" && ordered.some(frame => !frame.key.startsWith("MESH_Max_30min_"))) {
+      return { ok: false, status: 502, error: "invalid-response" };
+    }
     const newest = ordered.length ? Date.parse(ordered[ordered.length - 1].validTime) : 0;
     const window = ordered.filter((frame) => newest - Date.parse(frame.validTime) <= historyMinutes * 60_000);
     const limit = Math.min(45, historyMinutes / 4);
