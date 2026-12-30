@@ -716,3 +716,8 @@ WeatherPower follow-up, December 29: user reports Tops loading and export presen
 
 
 WeatherPower precipitation-total increment, December 29: 1.1.369 / 10387 adds seven precipitation accumulation periods, with explicit hourly Pass2 timing, provider units/colors, window-separated caches and mismatched-key rejection. Public catalog, histories and representative tiles validated; local automated checks pass. Production rainfall deployment was explicitly approved and completed as c46bb934-fec4-4665-bb1a-544d03aa5ec7; all seven authenticated timelines, tiles and public-renderer parity checks passed. Device acceptance remains pending. This is the next radar product increment, not authorization for a broader PEI implementation phase or owned ingestion.
+
+
+### Rotation readiness — December 30, 2026
+
+The next-product audit found that WeatherPower rotation/rotation_mid labels conflict with returned low-/mid-level frame identities in all six bounded public-history probes. Rotation integration is blocked pending identity and unit clarification; no new release or deployment was made. See [reproducible evidence and provider clarification draft](weatherpower-rotation-validation.md). Rainfall device acceptance remains pending.
