@@ -2,7 +2,7 @@
 
 ## WeatherPower MRMS activation
 
-Production serves four WeatherPower national MRMS products behind the existing radar routes: composite reflectivity (`composite`), base reflectivity (`reflectivity`), echo tops (`echotop`), and rain rate (`rainrate`). On December 29, all four returned HTTP 200, 15 chronological frames, and `Data: WeatherPower`. A representative composite PNG returned HTTP 200; two repeat timeline requests were cache hits with age 32 seconds. These bounded probes do not measure global upstream volume. Other catalog products remain unintegrated. `WEATHERPOWER_API_KEY` remains exclusively a Worker secret; `WEATHERPOWER_PROBE_TOKEN` is a separate internal diagnostic authorization secret.
+Production now serves five WeatherPower national MRMS products behind the existing radar routes: composite reflectivity (`composite`), base reflectivity (`reflectivity`), echo tops (`echotop`), rain rate (`rainrate`), and the explicitly scoped 30-minute hail maximum (`hail`, window=30). The original four-product validation follows; see the approved hail deployment section for the fifth product. On December 29, all four returned HTTP 200, 15 chronological frames, and `Data: WeatherPower`. A representative composite PNG returned HTTP 200; two repeat timeline requests were cache hits with age 32 seconds. These bounded probes do not measure global upstream volume. Other catalog products remain unintegrated. `WEATHERPOWER_API_KEY` remains exclusively a Worker secret; `WEATHERPOWER_PROBE_TOKEN` is a separate internal diagnostic authorization secret.
 
 The 1.1.364 candidate requests 60, 120, or 180 minutes with a four-minute step, caps responses at 15/30/45 frames, and reports actual returned duration. Product and duration are part of both cache identities. The matching Worker was explicitly approved and deployed on December 29, 2026 as version `b4551ee6-11ac-44c1-a4ca-1a858af92be6` from commit `47a6111`. Production probes returned HTTP 200 for all 12 product/duration combinations. Composite, base reflectivity, and echo tops returned 15/30/45 frames spanning 56/116/176 minutes; rain rate returned 14/29/44 available frames spanning 52/112/172 minutes. All four representative PNGs passed signature checks. Invalid 300-minute requests returned 400, two repeat requests hit the cache (age 6 seconds), and RainViewer fallback returned 200 with 12 frames. Both GitHub owned-ingestion schedule flags remain false; Worker cron schedules remain empty. Device playback acceptance and aggregate upstream volume remain unverified.
 
@@ -20,7 +20,7 @@ Same-frame PNG SHA-256 evidence (public and Worker copies matched):
 
 No runtime catalog request or Worker deployment is needed for these legends. Revalidate the catalog and tile mapping when provider rendering changes.
 
-The default and production Wrangler environments enable this route with `WEATHERPOWER_MRMS_ENABLED=1` for the four verified products only. Production deployment `e64b4411-6276-48dd-9985-274877028d3d` returned valid metadata and immutable PNG tiles for each approved product. The Maps radar legend renders `Data: WeatherPower` whenever this provider supplies the active frames. RainViewer remains the fallback. Do not re-enable the retired self-hosted MRMS or Level III publishing pipelines for this integration.
+The default and production Wrangler environments enable this route with `WEATHERPOWER_MRMS_ENABLED=1` for the five explicitly mapped products only. Production deployment `e64b4411-6276-48dd-9985-274877028d3d` returned valid metadata and immutable PNG tiles for each approved product. The Maps radar legend renders `Data: WeatherPower` whenever this provider supplies the active frames. RainViewer remains the fallback. Do not re-enable the retired self-hosted MRMS or Level III publishing pipelines for this integration.
 
 ## Current Operational Posture
 
@@ -51,9 +51,9 @@ selection remain intact. The user subsequently confirmed that Tops displayed aga
 
 WeatherPower is a paid external radar provider. Phase 1 validated a
 Worker-held API credential against its free sounding endpoint. Paid MRMS
-histories and immutable tiles for four national products are validated through
-the development and production Workers. Production activation is limited to those same routes;
-it does not reactivate owned pipelines or enable additional WeatherPower data
+histories and immutable tiles for the original four national products were validated through
+the development and production Workers. Production activation uses those same routes, now including approved hail;
+it does not reactivate owned pipelines or enable other WeatherPower data
 products.
 
 - Store `WEATHERPOWER_API_KEY` only as a Cloudflare Worker secret. It must not
