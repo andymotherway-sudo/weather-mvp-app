@@ -48,6 +48,14 @@ export class WeatherPowerGateway {
     this.sql.exec('CREATE INDEX IF NOT EXISTS responses_expiry ON responses(expires)');
     this.sql.exec('CREATE INDEX IF NOT EXISTS responses_lru ON responses(touched)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS failures (key TEXT PRIMARY KEY, status INTEGER NOT NULL, expires REAL NOT NULL)');
+    // Initialize once, including when upgrading a cache created by an older
+    // gateway. Subsequent admissions must not scan every retained tile.
+    if (!this.sql.exec<{key:string}>("SELECT key FROM control WHERE key='cache-rows'").toArray().length) {
+      this.ctx.storage.transactionSync(() => {
+        const totals=this.sql.exec<{bytes:number;rows:number}>('SELECT COALESCE(SUM(bytes),0) AS bytes,COUNT(*) AS rows FROM responses').one();
+        this.set('cache-bytes',totals.bytes);this.set('cache-rows',totals.rows);
+      });
+    }
   }
   private value(key: string) { return this.sql.exec<{value:number}>('SELECT value FROM control WHERE key=?', key).toArray()[0]?.value ?? 0; }
   private set(key: string, value: number) { this.sql.exec('INSERT OR REPLACE INTO control VALUES (?,?)', key, value); }
@@ -61,13 +69,16 @@ export class WeatherPowerGateway {
   private put(key: string, body: ArrayBuffer, mime: string, ttl: number) {
     const now=Date.now();
     this.ctx.storage.transactionSync(() => {
+      const expired=this.sql.exec<{bytes:number;rows:number}>('SELECT COALESCE(SUM(bytes),0) AS bytes,COUNT(*) AS rows FROM responses WHERE expires<=?',now).one();
       this.sql.exec('DELETE FROM responses WHERE expires<=?',now);
+      const replaced=this.sql.exec<{bytes:number}>('SELECT bytes FROM responses WHERE key=?',key).toArray()[0];
       this.sql.exec('INSERT OR REPLACE INTO responses VALUES (?,?,?,?,?,?)',key,body,mime,now+ttl,body.byteLength,now);
-      let totals=this.sql.exec<{bytes:number;rows:number}>('SELECT COALESCE(SUM(bytes),0) AS bytes,COUNT(*) AS rows FROM responses').one();
+      const totals={bytes:this.value('cache-bytes')-expired.bytes-(replaced?.bytes ?? 0)+body.byteLength,rows:this.value('cache-rows')-expired.rows+(replaced?0:1)};
       while(totals.bytes>CACHE_BYTES || totals.rows>CACHE_ROWS){
         const oldest=this.sql.exec<{key:string;bytes:number}>('SELECT key,bytes FROM responses ORDER BY touched LIMIT 1').one();
         this.sql.exec('DELETE FROM responses WHERE key=?',oldest.key);totals.bytes-=oldest.bytes;totals.rows--;
       }
+      this.set('cache-bytes',totals.bytes);this.set('cache-rows',totals.rows);
     });
   }
   private cooldown(now: number) { return Math.max(0, this.value('cooldown-until')-now); }

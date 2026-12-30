@@ -35,6 +35,8 @@ describe('shared WeatherPower delivery', () => {
       const stats=await (await restarted.fetch(new Request('https://gateway.internal/stats'))).json() as any;
       expect(stats.counters['upstream-attempt']).toBe(1);
       expect(stats.cache.entries).toBe(1);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-rows'").one().value).toBe(1);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-bytes'").one().value).toBe(9);
       expect(JSON.stringify(stats)).not.toContain('test-only');
     });
   });
@@ -97,6 +99,31 @@ describe('shared WeatherPower delivery', () => {
     expect(retryAfterSeconds('300',now,60)).toBe(300);
     expect(retryAfterSeconds('Wed, 30 Dec 2026 12:10:00 GMT',now,60)).toBe(600);
     expect(retryAfterSeconds('invalid',now,60)).toBe(60);
+  });
+  it('maintains cache totals through expiry and re-fetch without scanning retained entries',async()=>{
+    await fixture('cache-accounting',async(gateway,state)=>{
+      gateway.fetchProvider=vi.fn(async()=>png()) as typeof fetch;
+      await gateway.fetch(request());await gateway.fetch(request(tile('retained')));
+      state.storage.sql.exec('UPDATE responses SET expires=0 WHERE key=?',tile());
+      await gateway.fetch(request());
+      const stats=await (await gateway.fetch(new Request('https://gateway.internal/stats'))).json() as any;
+      expect(stats.cache).toEqual({bytes:18,entries:2});
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-rows'").one().value).toBe(2);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-bytes'").one().value).toBe(18);
+    });
+  });
+  it('initializes totals for an existing cache and evicts the oldest entry at capacity',async()=>{
+    await fixture('cache-capacity',async(_gateway,state)=>{
+      state.storage.sql.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<20000) INSERT INTO responses SELECT 'seed-'||i,X'89504E470D0A1A0A00','image/png',?,9,i FROM n",Date.now()+60000);
+      state.storage.sql.exec("DELETE FROM control WHERE key IN ('cache-rows','cache-bytes')");
+      const restarted=new WeatherPowerGateway(state,{WEATHERPOWER_API_KEY:'test-only'});
+      restarted.fetchProvider=vi.fn(async()=>png()) as typeof fetch;
+      expect((await restarted.fetch(request())).status).toBe(200);
+      expect(state.storage.sql.exec<{n:number}>('SELECT COUNT(*) AS n FROM responses').one().n).toBe(20000);
+      expect(state.storage.sql.exec("SELECT key FROM responses WHERE key='seed-1'").toArray()).toHaveLength(0);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-rows'").one().value).toBe(20000);
+      expect(state.storage.sql.exec<{value:number}>("SELECT value FROM control WHERE key='cache-bytes'").one().value).toBe(180000);
+    });
   });
   it('reuses a mixed 32-tile working set for 1,000 simulated viewers',async()=>{
     await fixture('mixed-viewers',async(gateway)=>{

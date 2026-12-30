@@ -557,16 +557,26 @@ describe('worker module', () => {
   }, 15000);
 
   it('handles marine area viewports that cross the dateline', async () => {
-    const res = await SELF.fetch(
-      new Request('https://omniwx.test/api/marine/areas?west=150&south=15&east=-130&north=65&zoom=3&includeContext=1'),
+    // This exercises the bundled context geometry, not live boundary delivery.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(JSON.stringify({ type: 'FeatureCollection', features: [] }), {
+        headers: { 'content-type': 'application/geo+json' },
+      }),
     );
-    const json = await res.json() as any;
+    try {
+      const res = await SELF.fetch(
+        new Request('https://omniwx.test/api/marine/areas?west=150&south=15&east=-130&north=65&zoom=3&includeContext=1'),
+      );
+      const json = await res.json() as any;
 
-    expect(res.status).toBe(200);
-    expect(json.ok).toBe(true);
-    expect(json.areas.some((area: any) => area.id === 'metarea-xii' || area.id === 'metarea-xi')).toBe(true);
-    const datelineArea = json.areas.find((area: any) => area.id === 'metarea-xii');
-    expect(datelineArea?.geometry?.type).toBe('MultiPolygon');
+      expect(res.status).toBe(200);
+      expect(json.ok).toBe(true);
+      expect(json.areas.some((area: any) => area.id === 'metarea-xii' || area.id === 'metarea-xi')).toBe(true);
+      const datelineArea = json.areas.find((area: any) => area.id === 'metarea-xii');
+      expect(datelineArea?.geometry?.type).toBe('MultiPolygon');
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it('returns official Australian marine zones by default', async () => {
