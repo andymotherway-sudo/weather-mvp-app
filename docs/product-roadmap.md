@@ -571,3 +571,4 @@ and signature verification returned exit 0. Local application and Worker
 regressions pass (154 and 168 respectively). Remote CI, exact-build phone,
 widget, parked Android Auto and export acceptance, Play upload, and any
 production Worker activation remain release gates.
+GitHub Actions CI run `52889263920` for commit `abd9727` passed both jobs.

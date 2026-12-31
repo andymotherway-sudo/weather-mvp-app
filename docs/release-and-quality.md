@@ -23,6 +23,9 @@ warnings remain expected. Local validation passed 154 application tests,
 application TypeScript, lint, and 168 Worker tests across 17 files. Remote CI,
 physical-device acceptance, Play upload and production Worker rollout remain
 separate gates.
+GitHub Actions CI run `52889263920` for commit `abd9727` passed both the app
+and Worker jobs. GitHub reported only the repository's existing Node.js 20
+action deprecation annotations.
 
 December 30 provider-protection release: 1.1.373 / 10391. See
 [delivery design and validation limits](weatherpower-provider-protection.md).
