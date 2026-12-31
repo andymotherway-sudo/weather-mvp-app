@@ -82,12 +82,17 @@ async function fetchZoneForecastJson(path: string, zoneId: string) {
     .sort()
     .at(-1) ?? null;
 
-  if (!issuedAt || !validUntil) {
-    const error = new Error('The official forecast did not include a verifiable issue time and validity window.');
+  // NWS marine-zone forecast responses commonly include an `updated` issue
+  // time and official period wording, but omit `startTime`/`endTime` on each
+  // period. Do not discard an otherwise current bulletin just because that
+  // optional validity metadata is absent. We can preserve the source text and
+  // show the issue time while leaving the validity window explicitly unknown.
+  if (!issuedAt) {
+    const error = new Error('The official forecast did not include a verifiable issue time.');
     (error as any).code = 'NOT_AVAILABLE';
     throw error;
   }
-  if (Date.parse(validUntil) <= Date.now()) {
+  if (validUntil && Date.parse(validUntil) <= Date.now()) {
     const error = new Error('The latest official marine forecast has expired.');
     (error as any).code = 'STALE';
     throw error;
