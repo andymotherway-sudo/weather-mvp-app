@@ -10827,6 +10827,8 @@ const WEATHERPOWER_MRMS_PRODUCT_CODES: Record<string, string> = {
   EchoTop_18: "echotop",
   PrecipRate: "rainrate",
   MESH_Max_30min: "hail",
+  RotationTrack30min: "rotation",
+  RotationTrackML30min: "rotation_mid",
 };
 
 function weatherPowerMrmsProductCode(product: string) {

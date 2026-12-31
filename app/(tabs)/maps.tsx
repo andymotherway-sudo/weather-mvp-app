@@ -141,6 +141,18 @@ const MRMS_PRODUCT_OPTIONS: {
     note: 'MESH maximum over the 30 minutes ending at each frame time; not a ground report.',
   },
   {
+    id: 'RotationTrack30min',
+    label: 'Rotation',
+    title: 'Low-level rotation track (30-minute maximum)',
+    note: 'Radar-derived azimuthal-shear track; not a tornado detection or warning.',
+  },
+  {
+    id: 'RotationTrackML30min',
+    label: 'Rotation mid',
+    title: 'Mid-level rotation track (30-minute maximum)',
+    note: 'Radar-derived azimuthal-shear track; not a tornado detection or warning.',
+  },
+  {
     id: 'PrecipRate',
     label: 'Rate',
     title: 'Precip rate',
@@ -2447,7 +2459,7 @@ export default function MapsScreen() {
   const weatherPowerActive = weatherPowerMrmsActive || weatherPowerLevel3Active;
   const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct)
     : weatherPowerLevel3Active || (stationRadarMode && effectiveRadarProvider === 'level3' && (product === 'N0C' || product === 'N0X')) ? getWeatherPowerLevel3Scale(product === 'N0U' ? 'N0G' : product) : null;
-  const selectedRainfallScale = activeRadarProvider === 'mrms' && rainfallHours !== null
+  const selectedMrmsScale = activeRadarProvider === 'mrms'
     ? getWeatherPowerScale(wideMrmsProduct)
     : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
@@ -6407,7 +6419,7 @@ export default function MapsScreen() {
                     <Text style={styles.radarDensityHint} numberOfLines={1}>{mapChromeDensity === 'comfortable' ? zoomLabel : mapChromeDensity}</Text>
                   </View>
                 ) : null}
-                {weatherPowerScale ?? selectedRainfallScale ? <WeatherPowerLegend scale={(weatherPowerScale ?? selectedRainfallScale)!} /> : weatherPowerMrmsActive ? (
+                {weatherPowerScale ?? selectedMrmsScale ? <WeatherPowerLegend scale={(weatherPowerScale ?? selectedMrmsScale)!} /> : weatherPowerMrmsActive ? (
                   <Text style={styles.restrictionLegendLabel}>{wideRadarLegendTitle} · Provider color scale unavailable</Text>
                 ) : <RadarLegend
                   style="rainviewer"

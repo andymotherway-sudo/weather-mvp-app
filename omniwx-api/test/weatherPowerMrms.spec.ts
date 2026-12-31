@@ -4,6 +4,9 @@ import { validWeatherPowerMrmsFrame, fetchWeatherPowerMrmsHistory, fetchWeatherP
 it('bounds public MRMS identities by product, calendar validity and retained time', () => {
   const now=Date.parse('2026-12-30T12:00:00Z');
   expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-115000','EchoTop_18',now)).toBe(true);
+  expect(validWeatherPowerMrmsFrame('RotationTrack30min_00.50__20261230-115000','rotation',now)).toBe(true);
+  expect(validWeatherPowerMrmsFrame('RotationTrackML30min_00.50__20261230-115000','rotation_mid',now)).toBe(true);
+  expect(validWeatherPowerMrmsFrame('RotationTrackML30min_00.50__20261230-115000','rotation',now)).toBe(false);
   expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-115000','PrecipRate',now)).toBe(false);
   expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20260230-115000','EchoTop_18',now)).toBe(false);
   expect(validWeatherPowerMrmsFrame('EchoTop_18_00.50__20261230-125000','EchoTop_18',now)).toBe(false);
@@ -43,6 +46,15 @@ describe("WeatherPower MRMS service", () => {
     expect(url.searchParams.get("window")).toBe("30");
     expect(url.searchParams.get("minutes")).toBe(String(minutes));
     expect(result.ok).toBe(true);
+  });
+
+  it.each([
+    ['rotation', 'RotationTrack30min_00.50__20261230-021000'],
+    ['rotation_mid', 'RotationTrackML30min_00.50__20261230-021000'],
+  ])('accepts corrected %s frame identities', async (product, frame) => {
+    const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: frame, valid: '2026-12-30T02:10:00Z' }] })));
+    const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: 'test-only' }, product, fetchSpy as typeof fetch, 60);
+    expect(result).toMatchObject({ ok: true, frames: [{ key: frame }] });
   });
 
   it("rejects a default 24-hour hail frame rather than relabeling it", async () => {

@@ -6,11 +6,18 @@ export function weatherPowerRainWindow(product: string): string | null {
   return /^MultiSensor_QPE_(01|03|06|12|24|48|72)H_Pass2$/.exec(product)?.[1] ?? null;
 }
 
+export function weatherPowerMrmsFramePrefix(product: string): string {
+  if (product === "rotation" || product === "RotationTrack30min") return "RotationTrack30min_";
+  if (product === "rotation_mid" || product === "RotationTrackML30min") return "RotationTrackML30min_";
+  return `${product}_`;
+}
+
 export function validWeatherPowerMrmsFrame(frame: string, product: string, now = Date.now()): boolean {
-  if (!frame.startsWith(`${product}_`)) return false;
-  const match = /_\d{2}\.\d{2}__(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(frame.slice(product.length));
+  const prefix = weatherPowerMrmsFramePrefix(product);
+  if (!frame.startsWith(prefix)) return false;
+  const match = /^(\d{2})\.(\d{2})__(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(frame.slice(prefix.length));
   if (!match || match.index !== 0) return false;
-  const iso = `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}:${match[6]}Z`;
+  const iso = `${match[3]}-${match[4]}-${match[5]}T${match[6]}:${match[7]}:${match[8]}Z`;
   const time = Date.parse(iso);
   return Number.isFinite(time) && new Date(time).toISOString() === iso.replace('Z','.000Z') && time <= now + 60_000 && time >= now - 24 * 3600_000;
 }
@@ -115,6 +122,9 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
       return { ok: false, status: 502, error: "invalid-response" };
     }
     if (product === "rain" && ordered.some(frame => !frame.key.startsWith(`MultiSensor_QPE_${accumulationWindow}H_Pass2_`))) {
+      return { ok: false, status: 502, error: "invalid-response" };
+    }
+    if ((product === "rotation" || product === "rotation_mid") && ordered.some(frame => !frame.key.startsWith(weatherPowerMrmsFramePrefix(product)))) {
       return { ok: false, status: 502, error: "invalid-response" };
     }
     const newest = ordered.length ? Date.parse(ordered[ordered.length - 1].validTime) : 0;

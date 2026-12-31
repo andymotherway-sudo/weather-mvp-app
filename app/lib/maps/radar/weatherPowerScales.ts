@@ -322,6 +322,17 @@ const scales: Record<string, WeatherPowerScale> = {
 };
 
 export function getWeatherPowerScale(product: string): WeatherPowerScale | null {
+  if (product === "RotationTrack30min" || product === "RotationTrackML30min") {
+    const midLevel = product === "RotationTrackML30min";
+    return {
+      product: midLevel ? "rotation-mid" : "rotation",
+      title: `${midLevel ? "Mid-level" : "Low-level"} rotation track`,
+      units: "s⁻¹",
+      ticks: [0.003, 0.012, 0.024],
+      stops: [[0.003, "#4fb3ff"], [0.006, "#2fd35a"], [0.012, "#ffe14a"], [0.018, "#ff5a1f"], [0.024, "#d40000"]],
+      detail: "30-minute maximum azimuthal-shear track; radar-derived rotation signal, not a tornado detection or warning.",
+    };
+  }
   const rain = /^MultiSensor_QPE_(01|03|06|12|24|48|72)H_Pass2$/.exec(product);
   if (rain) return {
     product: "rain",

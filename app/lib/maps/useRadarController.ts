@@ -239,6 +239,8 @@ export type MrmsProductId =
   | 'EchoTop_18'
   | 'PrecipRate'
   | 'MESH_Max_30min'
+  | 'RotationTrack30min'
+  | 'RotationTrackML30min'
   | RainfallProductId;
 
 function getRadarFetchProfile(
@@ -1378,7 +1380,7 @@ export function useRadarController(args: {
    * =========================================================================
    */
   const radarOverlay: RadarOverlay = useMemo(() => {
-    const productStyle = usingLevel3 || mrmsSelected && (mrmsProduct === 'MESH_Max_30min' || getRainfallProduct(mrmsProduct)) ? 'neutral' : getRadarProductStyle(product);
+    const productStyle = usingLevel3 || mrmsSelected && (mrmsProduct === 'MESH_Max_30min' || mrmsProduct === 'RotationTrack30min' || mrmsProduct === 'RotationTrackML30min' || getRainfallProduct(mrmsProduct)) ? 'neutral' : getRadarProductStyle(product);
 
     const activeFrameTemplate = effectiveTemplates[safeFrameIndex] ?? '';
     const visibleTemplate =
