@@ -4325,13 +4325,13 @@ export default function MapsScreen() {
   const radarLoadMessage = radarViewActive && weatherPowerLevel3Requested
     ? radarCtl.level3Loading && !weatherPowerLevel3Active ? 'Loading WeatherPower station scans…'
       : weatherPowerLevel3Active && radarCtl.initialRender.waiting
-        ? radarCtl.initialRender.slow ? 'Map imagery is taking longer to load. Missing imagery does not mean clear conditions.' : 'Loading station map imagery…'
-        : radarCtl.level3Error ? `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}.` : null
+        ? !weatherPowerLevel3FrameCount ? 'Loading station map imagery…' : null
+      : radarCtl.level3Error ? `WeatherPower unavailable; ${localFallbackMessage.toLowerCase()}.` : null
     : !radarViewActive || stormScopeActive || wideRadarProvider === 'rainviewer' ? null
     : radarCtl.mrmsLoading && !radarCtl.mrmsFrameCount
       ? 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' history…'
       : activeRadarProvider === 'mrms' && radarCtl.initialRender.waiting
-        ? radarCtl.initialRender.slow ? 'Map imagery is taking longer to load. Missing imagery does not mean clear conditions.' : 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' map imagery…'
+        ? !radarCtl.mrmsFrameCount ? 'Loading ' + wideMrmsProductMeta.title.toLowerCase() + ' map imagery…' : null
         : activeRadarProvider === 'mrms' && radarCtl.mrmsError ? 'National radar unavailable. Try Backup.' : null;
 
   const animationFrameSource = activeAnimationKind === 'radar' ? uiFrames : satellitePlaybackFrames;
