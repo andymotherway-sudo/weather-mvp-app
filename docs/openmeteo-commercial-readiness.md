@@ -313,4 +313,23 @@ The full Worker suite passes **168/168 tests across17 files**. Two activation-er
 
 Phase2D.2 remains development-only. Physical Android validation, native rebuild decision, production rollout, and exact-build release work remain pending. No commit or push was made.
 
+## Production activation — December 31, 2026
+
+Production activation was approved and completed after the owner provisioned
+`OPEN_METEO_API_KEY` through the WSL Wrangler prompt. The production variables
+are now commercial/professional with cache namespace `phase2d2-prod` and
+`MARINE_FORECAST_PROVIDER=open-meteo`. The deployed production version is
+`49c38e6c-1733-4f92-9a64-c17786106ac6`.
+
+Bounded smoke checks returned HTTP 200 for the Mesa Hourly route and the
+Southern California marine forecast route. The Hourly response contained
+temperature, cloud cover, precipitation probability and wind arrays; the
+marine response contained wave, swell, current, sea-surface-temperature and
+joined atmospheric wind fields. Secret values were not read or logged.
+
+The app release candidate remains suitable for endpoint testing because the
+route contract is unchanged. Physical-device acceptance should now confirm
+Hourly recovery, marine forecast rendering, attribution, cache behavior and
+background/resume handling.
+
 Android preparation note: `npm run build:android:dev` intentionally stops before producing a release AAB because `android/app/build.gradle` requires release AABs to use the production API. This is a release-safety guard, not a build failure in the Worker integration. For physical development testing, use a debug APK with `OMNIWX_API_ENV=development` and the development API base, or use the existing development client; do not use the production release AAB builder for a development endpoint.

@@ -564,6 +564,8 @@ Phase2D.1 evidence update — PEI-2.5 and PEI-2.3 remain Implemented — accepta
 
 Phase2D.2 controlled development activation completed. PEI-2.5 now has a deployed isolated development Worker using the verified Open-Meteo Professional secret, commercial mode, `phase2d2-dev` cache namespace and dedicated marine limiter. PEI-2.3 live marine forecast is enabled in development with explicit partial and out-of-coverage states. Version `5935d0e6-9d23-4705-b673-137dc9234376` is deployed at `https://omniwx-api.omniwx.workers.dev`; production remains unchanged. Full Worker regression suite:168/168. Physical-device acceptance, Android endpoint preparation and production rollout remain pending. See `docs/openmeteo-commercial-readiness.md`.
 
+Production activation follow-up — December31, 2026. Owner approval was received and `OPEN_METEO_API_KEY` was provisioned as a production Worker secret through WSL Wrangler. Production is now commercial/professional with `phase2d2-prod` cache namespace and live marine provider routing. Deployment `49c38e6c-1733-4f92-9a64-c17786106ac6` passed bounded HTTP200 Hourly and marine smoke checks. Secret values were not read or emitted. Physical-device acceptance, app lifecycle checks and Play distribution remain pending.
+
 Release candidate 1.1.374 / 10392 packaged successfully from the reviewed tree.
 The canonical and handoff AABs are identical (171,812,730 bytes;
 SHA-256 `3F3E75F9EE9B586BB0F061220E2717D0DAC80D6CBD1DB8E8855137F8B24D7D55`)

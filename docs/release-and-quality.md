@@ -34,6 +34,16 @@ and ZIP-order warnings remain expected. Local validation for this candidate
 passed application TypeScript, lint, 9 focused app tests, and 36 Worker unit
 tests. Remote CI, physical-device acceptance and Play upload remain pending.
 
+### Open-Meteo production activation — December 31, 2026
+
+The owner approved production activation after provisioning the hidden
+`OPEN_METEO_API_KEY` secret through WSL Wrangler. Production now uses
+commercial/professional routing, cache namespace `phase2d2-prod`, and live
+Open-Meteo marine routing. Deployment `49c38e6c-1733-4f92-9a64-c17786106ac6`
+returned HTTP 200 for bounded Hourly and marine smoke checks. This is Worker
+activation evidence; exact-build phone acceptance and Play upload remain
+separate gates.
+
 December 30 provider-protection release: 1.1.373 / 10391. See
 [delivery design and validation limits](weatherpower-provider-protection.md).
 Worker activation, Play upload and device acceptance are recorded separately.
