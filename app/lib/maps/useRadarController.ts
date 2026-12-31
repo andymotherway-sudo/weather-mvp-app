@@ -451,9 +451,14 @@ export function useRadarController(args: {
   }, [networkActive, rainViewerFetchSelected, radarEnabled]);
 
   const autoMrmsHealthy = autoRadarSelected && !!mrmsFrames?.length && !mrmsError;
+  // A rainfall accumulation product cannot fall back to RainViewer reflectivity:
+  // that would silently change the quantity shown on the map. Keep the national
+  // MRMS route active while the accumulation request is loading, and surface its
+  // unavailable state instead of presenting a different product.
+  const autoMrmsRainfallSelected = autoRadarSelected && !!getRainfallProduct(mrmsProduct);
   const effectiveTileProvider: Exclude<RadarProviderId, 'auto'> =
     autoRadarSelected
-      ? autoMrmsHealthy
+      ? autoMrmsRainfallSelected || autoMrmsHealthy
         ? 'mrms'
         : 'rainviewer'
       : sheetValue.radarProvider === 'level3'

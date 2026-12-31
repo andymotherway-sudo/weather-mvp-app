@@ -1774,9 +1774,7 @@ export default function MapsScreen() {
     stationRadarMode
       ? stormScopeLocalProvider
       : MRMS_RADAR_PREVIEW_ENABLED
-        ? wideRadarProvider === 'auto' && !mrmsBetaCoverage
-          ? 'rainviewer'
-          : wideRadarProvider
+        ? wideRadarProvider
         : 'rainviewer';
 
   const stationRangeRings = useMemo(
@@ -2449,6 +2447,9 @@ export default function MapsScreen() {
   const weatherPowerActive = weatherPowerMrmsActive || weatherPowerLevel3Active;
   const weatherPowerScale = weatherPowerMrmsActive ? getWeatherPowerScale(wideMrmsProduct)
     : weatherPowerLevel3Active || (stationRadarMode && effectiveRadarProvider === 'level3' && (product === 'N0C' || product === 'N0X')) ? getWeatherPowerLevel3Scale(product === 'N0U' ? 'N0G' : product) : null;
+  const selectedRainfallScale = activeRadarProvider === 'mrms' && rainfallHours !== null
+    ? getWeatherPowerScale(wideMrmsProduct)
+    : null;
   const showingSelectedMrmsProduct = activeRadarProvider === 'mrms' && ownedMrmsFrameCount > 0 && ownedMrmsHasTemplate;
   const wideRadarLegendTitle = showingSelectedMrmsProduct ? wideMrmsProductMeta.title : 'Reflectivity';
   const wideRadarLegendLeft = showingSelectedMrmsProduct
@@ -6406,7 +6407,7 @@ export default function MapsScreen() {
                     <Text style={styles.radarDensityHint} numberOfLines={1}>{mapChromeDensity === 'comfortable' ? zoomLabel : mapChromeDensity}</Text>
                   </View>
                 ) : null}
-                {weatherPowerScale ? <WeatherPowerLegend scale={weatherPowerScale} /> : weatherPowerMrmsActive ? (
+                {weatherPowerScale ?? selectedRainfallScale ? <WeatherPowerLegend scale={(weatherPowerScale ?? selectedRainfallScale)!} /> : weatherPowerMrmsActive ? (
                   <Text style={styles.restrictionLegendLabel}>{wideRadarLegendTitle} · Provider color scale unavailable</Text>
                 ) : <RadarLegend
                   style="rainviewer"
