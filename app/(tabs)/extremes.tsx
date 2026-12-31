@@ -7,6 +7,7 @@
 // This enables scaling to 250–500+ US sites without device fan-out.
 
 import { useRouter } from 'expo-router';
+import { useIsFocused } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBottomTabBarHeight } from '@react-navigation/bottom-tabs';
 import {
@@ -296,8 +297,10 @@ function mergeLandGroups(
   });
 }
 
-function useLandExtremes(tempUnit: 'F' | 'C'): LandHookResult {
+function useLandExtremes(tempUnit: 'F' | 'C', enabled: boolean): LandHookResult {
+  const generation = useRef(0);
   const cacheRef = useRef<{
+    unit: 'F' | 'C';
     fetchedAt: number;
     updatedAt: string | null;
     heroes: Partial<Record<LandExtremeKind, LandExtreme | null>>;
@@ -317,11 +320,13 @@ function useLandExtremes(tempUnit: 'F' | 'C'): LandHookResult {
   const [heroes, setHeroes] = useState<Partial<Record<LandExtremeKind, LandExtreme | null>>>({});
 
   const refresh = useCallback(async () => {
-    const TTL_MS = 1000 * 60 * 10; // 10 min (aligns to Worker cache)
+    if (!enabled) return;
+    const requestId = ++generation.current;
+    const TTL_MS = 1000 * 60 * 10; // Device reuse, Worker freshness is 15 min
     const now = Date.now();
 
     // Serve from cache fast
-    if (cacheRef.current && now - cacheRef.current.fetchedAt < TTL_MS) {
+    if (cacheRef.current?.unit === tempUnit && now - cacheRef.current.fetchedAt < TTL_MS) {
       setGroups(cacheRef.current.groups);
       setHeroes(cacheRef.current.heroes);
       setUpdatedAt(cacheRef.current.updatedAt);
@@ -333,6 +338,7 @@ function useLandExtremes(tempUnit: 'F' | 'C'): LandHookResult {
 
     try {
       const json = await fetchWorkerLandExtremes(tempUnit);
+      if (requestId !== generation.current) return;
 
       const rawGroups: LandGroup[] = Array.isArray(json?.groups) ? json.groups : [];
       const nextGroups = stripWettest(rawGroups);
@@ -364,24 +370,23 @@ function useLandExtremes(tempUnit: 'F' | 'C'): LandHookResult {
       setUpdatedAt(nextUpdatedAt);
 
       cacheRef.current = {
+        unit: tempUnit,
         fetchedAt: now,
         updatedAt: nextUpdatedAt,
         heroes: nextHeroes,
         groups: nextGroups,
       };
     } catch (e: any) {
-      setError(e?.message ? String(e.message) : 'Failed to load land extremes.');
+      if (requestId === generation.current) setError(e?.message ? String(e.message) : 'Failed to load land extremes.');
     } finally {
-      setLoading(false);
+      if (requestId === generation.current) setLoading(false);
     }
-  }, [tempUnit]);
+  }, [tempUnit, enabled]);
 
-  // Initial build
-  const bootRef = useRef(false);
-  if (!bootRef.current) {
-    bootRef.current = true;
-    refresh();
-  }
+  useEffect(() => {
+    if (enabled) void refresh();
+    return () => { generation.current++; };
+  }, [enabled, refresh]);
 
   return { loading, error, updatedAt, heroes, groups, refresh };
 }
@@ -859,6 +864,7 @@ function SavedPlacesExtremeSection({
 }
 
 export default function ExtremesScreen() {
+  const isFocused = useIsFocused();
   const tabBarHeight = useBottomTabBarHeight();
   const router = useRouter();
   const { tempUnit } = useSettings();
@@ -910,7 +916,7 @@ export default function ExtremesScreen() {
   const topWind = withWind[0] ?? null;
 
   // Land + Space
-  const land = useLandExtremes(tempUnit);
+  const land = useLandExtremes(tempUnit, isFocused && mode === 'land');
   const savedLand = useSavedPlaceExtremes(locations.favorites ?? [], tempUnit);
   const refreshSavedLand = savedLand.refresh;
   const mars = useMarsInsightWeather();

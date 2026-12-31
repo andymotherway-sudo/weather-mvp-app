@@ -1,3 +1,4 @@
+import { auroraFactors, currentAuroraHour } from '../lib/aurora/assessment';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -62,21 +63,12 @@ function fmtEventTime(iso: string) {
 function kpNarrative(kp?: number) {
   if (kp == null || Number.isNaN(kp)) return '—';
   if (kp < 3) return 'Quiet geomagnetic conditions';
-  if (kp < 5) return 'Active – possible minor aurora at high latitudes';
-  if (kp < 7) return 'Storm – good aurora chances at mid/high latitudes';
+  if (kp < 5) return 'Active geomagnetic conditions';
+  if (kp < 7) return 'Geomagnetic storm conditions';
   return 'Strong storm – intense geomagnetic activity';
 }
 
-function auroraChancePct(kp?: number) {
-  if (kp == null || Number.isNaN(kp)) return 0;
-  if (kp < 3) return 0;
-  if (kp < 4) return 15;
-  if (kp < 5) return 30;
-  if (kp < 6) return 55;
-  if (kp < 7) return 75;
-  if (kp < 8) return 90;
-  return 98;
-}
+
 
 function extractIsoWallClockParts(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -288,6 +280,10 @@ export default function SolarScreen() {
     enabled: isFocused && !!active,
   });
 
+  const localHour = currentAuroraHour(astro?.hours ?? [], astro?.timezone);
+  const localAurora = auroraFactors({ latitude: active?.lat, kp: data?.kp, geomagneticTime: data?.kpObservedAt,
+    isDark: localHour?.isTrueDark, cloudPct: localHour?.cloudTotal, weatherTime: localHour ? astro?.generatedAt : null });
+
   const [explainOpen, setExplainOpen] = useState(false);
   const [explainPayload, setExplainPayload] = useState<ExplainPayload | null>(null);
   const [learnOpen, setLearnOpen] = useState(false);
@@ -494,7 +490,7 @@ export default function SolarScreen() {
         ? `Cloudy model estimate now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
         : null;
     const kpValue = data?.kp != null && Number.isFinite(data.kp) ? data.kp.toFixed(1) : '--';
-    const auroraValue = data?.kp != null && Number.isFinite(data.kp) ? `${auroraChancePct(data.kp).toFixed(0)}%` : '--';
+    const auroraValue = 'Local factors';
     const skyGlow = astro?.site?.bortleClass != null
       ? `Bortle ${astro.site.bortleClass}`
       : astro?.site?.bortleLabel ?? '--';
@@ -574,7 +570,7 @@ export default function SolarScreen() {
           <OmniMetricTile
             label="Aurora"
             value={auroraValue}
-            hint="Simple viewing likelihood"
+            hint={localAurora.darkness + ' · ' + localAurora.clouds}
             tone="#67E8F9"
             style={styles.spaceDashboardMetric}
             compact
@@ -666,29 +662,12 @@ export default function SolarScreen() {
     );
   };
 
-  const renderAuroraBar = (kp: number) => {
-    const chance = auroraChancePct(kp);
-    const pct = Math.max(0.05, Math.min(chance / 100, 1));
-
-    let color = '#16a34a';
-    if (kp >= 4 && kp < 6) color = '#facc15';
-    if (kp >= 6 && kp < 7) color = '#f97316';
-    if (kp >= 7) color = '#ef4444';
-
-    return (
-      <View style={styles.auroraContainer}>
-        <View style={styles.auroraTrack}>
-          <View
-            style={[styles.auroraFill, { flex: pct, backgroundColor: color }]}
-          />
-          <View style={{ flex: 1 - pct }} />
-        </View>
-        <Text style={styles.smallText}>
-          Simple aurora likelihood estimate: {chance.toFixed(0)}%
-        </Text>
-      </View>
-    );
-  };
+  const renderAuroraBar = (_kp: number) => (
+    <View style={styles.auroraContainer}>
+      <Text style={styles.smallText}>{localAurora.summary}</Text>
+      <Text style={styles.smallText}>{localAurora.limitation}</Text>
+    </View>
+  );
 
   function renderable(v: any): string {
     if (v == null) return '—';
@@ -1056,7 +1035,7 @@ export default function SolarScreen() {
 
   const renderSpaceWeatherNowCard = () => {
     if (!data) return null;
-    const chance = auroraChancePct(data.kp);
+
     const gScale = getNoaaScaleLevel((data as any).noaaScales?.G);
     const rScale = getNoaaScaleLevel((data as any).noaaScales?.R);
     const sScale = getNoaaScaleLevel((data as any).noaaScales?.S);
@@ -1082,8 +1061,8 @@ export default function SolarScreen() {
           </Pressable>
           <Pressable style={styles.auroraHeroBlock} onPress={() => openLearnTopic('kp')}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraHeroValue}>{chance.toFixed(0)}%</Text>
-            <Text style={styles.statusTileBody}>Simple aurora likelihood estimate</Text>
+            <Text style={styles.auroraHeroValue}>Local factors</Text>
+            <Text style={styles.statusTileBody}>{localAurora.darkness + ' · ' + localAurora.clouds}</Text>
           </Pressable>
         </View>
 
@@ -1168,7 +1147,7 @@ export default function SolarScreen() {
           </View>
           <View style={styles.auroraBadge}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraBadgeValue}>{auroraChancePct(data.kp).toFixed(0)}%</Text>
+            <Text style={styles.auroraBadgeValue}>Context</Text>
           </View>
         </View>
         {renderKpGauge(data.kp)}

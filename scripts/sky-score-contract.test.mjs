@@ -1,15 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import ts from 'typescript';
+import { loadTs } from './helpers/load-ts.mjs';
 
-async function loadTypeScriptModule(relativePath) {
-  const source = await readFile(new URL(relativePath, import.meta.url), 'utf8');
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
-}
+async function loadTypeScriptModule(relativePath) { return loadTs(new URL(relativePath, import.meta.url)); }
 
 const skyScore = await loadTypeScriptModule('../app/lib/astro/skyScore.ts');
 const marineSignal = await loadTypeScriptModule('../app/lib/nautical/conditionSignal.ts');
@@ -22,6 +16,7 @@ const clearInput = {
   cloudMid: 0,
   cloudHigh: 0,
   cloudTotal: 0,
+  precipitationMm: 0,
   visibilityM: 24000,
   windMps: 1,
   gustMps: 2,
@@ -36,7 +31,7 @@ test('Sky Score reports insufficient quality when cloud data is absent', () => {
     input: { ...clearInput, cloudLow: null, cloudMid: null, cloudHigh: null, cloudTotal: null },
   });
   assert.equal(result.quality.status, 'insufficient');
-  assert.match(skyScore.skyScoreSummary({ score: result.score, dataQuality: result.quality }), /Cloud forecast unavailable/);
+  assert.match(skyScore.skyScoreSummary({ score: result.score, dataQuality: result.quality }), /Insufficient data: cloud forecast/);
 });
 
 test('Sky Score treats precipitation as an observing blocker even with clear cloud layers', () => {

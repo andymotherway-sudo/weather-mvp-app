@@ -1,3 +1,4 @@
+import { finiteNumber, score100 } from '../../shared/scientificValues';
 // app/(tabs)/index.tsx
 // Land is the primary weather dashboard: current conditions, forecast, alerts, wxLab detail, and wxLearn entry points.
 
@@ -81,10 +82,7 @@ type SavedLocation = {
   tz?: string;
 };
 
-function safeNum(v: any): number | null {
-  const n = typeof v === 'string' ? Number(v) : v;
-  return typeof n === 'number' && Number.isFinite(n) ? n : null;
-}
+function safeNum(v: unknown): number | null { return finiteNumber(v); }
 
 function fmt(v: number | null, digits = 0) {
   if (v == null) return '—';
@@ -834,14 +832,14 @@ function formatTimeRangeShort(start?: string | null, end?: string | null) {
   return formatClock(start ?? end ?? null);
 }
 
-type ActivityTier = 'great' | 'good' | 'mixed' | 'rough';
+type ActivityTier = 'unavailable' | 'great' | 'good' | 'mixed' | 'rough';
 
 type ActivityCardModel = {
   id: string;
   title: string;
   icon: string;
   tier: ActivityTier;
-  score: number;
+  score: number | null;
   headline: string;
   detail: string;
   kicker?: string | null;
@@ -850,18 +848,19 @@ type ActivityCardModel = {
   week: Array<{
     date: string | null;
     shortDay: string;
-    score: number;
+    score: number | null;
     tier: ActivityTier;
   }>;
   hourly?: Array<{
     timeLabel: string;
-    score: number;
+    score: number | null;
     tier: ActivityTier;
     summary: string;
   }>;
 };
 
-function tierForScore(score: number): ActivityTier {
+function tierForScore(score: number | null): ActivityTier {
+  if (score == null || !Number.isFinite(score)) return 'unavailable';
   if (score >= 82) return 'great';
   if (score >= 64) return 'good';
   if (score >= 44) return 'mixed';
@@ -870,6 +869,8 @@ function tierForScore(score: number): ActivityTier {
 
 function labelForTier(tier: ActivityTier) {
   switch (tier) {
+    case 'unavailable':
+      return 'Unavailable';
     case 'great':
       return 'Great';
     case 'good':
@@ -883,6 +884,8 @@ function labelForTier(tier: ActivityTier) {
 
 function tierColors(tier: ActivityTier) {
   switch (tier) {
+    case 'unavailable':
+      return { bg: 'rgba(148,163,184,0.12)', border: 'rgba(148,163,184,0.3)', text: '#CBD5E1' };
     case 'great':
       return { bg: 'rgba(72,201,176,0.18)', border: 'rgba(72,201,176,0.42)', text: '#8EF3DB' };
     case 'good':
@@ -923,11 +926,7 @@ function formatHourMiniLabel(raw: any) {
   return d.toLocaleTimeString([], { hour: 'numeric' });
 }
 
-function normalizePreviewScore(value: any) {
-  const n = safeNum(value);
-  if (n == null) return 0;
-  return clamp(Math.round(n <= 1 ? n * 100 : n), 0, 100);
-}
+function normalizePreviewScore(value: unknown) { return score100(value); }
 
 function cleanUiText(value?: string | null) {
   if (!value) return value ?? '';
@@ -1030,6 +1029,12 @@ function buildActivityForecast(args: {
     const dew = safeNum(day?.dewPointMaxF);
     const humidity = safeNum(day?.humidityMaxPct);
 
+    if ([temp, pop, wind, gust].some(v => v == null) ||
+      (pop != null && (pop < 0 || pop > 100)) || (wind != null && wind < 0) || (gust != null && gust < 0) ||
+      (cloud != null && (cloud < 0 || cloud > 100)) || (uv != null && uv < 0) ||
+      (config.cloudTarget && cloud == null) || (config.uvWeight && uv == null) ||
+      (config.dryWindPenalty && dew == null && humidity == null) ||
+      (config.visibilityPenalty && args.visibilityMi == null) || (config.airQualityWeight && safeNum(day?.airQualityUsAqiMax) == null)) return null;
     let penalty = scoreTempBand(temp, config.idealMin, config.idealMax, config.hardMin, config.hardMax);
     penalty += ((pop ?? 0) / 100) * config.popWeight;
     penalty += (Math.max((wind ?? 0) - 8, 0) / 22) * config.windWeight;
@@ -1054,11 +1059,11 @@ function buildActivityForecast(args: {
       penalty += Math.max(4 - args.visibilityMi, 0) * 10;
     }
 
-    if (config.airQualityWeight && airQualityIndex != null) {
-      penalty += (Math.max(airQualityIndex - 50, 0) / 10) * config.airQualityWeight;
+    if (config.airQualityWeight && safeNum(day?.airQualityUsAqiMax) != null) {
+      penalty += (Math.max((safeNum(day?.airQualityUsAqiMax) ?? 0) - 50, 0) / 10) * config.airQualityWeight;
     }
 
-    return clamp(Math.round(100 - penalty), 0, 100);
+    return score100(clamp(Math.round(100 - penalty), 0, 100));
   };
 
   const campingFirePenalty = () => {
@@ -1069,9 +1074,14 @@ function buildActivityForecast(args: {
     return penalty;
   };
 
+  const withFirePenalty = (score: number | null) => {
+    const flags = args.fireContext?.fireWeather;
+    if (score == null || fireDangerValue == null || typeof flags?.redFlagWarning !== 'boolean' || typeof flags?.fireWeatherWatch !== 'boolean') return null;
+    return score100(clamp(score - campingFirePenalty(), 0, 100));
+  };
+
   const scoreCampingDay = (day: any) =>
-    clamp(
-      scoreGenericDay(day, {
+    withFirePenalty(scoreGenericDay(day, {
         tempField: 'tempMinF',
         idealMin: 45,
         idealMax: 65,
@@ -1081,12 +1091,9 @@ function buildActivityForecast(args: {
         windWeight: 22,
         gustWeight: 14,
         dryWindPenalty: true,
-      }) - campingFirePenalty(),
-      0,
-      100
-    );
+      }));
 
-  const buildWeek = (scorer: (day: any) => number) =>
+  const buildWeek = (scorer: (day: any) => number | null) =>
     days.map((day) => {
       const score = scorer(day);
       return {
@@ -1097,12 +1104,12 @@ function buildActivityForecast(args: {
       };
     });
 
-  const pickBest = (scorer: (day: any) => number) => {
+  const pickBest = (scorer: (day: any) => number | null) => {
     let bestDay: any = null;
     let bestScore = -1;
     for (const day of days) {
       const score = scorer(day);
-      if (score > bestScore) {
+      if (score != null && score > bestScore) {
         bestScore = score;
         bestDay = day;
       }
@@ -1151,6 +1158,12 @@ function buildActivityForecast(args: {
         ? (safeNum(hour?.visibility ?? hour?.visibility_m) ?? 0) / 1609.344
         : null);
 
+    if ([temp, pop, wind, gust].some(v => v == null) ||
+      (pop != null && (pop < 0 || pop > 100)) || (wind != null && wind < 0) || (gust != null && gust < 0) ||
+      (cloud != null && (cloud < 0 || cloud > 100)) || (uv != null && uv < 0) ||
+      (config.cloudTarget && cloud == null) || (config.uvWeight && uv == null) ||
+      (config.dryWindPenalty && dew == null && humidity == null) ||
+      (config.visibilityPenalty && visibilityMi == null) || (config.airQualityWeight && safeNum(hour?.airQualityUsAqi) == null)) return null;
     let penalty = scoreTempBand(temp, config.idealMin, config.idealMax, config.hardMin, config.hardMax);
     penalty += ((pop ?? 0) / 100) * config.popWeight;
     penalty += (Math.max((wind ?? 0) - 8, 0) / 22) * config.windWeight;
@@ -1163,19 +1176,19 @@ function buildActivityForecast(args: {
       if (cloud > maxCloud) penalty += (cloud - maxCloud) * 0.18;
     }
     if (config.visibilityPenalty && visibilityMi != null) penalty += Math.max(4 - visibilityMi, 0) * 10;
-    if (config.airQualityWeight && airQualityIndex != null) {
-      penalty += (Math.max(airQualityIndex - 50, 0) / 10) * config.airQualityWeight;
+    if (config.airQualityWeight && safeNum(hour?.airQualityUsAqi) != null) {
+      penalty += (Math.max((safeNum(hour?.airQualityUsAqi) ?? 0) - 50, 0) / 10) * config.airQualityWeight;
     }
     if (config.dryWindPenalty) {
       const dry = dew != null ? dew < 35 : humidity != null ? humidity < 28 : false;
       if (dry && (wind ?? 0) >= 15) penalty += 14;
     }
 
-    return clamp(Math.round(100 - penalty), 0, 100);
+    return score100(clamp(Math.round(100 - penalty), 0, 100));
   };
 
   const buildWeatherHourPreview = (
-    scorer: (hour: any) => number,
+    scorer: (hour: any) => number | null,
     summary: (hour: any) => string
   ) =>
     futureHours.map((hour) => {
@@ -1184,7 +1197,7 @@ function buildActivityForecast(args: {
         timeLabel: formatHourMiniLabel(hour?.time ?? hour?.datetime ?? hour?.date),
         score,
         tier: tierForScore(score),
-        summary: summary(hour),
+        summary: score == null ? 'Insufficient inputs; weather assessment unavailable.' : summary(hour),
       };
     });
 
@@ -1380,12 +1393,12 @@ function buildActivityForecast(args: {
   const astroHours: any[] = Array.isArray(args.astroData?.hours) ? args.astroData.hours : [];
   const astroWeek = days.map((day) => {
     const date = typeof day?.date === 'string' ? day.date : null;
-    const score = astroHours.reduce((best: number, hour: any) => {
+    const score = astroHours.reduce((best: number | null, hour: any) => {
       const hourTime = typeof hour?.time === 'string' ? hour.time : '';
       if (!date || !hourTime.startsWith(date)) return best;
       const hourScore = normalizePreviewScore(hour?.skyScore ?? hour?.score);
-      return Math.max(best, hourScore);
-    }, 0);
+      return hourScore == null ? best : best == null ? hourScore : Math.max(best, hourScore);
+    }, null);
     return {
       date,
       shortDay: formatShortDay(date),
@@ -1419,8 +1432,7 @@ function buildActivityForecast(args: {
 
   const campingHourly = buildWeatherHourPreview(
     (hour) =>
-      clamp(
-        weatherHourScore(hour, {
+      withFirePenalty(weatherHourScore(hour, {
           idealMin: 45,
           idealMax: 65,
           hardMin: 25,
@@ -1429,10 +1441,7 @@ function buildActivityForecast(args: {
           windWeight: 22,
           gustWeight: 14,
           dryWindPenalty: true,
-        }) - campingFirePenalty(),
-        0,
-        100
-      ),
+        })),
     (hour) => {
       const temp = safeNum(hour?.tempF ?? hour?.temperatureF ?? hour?.temperature_2m ?? hour?.temperature);
       const wind = safeNum(hour?.windMph ?? hour?.windSpeedMph ?? hour?.wind_speed_10m ?? hour?.windspeed_10m);
@@ -1587,11 +1596,11 @@ function buildActivityForecast(args: {
       tier: tierForScore(todayRunning),
       week: runningWeek,
       headline:
-        todayRunning >= 78
+        (todayRunning ?? -1) >= 78
           ? 'Excellent running conditions'
-          : todayRunning >= 58
+          : (todayRunning ?? -1) >= 58
             ? 'Good running conditions'
-            : todayRunning >= 40
+            : (todayRunning ?? -1) >= 40
               ? 'Manageable if timed well'
               : 'Poor running conditions',
       _legacyDetail:
@@ -1619,11 +1628,11 @@ function buildActivityForecast(args: {
       score: todayCamping,
       tier: tierForScore(todayCamping),
       headline:
-        todayCamping >= 78
+        (todayCamping ?? -1) >= 78
           ? 'Excellent camping conditions'
-          : todayCamping >= 58
+          : (todayCamping ?? -1) >= 58
             ? 'Good camping conditions'
-            : todayCamping >= 40
+            : (todayCamping ?? -1) >= 40
               ? 'Mixed camping conditions'
               : 'Poor camping conditions',
       _legacyDetail:
@@ -1653,12 +1662,12 @@ function buildActivityForecast(args: {
       score: todayFishing,
       tier: tierForScore(todayFishing),
       headline:
-        todayFishing >= 76
+        (todayFishing ?? -1) >= 76
           ? 'Excellent fishing conditions'
-          : todayFishing >= 58
+          : (todayFishing ?? -1) >= 58
             ? 'Good fishing window'
-            : todayFishing >= 40
-              ? 'Choppy or unsettled'
+            : (todayFishing ?? -1) >= 40
+              ? 'Weather may limit plans'
               : 'Poor fishing conditions',
       detail: `${fmtInt(safeNum(today?.windMaxMph), ' mph')} wind, ${fmtInt(safeNum(today?.cloudCoverAvgPct), '%')} cloud cover, and ${fmtInt(safeNum(today?.precipProbMaxPct), '%')} rain risk today.`,
       reason: explainBestShift(
@@ -1667,7 +1676,7 @@ function buildActivityForecast(args: {
         [
           safeNum(fishingBest.bestDay?.windMaxMph) != null ? `${Math.round(safeNum(fishingBest.bestDay?.windMaxMph) ?? 0)} mph wind` : null,
           safeNum(fishingBest.bestDay?.cloudCoverAvgPct) != null ? `${Math.round(safeNum(fishingBest.bestDay?.cloudCoverAvgPct) ?? 0)}% clouds` : null,
-          'dawn and dusk look steadier',
+          null,
         ],
         'wind and sky cover line up a little better'
       ),
@@ -1682,11 +1691,11 @@ function buildActivityForecast(args: {
       tier: tierForScore(todayHiking),
       week: hikingWeek,
       headline:
-        todayHiking >= 80
+        (todayHiking ?? -1) >= 80
           ? 'Excellent hiking conditions'
-          : todayHiking >= 60
+          : (todayHiking ?? -1) >= 60
             ? 'Good hiking window'
-            : todayHiking >= 42
+            : (todayHiking ?? -1) >= 42
               ? 'Start early'
               : 'Poor hiking conditions',
       detail:
@@ -1715,7 +1724,7 @@ function buildActivityForecast(args: {
       score: todayFlying,
       tier: tierForScore(todayFlying),
       headline:
-        todayFlying >= 80 ? 'Favorable flying conditions' : todayFlying >= 60 ? 'Mostly flyable' : todayFlying >= 42 ? 'Check the briefing' : 'Bumpy or marginal',
+        (todayFlying ?? -1) >= 80 ? 'Favorable flying conditions' : (todayFlying ?? -1) >= 60 ? 'Mostly flyable' : (todayFlying ?? -1) >= 42 ? 'Check the briefing' : 'Bumpy or marginal',
       detail: `${fmtInt(safeNum(today?.windMaxMph), ' mph')} wind, ${fmtInt(safeNum(today?.windGustMaxMph), ' mph')} gusts, and ${args.visibilityMi != null ? `${args.visibilityMi.toFixed(1)} mi visibility` : 'uncertain visibility'} today.`,
       reason: explainBestShift(
         flyingBest.bestDay?.date,
@@ -1737,11 +1746,11 @@ function buildActivityForecast(args: {
       score: astroScore,
       tier: astroTier,
       headline:
-        astroScore >= 82
+        (astroScore ?? -1) >= 82
           ? 'Excellent observing window'
-          : astroScore >= 64
+          : (astroScore ?? -1) >= 64
             ? 'Good observing potential'
-            : astroScore >= 44
+            : (astroScore ?? -1) >= 44
               ? 'Limited observing window'
               : 'Poor observing conditions',
       detail: args.astroData?.bestSummary ? `${astroWindow} - ${String(args.astroData.bestSummary)}` : astroWindow,
@@ -1758,11 +1767,11 @@ function buildActivityForecast(args: {
       score: todayBoating,
       tier: tierForScore(todayBoating),
       headline:
-        todayBoating >= 80
+        (todayBoating ?? -1) >= 80
           ? 'Calm boating window'
-          : todayBoating >= 60
+          : (todayBoating ?? -1) >= 60
             ? 'Mostly manageable'
-            : todayBoating >= 42
+            : (todayBoating ?? -1) >= 42
               ? 'Watch for chop'
               : 'Poor boating conditions',
       detail: `${fmtInt(safeNum(today?.windMaxMph), ' mph')} sustained wind, ${fmtInt(safeNum(today?.windGustMaxMph), ' mph')} gusts, and ${fmtInt(safeNum(today?.precipProbMaxPct), '%')} rain risk today.`,
@@ -1779,7 +1788,19 @@ function buildActivityForecast(args: {
       kicker: safeNum(today?.windGustMaxMph) != null ? `${Math.round(safeNum(today?.windGustMaxMph) ?? 0)} mph gusts` : null,
       week: boatingWeek,
     },
-  ] as ActivityCardModel[];
+  ].map(card => {
+    const specialist = card.id === 'flying' ? 'Aviation' : card.id === 'boating' ? 'Nautical' : null;
+    const previews: Record<string, ActivityCardModel['hourly']> = { running: runningHourly, camping: campingHourly, fishing: fishingHourly, hiking: hikingHourly, flying: flyingHourly, boating: boatingHourly, stargazing: astroHourly };
+    const unavailable = specialist != null || card.score == null;
+    return { ...card, score: unavailable ? null : card.score, tier: unavailable ? 'unavailable' : card.tier,
+      headline: specialist ? 'Consult ' + specialist : unavailable ? 'Insufficient data' : card.headline,
+      detail: specialist ? 'General land weather cannot assess ' + (card.id === 'flying' ? 'flight suitability. Review airport METAR/TAF and official briefings in Aviation.' : 'sea conditions. Review waves, tides and marine guidance in Nautical.') : unavailable ? 'Required forecast inputs are missing. Available weather remains shown in the forecast.' : card.detail,
+      kicker: unavailable ? 'Score withheld' : card.kicker,
+      reason: unavailable ? null : card.reason,
+      week: specialist ? card.week.map(entry => ({ ...entry, score: null, tier: 'unavailable' })) : card.week,
+      hourly: specialist ? [] : previews[card.id],
+    };
+  }) as ActivityCardModel[];
 }
 
 function ActivityForecastSection({
@@ -1814,107 +1835,6 @@ function ActivityForecastSection({
     [astroData, daily, feelsLikeF, fireContext, hourly, visibilityMi]
   );
 
-  const hourlyPreviewByCard = useMemo(() => {
-    const futureWeatherHours = (hourly ?? [])
-      .filter((h) => {
-        const t = new Date(h?.time ?? h?.datetime ?? h?.date ?? '').getTime();
-        return Number.isFinite(t) && t >= Date.now() - 30 * 60 * 1000;
-      })
-      .filter((_, idx) => idx === 0 || idx % 2 === 0)
-      .slice(0, 6);
-
-    const airLabel =
-      typeof astroData?.aerosols?.airQualityLabel === 'string' ? astroData.aerosols.airQualityLabel : null;
-    const airIndex = safeNum(astroData?.aerosols?.airQualityIndex);
-    const fireRestricted = fireContext?.restrictions?.inEffect === true;
-    const fireWatch = !!fireContext?.fireWeather?.fireWeatherWatch;
-    const redFlag = !!fireContext?.fireWeather?.redFlagWarning;
-
-    const weatherPreview = (id: string) =>
-      futureWeatherHours.map((hour) => {
-        const timeLabel = formatHourMiniLabel(hour?.time ?? hour?.datetime ?? hour?.date);
-        const temp =
-          safeNum(hour?.apparentTemperatureF ?? hour?.apparent_temperature ?? hour?.feelsLikeF) ??
-          safeNum(hour?.tempF ?? hour?.temperatureF ?? hour?.temperature_2m ?? hour?.temperature);
-        const wind = safeNum(hour?.windMph ?? hour?.windSpeedMph ?? hour?.wind_speed_10m ?? hour?.windspeed_10m) ?? 0;
-        const gust = safeNum(hour?.gustMph ?? hour?.windGustMph ?? hour?.wind_gusts_10m) ?? 0;
-        const pop = safeNum(hour?.precipProbPct ?? hour?.precipitation_probability ?? hour?.precipChancePct) ?? 0;
-        const uv = safeNum(hour?.uvIndex ?? hour?.uv_index) ?? 0;
-        const cloud = safeNum(hour?.cloudCoverPct ?? hour?.cloud_cover ?? hour?.cloudCover) ?? 0;
-        const vis =
-          safeNum(hour?.visibilityMi) ??
-          (safeNum(hour?.visibility ?? hour?.visibility_m) != null
-            ? (safeNum(hour?.visibility ?? hour?.visibility_m) ?? 0) / 1609.344
-            : visibilityMi);
-
-        let score = 70;
-        let summary = `${fmtInt(temp, '°')} • ${fmtInt(wind, ' mph')} wind`;
-
-        if (id === 'running' || id === 'hiking') {
-          score -= Math.max((temp ?? 65) - (id === 'running' ? 68 : 76), 0) * 1.2;
-          score -= Math.max(wind - 12, 0) * 1.3;
-          score -= (pop / 100) * 24;
-          score -= Math.max(uv - 6, 0) * 3;
-          if (airIndex != null) score -= Math.max(airIndex - 50, 0) / 2.5;
-          summary = `${fmtInt(temp, '°')} feel • UV ${fmt(uv, 0)} • ${airLabel ?? 'AQ pending'}`;
-        } else if (id === 'camping') {
-          score -= Math.max(wind - 12, 0) * 1.7;
-          score -= (pop / 100) * 28;
-          if (fireRestricted) score -= 26;
-          else if (redFlag) score -= 22;
-          else if (fireWatch) score -= 12;
-          summary = `${fmtInt(temp, '°')} • ${fmtInt(wind, ' mph')} wind • ${fireRestricted ? 'Restrictions' : fmtInt(pop, '%')} rain`;
-        } else if (id === 'fishing') {
-          score -= Math.max(wind - 10, 0) * 2.2;
-          score -= (pop / 100) * 16;
-          summary = `${fmtInt(wind, ' mph')} wind • UV ${fmt(uv, 0)} • ${fmtInt(cloud, '%')} clouds`;
-        } else if (id === 'flying') {
-          score -= Math.max(wind - 10, 0) * 2.4;
-          score -= Math.max(gust - 18, 0) * 1.8;
-          score -= (pop / 100) * 18;
-          score -= Math.max(5 - (vis ?? 10), 0) * 12;
-          summary = `${fmt(vis, 1)} mi vis • ${fmtInt(wind, ' mph')} wind • ${fmtInt(gust, ' mph')} gusts`;
-        } else if (id === 'boating') {
-          score -= Math.max(wind - 10, 0) * 2.4;
-          score -= Math.max(gust - 16, 0) * 1.8;
-          score -= (pop / 100) * 18;
-          summary = `${fmtInt(wind, ' mph')} wind • ${fmtInt(gust, ' mph')} gusts • ${fmtInt(pop, '%')} rain`;
-        }
-
-      return {
-          timeLabel,
-          score: clamp(Math.round(score), 0, 100),
-          tier: tierForScore(clamp(Math.round(score), 0, 100)),
-          summary,
-        };
-      });
-
-    const astroPreview = (Array.isArray(astroData?.hours) ? astroData.hours : [])
-      .filter((hour: any) => {
-        const t = new Date(hour?.time ?? '').getTime();
-        return Number.isFinite(t) && t >= Date.now() - 30 * 60 * 1000;
-      })
-      .slice(0, 6)
-      .map((hour: any) => {
-        const score = normalizePreviewScore(hour?.skyScore ?? hour?.score);
-        return {
-          timeLabel: formatHourMiniLabel(hour?.time),
-          score,
-          tier: tierForScore(score),
-          summary: cleanUiText(`${hour?.label ?? 'Sky'} • ${hour?.summary ?? ''}`),
-        };
-      });
-
-    return {
-      running: weatherPreview('running'),
-      camping: weatherPreview('camping'),
-      fishing: weatherPreview('fishing'),
-      hiking: weatherPreview('hiking'),
-      flying: weatherPreview('flying'),
-      stargazing: astroPreview,
-      boating: weatherPreview('boating'),
-    } as Record<string, Array<{ timeLabel: string; score: number; tier: ActivityTier; summary: string }>>;
-  }, [astroData, fireContext, hourly, visibilityMi]);
 
   if (!cards.length) return null;
 
@@ -1941,7 +1861,7 @@ function ActivityForecastSection({
         {cards.map((card) => {
           const colors = tierColors(card.tier);
           const isFlipped = flippedId === card.id;
-          const hourlyPreview = hourlyPreviewByCard[card.id] ?? [];
+          const hourlyPreview = card.hourly ?? [];
 
           return (
             <Pressable
@@ -1987,13 +1907,13 @@ function ActivityForecastSection({
                                 style={[
                                   styles.activityWeekFill,
                                   {
-                                    width: `${clamp(entry.score, 0, 100)}%`,
+                                    width: `${clamp(entry.score ?? 0, 0, 100)}%`,
                                     backgroundColor: entryColors.text,
                                   },
                                 ]}
                               />
                             </View>
-                            <Text style={[styles.activityWeekScore, { color: entryColors.text }]}>{entry.score}</Text>
+                            <Text style={[styles.activityWeekScore, { color: entryColors.text }]}>{entry.score ?? '—'}</Text>
                           </View>
                           <Text style={styles.activityHourlySummary}>{cleanUiText(entry.summary)}</Text>
                         </View>
@@ -2017,13 +1937,13 @@ function ActivityForecastSection({
                               style={[
                                 styles.activityWeekFill,
                                 {
-                                  width: `${clamp(entry.score, 0, 100)}%`,
+                                  width: `${clamp(entry.score ?? 0, 0, 100)}%`,
                                   backgroundColor: weekColors.text,
                                 },
                               ]}
                             />
                           </View>
-                          <Text style={[styles.activityWeekScore, { color: weekColors.text }]}>{entry.score}</Text>
+                          <Text style={[styles.activityWeekScore, { color: weekColors.text }]}>{entry.score ?? '—'}</Text>
                         </View>
                       );
                     })}

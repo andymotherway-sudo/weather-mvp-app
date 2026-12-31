@@ -90,6 +90,7 @@ export type SpaceWeatherExtremes = {
 };
 
 export type SpaceWeatherSummary = {
+  kpObservedAt?: string | null;
   source?: string;
   generatedAt?: string;
   solarWindSpeed: number;

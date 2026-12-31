@@ -9,7 +9,7 @@ export type MarineConditionSignal = {
 };
 
 function severityForWaveHeight(waveM: number | null | undefined): MarineConditionLevel | null {
-  if (waveM == null || !Number.isFinite(waveM)) return null;
+  if (waveM == null || !Number.isFinite(waveM) || waveM < 0) return null;
   const feet = Math.max(0, waveM) * 3.28084;
   if (feet < 3) return 'Low';
   if (feet < 6) return 'Moderate';
@@ -22,7 +22,7 @@ function severityForWind(
   gustKts: number | null | undefined,
 ): MarineConditionLevel | null {
   const available = [windKts, gustKts].filter(
-    (value): value is number => value != null && Number.isFinite(value),
+    (value): value is number => value != null && Number.isFinite(value) && value >= 0,
   );
   if (!available.length) return null;
 
@@ -68,6 +68,10 @@ export function getMarineConditionSignal(args: {
     LEVEL_RANK[current] > LEVEL_RANK[worst] ? current : worst,
   );
   const completeness = waveLevel && windLevel ? 'complete' : 'partial';
+  if (completeness === 'partial' && level === 'Low') return {
+    level: 'Unknown', completeness, drivers: [],
+    text: 'Incomplete wind/wave data; overall exposure cannot be assessed. Check official marine guidance.',
+  };
   const partialSuffix = completeness === 'partial' ? ' One of wind or wave height is unavailable.' : '';
 
   const drivers = [

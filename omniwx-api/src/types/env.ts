@@ -15,6 +15,12 @@ export interface OmniwxEnv {
   MARINE_FORECAST_PROVIDER?: string;
   OPEN_METEO_MARINE_API_KEY?: string;
   OPEN_METEO_MARINE_BASE_URL?: string;
+  /** Local preparation only; absent mode fails closed. Never put keys in vars. */
+  OPEN_METEO_MODE?: string;
+  OPEN_METEO_DEVELOPMENT?: string;
+  OPEN_METEO_API_KEY?: string;
+  OPEN_METEO_PLAN?: string;
+  OPEN_METEO_CACHE_NAMESPACE?: string;
   MARINE_FORECAST_LIMITER?: {
     limit(args: { key: string; delta?: number }): Promise<{ success: boolean }>;
   };

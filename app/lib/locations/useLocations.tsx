@@ -10,6 +10,7 @@ import React, {
   useRef,
 } from 'react';
 import { formatCompactLocation } from './formats';
+import { finiteNumber } from '../../../shared/scientificValues';
 
 export type FavoriteLocation = {
   id: string;
@@ -111,9 +112,9 @@ function dedupeFavorites(list: FavoriteLocation[]) {
   const seenNames = new Set<string>();
 
   for (const item of list) {
-    const lat = Number(item.lat);
-    const lon = Number(item.lon);
-    if (!item.id || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const lat = finiteNumber(item.lat);
+    const lon = finiteNumber(item.lon);
+    if (!item.id || lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
 
     const nameKey = normalizedName(item.name);
     const coordKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
@@ -164,10 +165,10 @@ async function loadFavorites(): Promise<FavoriteLocation[]> {
       .map((x) => ({
         id: String(x.id ?? ''),
         name: String(x.name ?? ''),
-        lat: Number(x.lat),
-        lon: Number(x.lon),
+        lat: x.lat,
+        lon: x.lon,
       }))
-      .filter((x) => x.id && Number.isFinite(x.lat) && Number.isFinite(x.lon)));
+      .filter((x) => x.id));
   } catch {
     return [];
   }
@@ -186,9 +187,9 @@ async function loadLastCoords(): Promise<Coords | null> {
     const raw = await AsyncStorage.getItem(LAST_COORDS_KEY);
     const parsed = safeJsonParse<any>(raw);
     if (!parsed) return null;
-    const lat = Number(parsed.lat);
-    const lon = Number(parsed.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const lat = finiteNumber(parsed.lat);
+    const lon = finiteNumber(parsed.lon);
+    if (lat == null || lon == null || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
     return { lat, lon };
   } catch {
     return null;
@@ -257,6 +258,9 @@ const LocationsContext = createContext<LocationsApi | null>(null);
 
 function useLocationsImpl() {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const selectionRevision = useRef(0);
+  const gpsPending = useRef<Promise<Coords | null> | null>(null);
+  useEffect(() => () => { selectionRevision.current++; }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -285,6 +289,7 @@ function useLocationsImpl() {
   }, []);
 
   const setCurrentLocation = useCallback((name: string, lat: number, lon: number) => {
+    selectionRevision.current++;
     const coords: Coords = { lat, lon };
     const label = name.trim() || `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
     dispatch({ type: 'SET_CURRENT', coords, label, source: 'search' });
@@ -296,7 +301,10 @@ function useLocationsImpl() {
     dispatch({ type: 'SET_ACTIVE', active: { kind: 'favorite', id } });
   }, []);
 
-  const refreshCurrentLocation = useCallback(async () => {
+  const refreshCurrentLocation = useCallback(() => {
+    if (gpsPending.current) return gpsPending.current;
+    const revision = selectionRevision.current;
+    const task = (async () => {
     try {
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') return null;
@@ -315,6 +323,7 @@ function useLocationsImpl() {
         label = null;
       }
 
+      if (revision !== selectionRevision.current) return null;
       dispatch({ type: 'SET_CURRENT', coords, label, source: 'gps' });
       saveLastCoords(coords, label, 'gps');
       return coords;
@@ -322,6 +331,10 @@ function useLocationsImpl() {
       // ignore
       return null;
     }
+    })();
+    gpsPending.current = task;
+    void task.finally(() => { if (gpsPending.current === task) gpsPending.current = null; });
+    return task;
   }, []);
 
   const addOrActivateFavorite = useCallback(

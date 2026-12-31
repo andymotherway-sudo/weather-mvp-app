@@ -31,7 +31,7 @@ export function BestWindowCard({ forecast }: Props) {
       <View style={styles.row}>
         <View style={styles.pill}>
           <Text style={styles.pillLabel}>Peak Score</Text>
-          <Text style={styles.pillValue}>{forecast.peakScore}</Text>
+          <Text style={styles.pillValue}>{forecast.peakScore ?? '—'}</Text>
         </View>
 
         <View style={styles.pill}>

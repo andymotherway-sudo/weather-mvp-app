@@ -6,7 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useIsFocused } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Dimensions, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { Animated, AppState, Dimensions, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Glass } from '../../components/common/Glass';
@@ -23,6 +23,7 @@ import {
   type OvationPoint as OvationPointLib,
 } from '../lib/aurora/ovation';
 import { API_BASE, apiUrl } from '../lib/net/apiBase';
+import { astroForecastIsCurrent } from '../lib/astro/freshness';
 
 function clamp(n: number, a: number, b: number) {
   return Math.max(a, Math.min(b, n));
@@ -93,6 +94,12 @@ function boundsToPolygonFeature(b: { west: number; east: number; south: number; 
 
 const OM_BACKOFF = { until: 0, lastStatus: 0, strikes: 0 };
 const SKY_GRID_MEMORY_CACHE = new Map<string, SkyGridPayload>();
+function readSkyGridCache(key: string) {
+  const grid = SKY_GRID_MEMORY_CACHE.get(key);
+  if (grid && grid.integrityVersion === 1 && astroForecastIsCurrent(grid.fetchedAt)) return grid;
+  SKY_GRID_MEMORY_CACHE.delete(key);
+  return undefined;
+}
 
 function setSkyGridCache(key: string, value: SkyGridPayload, maxEntries = 6) {
   if (SKY_GRID_MEMORY_CACHE.has(key)) {
@@ -150,7 +157,7 @@ function scoreLabel(score: number | null | undefined) {
 }
 
 function scoreSentence(score: number | null | undefined, cloudTotal?: number | null, aurVis?: number | null) {
-  if (score == null || !Number.isFinite(score)) return 'Move the map to inspect this area.';
+  if (score == null || !Number.isFinite(score)) return 'Insufficient weather data; Sky Score unavailable.';
   const label = scoreLabel(score);
   const cloudPart =
     cloudTotal == null || !Number.isFinite(cloudTotal)
@@ -160,14 +167,7 @@ function scoreSentence(score: number | null | undefined, cloudTotal?: number | n
         : cloudTotal <= 50
           ? 'some cloud risk'
           : 'clouds may be limiting';
-  const aurPart =
-    aurVis == null || !Number.isFinite(aurVis)
-      ? ''
-      : aurVis >= 35
-        ? 'aurora may be worth checking'
-        : aurVis >= 10
-          ? 'slight aurora potential'
-          : 'aurora unlikely now';
+  const aurPart = 'OVATION is regional context, not local viewing odds';
 
   return [label, cloudPart, aurPart].filter(Boolean).join(' · ');
 }
@@ -544,7 +544,7 @@ function computeSeeing01Canonical(p: {
   return clamp01(1 - (sustainedPenalty + gustPenalty + humidityPenalty));
 }
 
-type OvationPoint = { lat: number; lon: number; prob: number; prob01: number };
+type OvationPoint = { lat: number; lon: number; prob: number; prob01: number; forecastTime?: string | null };
 type OvationCache = { fetchedAt: number; points: OvationPoint[] };
 const OVATION_CACHE: { cur: OvationCache | null } = { cur: null };
 
@@ -554,8 +554,8 @@ async function fetchOvationPoints(ttlMs = 2 * 60_000): Promise<OvationPoint[]> {
 
   const ptsRaw: OvationPointLib[] = await fetchOvationPointsLib({ ttlMs });
   const pts: OvationPoint[] = ptsRaw
-    .filter((p) => p.prob >= 1)
-    .map((p) => ({ lat: p.lat, lon: p.lon, prob: p.prob, prob01: clamp(p.prob / 100, 0, 1) }));
+    .filter((p) => Number.isFinite(p.prob))
+    .map((p) => ({ lat: p.lat, lon: p.lon, prob: p.prob, forecastTime: p.forecastTime, prob01: clamp(p.prob / 100, 0, 1) }));
 
   OVATION_CACHE.cur = { fetchedAt: now, points: pts };
   return pts;
@@ -982,7 +982,7 @@ type AstroLocationPayload = {
 type SkyGridPoint = {
   lat: number;
   lon: number;
-  score: number;
+  score: number | null;
   weather01: number;
   darkness01: number;
   transparency01?: number;
@@ -1007,6 +1007,7 @@ type SkyGridPoint = {
 };
 
 type SkyGridPayload = {
+  integrityVersion?: number;
   ok: true;
   bounds: { west: number; south: number; east: number; north: number };
   zoom: number;
@@ -1015,7 +1016,7 @@ type SkyGridPayload = {
   denseStepDeg: number;
   width: number;
   height: number;
-  scores: number[];
+  scores: Array<number | null>;
   points?: SkyGridPoint[];
   fetchedAt: string;
   diagnostics?: {
@@ -1029,11 +1030,12 @@ type SkyGridPayload = {
 };
 
 type AstroInspectPayload = {
+  integrityVersion?: number;
   ok: true;
   lat: number;
   lon: number;
   hourOffset: number;
-  skyScore: number;
+  skyScore: number | null;
   weather01: number;
   darkness01: number;
   transparency01: number;
@@ -1063,9 +1065,9 @@ type AstroInspectPayload = {
 type SkyInspect = {
   lat: number;
   lon: number;
-  skyScore: number;
-  auroraProb: number;
-  visibleProb: number;
+  skyScore: number | null;
+  auroraProb: number | null;
+  visibleProb: null;
   nearestPoint: SkyGridPoint | null;
 };
 
@@ -1143,6 +1145,7 @@ function colorForScore(score: number): [number, number, number, number] {
 }
 
 function sampleGridScore(grid: SkyGridPayload, lat: number, lon: number) {
+  if (grid.integrityVersion !== 1 || !astroForecastIsCurrent(grid.fetchedAt)) return null;
   const { bounds, width, height, scores } = grid;
   if (!scores.length || width < 2 || height < 2) return null;
 
@@ -1165,10 +1168,11 @@ function sampleGridScore(grid: SkyGridPayload, lat: number, lon: number) {
 
   const idx = (xx: number, yy: number) => yy * width + xx;
 
-  const q11 = scores[idx(x0, y0)] ?? 100;
-  const q12 = scores[idx(x1, y0)] ?? q11;
-  const q21 = scores[idx(x0, y1)] ?? q11;
-  const q22 = scores[idx(x1, y1)] ?? q11;
+  const q11 = scores[idx(x0, y0)];
+  const q12 = scores[idx(x1, y0)];
+  const q21 = scores[idx(x0, y1)];
+  const q22 = scores[idx(x1, y1)];
+  if (q11 == null || q12 == null || q21 == null || q22 == null) return null;
 
   const s1 = lerp(q11, q12, tx);
   const s2 = lerp(q21, q22, tx);
@@ -1192,7 +1196,7 @@ function nearestGridPoint(grid: SkyGridPayload | null, lat: number, lon: number)
 }
 
 async function makeSkyRasterFromGrid(grid: SkyGridPayload, cacheKey: string) {
-  const fileName = `skygrid_${hashKey(cacheKey)}_${grid.width}x${grid.height}.png`;
+  const fileName = `skygrid_integrity_${hashKey(cacheKey)}_${grid.width}x${grid.height}.png`;
   const cacheDir =
     (FileSystem as any).cacheDirectory ?? 'file:///data/user/0/host.exp.exponent/cache/';
   const fileUri = `${cacheDir}${fileName}`;
@@ -1206,8 +1210,8 @@ async function makeSkyRasterFromGrid(grid: SkyGridPayload, cacheKey: string) {
 
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {
-      const score = grid.scores[y * grid.width + x] ?? 100;
-      const [r, g, b, a] = colorForScore(score);
+      const score = grid.scores[y * grid.width + x];
+      const [r, g, b, a] = score == null ? [0, 0, 0, 0] : colorForScore(score);
       const i = (y * grid.width + x) * 4;
       pixels[i + 0] = r;
       pixels[i + 1] = g;
@@ -1335,7 +1339,7 @@ async function fetchSkyGridPayload(args: {
 
   const url =
     `${API_BASE}/api/astro/skyscore-grid` +
-    `?west=${encodeURIComponent(String(bounds.west))}` +
+    `?integrity=1&west=${encodeURIComponent(String(bounds.west))}` +
     `&south=${encodeURIComponent(String(bounds.south))}` +
     `&east=${encodeURIComponent(String(bounds.east))}` +
     `&north=${encodeURIComponent(String(bounds.north))}` +
@@ -1364,7 +1368,9 @@ async function fetchAstroInspect(args: {
     `&lon=${encodeURIComponent(String(args.lon))}` +
     `&hour=${encodeURIComponent(String(args.hourOffset))}`;
 
-  return fetchJsonWithTimeout<AstroInspectPayload>(url, 10000, args.signal);
+  const detail = await fetchJsonWithTimeout<AstroInspectPayload>(url, 10000, args.signal);
+  if (!astroForecastIsCurrent(detail.fetchedAt)) throw new Error('Sky inspection stale or unavailable');
+  return detail;
 }
 
 function buildHeroBounds(lat: number, lon: number) {
@@ -1403,7 +1409,13 @@ function pickAstroHourIndex(payload: AstroLocationPayload | null, hourOffset: nu
 export default function AstroMapScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const isFocused = useIsFocused();
+  const screenFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => setAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  const isFocused = screenFocused && appActive;
   const { active } = usePlace();
 
   const params = useLocalSearchParams<{
@@ -1624,11 +1636,11 @@ export default function AstroMapScreen() {
 
   const computeInspectAt = useCallback(
     (latQ: number, lonQ: number, gridOverride?: SkyGridPayload | null) => {
-      const auroraProb = ovationSamplePoints.length ? sampleOvationAt(ovationSamplePoints, latQ, lonQ) : 0;
+      const auroraProb = ovationSamplePoints.length ? sampleOvationAt(ovationSamplePoints, latQ, lonQ) : null;
 
       const gridToUse = gridOverride ?? skyGrid;
-      const skyScore = gridToUse ? sampleGridScore(gridToUse, latQ, lonQ) ?? 0 : 0;
-      const visibleProb = Math.round(clamp((skyScore / 100) * (auroraProb / 100), 0, 1) * 100);
+      const skyScore = gridToUse ? sampleGridScore(gridToUse, latQ, lonQ) : null;
+      const visibleProb = null;
 
       return {
         lat: latQ,
@@ -1652,6 +1664,20 @@ export default function AstroMapScreen() {
     if (!preserveAstro) setActiveAstro(null);
     lastSkyGridKeyRef.current = '';
   }, []);
+
+  useEffect(() => {
+    if (!skyGrid || !isFocused) return;
+    const expire = () => {
+      if (!astroForecastIsCurrent(skyGrid.fetchedAt)) {
+        clearSkyState();
+        setStatusLine('Sky map expired · refresh required');
+      }
+    };
+    expire();
+    const timer = setInterval(expire, 30_000);
+    const subscription = AppState.addEventListener('change', next => { if (next === 'active') expire(); });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [skyGrid, isFocused, clearSkyState]);
 
   const cancelPendingInspect = useCallback(() => {
     inspectSerialRef.current += 1;
@@ -1707,6 +1733,7 @@ export default function AstroMapScreen() {
     regionForInspect?: Region | null,
     opts?: { fetchId?: number; source?: 'hero' | 'regional' | 'cache' }
   ) => {
+    if (grid.integrityVersion !== 1 || !astroForecastIsCurrent(grid.fetchedAt)) return false;
     if (!isFocused) {
       return false;
     }
@@ -1767,12 +1794,12 @@ export default function AstroMapScreen() {
           setInspectDetail(detail);
           setInspect((cur) => {
             const base = cur ?? computeInspectAt(region.latitude, region.longitude, skyGrid);
-            const visibleProb = Math.round(clamp((detail.skyScore / 100) * (base.auroraProb / 100), 0, 1) * 100);
+            const visibleProb = null;
             return {
               ...base,
               lat: detail.lat,
               lon: detail.lon,
-              skyScore: detail.skyScore,
+              skyScore: detail.integrityVersion === 1 ? detail.skyScore : null,
               visibleProb,
             };
           });
@@ -1888,7 +1915,7 @@ export default function AstroMapScreen() {
     OM_BACKOFF.until = 0;
     OM_BACKOFF.lastStatus = 0;
 
-    if (!grid?.ok || !Array.isArray(grid.scores)) {
+    if (!grid?.ok || grid.integrityVersion !== 1 || !astroForecastIsCurrent(grid.fetchedAt) || !Array.isArray(grid.scores)) {
       throw new Error('SkyScore grid payload invalid');
     }
     if (!hasValidBounds(grid.bounds)) {
@@ -1933,7 +1960,7 @@ export default function AstroMapScreen() {
         `${b2.west.toFixed(3)}:${b2.south.toFixed(3)}:${b2.east.toFixed(3)}:${b2.north.toFixed(3)}` +
         `:z${Math.round(zoom * 10) / 10}:h${hourOffset}:s${size2}:client-regional`;
 
-      const cachedGrid = SKY_GRID_MEMORY_CACHE.get(retryKey) ?? skyGrid ?? null;
+      const cachedGrid = readSkyGridCache(retryKey) ?? (skyGrid && astroForecastIsCurrent(skyGrid.fetchedAt) ? skyGrid : null);
 
       if (cachedGrid) {
         const applied = await applyGridToMap(cachedGrid, retryKey, r, {
@@ -2020,7 +2047,7 @@ export default function AstroMapScreen() {
         const pts = await fetchOvationPoints(2 * 60_000);
         if (cancelled) return;
         setOvationPoints(pts);
-        setOvationUpdatedAt(Date.now());
+        setOvationUpdatedAt(Date.parse(pts[0]?.forecastTime ?? '') || null);
 
       } catch (e: any) {
         if (cancelled) return;
@@ -2103,7 +2130,7 @@ export default function AstroMapScreen() {
       // Seed a local hero grid immediately for the newly selected place.
       const heroKey = `hero:${activePlace.lat.toFixed(3)}:${activePlace.lon.toFixed(3)}:h${activeHourOffset}:client-hero`;
       const heroGrid =
-        SKY_GRID_MEMORY_CACHE.get(heroKey) ??
+        readSkyGridCache(heroKey) ??
         (await fetchSkyGridPayload({
           bounds: buildHeroBounds(activePlace.lat, activePlace.lon),
           zoom: 7,
@@ -2326,10 +2353,10 @@ useEffect(() => {
     ? errorLine
     : showSkyLoadingHud
       ? statusLine
-      : `${selectedPlaceName} · Aur vis ${inspect?.visibleProb == null ? '—' : `${Math.round(inspect.visibleProb)}%`}`;
+      : `${selectedPlaceName} · Aurora viewing not estimated`;
 
   const TAB_BAR_HEIGHT = 56;
-  void ovationUpdatedAt;
+
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#020617' }}>
@@ -2554,8 +2581,8 @@ useEffect(() => {
               </View>
 
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <MetricPill label="Aurora vis" value={fmtPct(inspect?.visibleProb)} />
-                <MetricPill label="Aurora prob" value={showAuroraProb ? fmtPct(inspect?.auroraProb) : 'Hidden'} />
+                <MetricPill label="Aurora viewing" value="Not estimated" />
+                <MetricPill label="OVATION index" value={showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'} />
                 <MetricPill
                   label="Bortle"
                   value={selectedUsingActiveAstro ? fmtBortle(activeAstro?.site) : fmtBortle(inspectDetail?.site)}
@@ -2579,7 +2606,7 @@ useEffect(() => {
                 active={showSkyScore}
                 onPress={() => setShowSkyScore((v) => !v)}
               />
-              <ToggleChip label="Aurora %" active={showAuroraProb} onPress={() => setShowAuroraProb((v) => !v)} />
+              <ToggleChip label="OVATION" active={showAuroraProb} onPress={() => setShowAuroraProb((v) => !v)} />
               <ToggleChip label="Aurora band" active={showAuroraOval} onPress={() => setShowAuroraOval((v) => !v)} />
             </View>
           </View>
@@ -2587,8 +2614,9 @@ useEffect(() => {
           <Section title="Now">
             <Row label="Sky score" value={inspect?.skyScore != null ? `${inspect.skyScore}` : '—'} />
             <Row label="Quality" value={scoreLabel(inspect?.skyScore)} />
-            <Row label="Aurora visibility" value={fmtPct(inspect?.visibleProb)} />
-            {showAuroraProb ? <Row label="Aurora probability" value={fmtPct(inspect?.auroraProb)} /> : null}
+            <Row label="Aurora viewing" value="Not estimated" />
+            <Row label="NOAA OVATION valid" value={ovationUpdatedAt == null ? 'Unavailable' : new Date(ovationUpdatedAt).toISOString()} />
+            {showAuroraProb ? <Row label="OVATION index" value={inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb))} /> : null}
             <Row label="Forecast time" value={formatHourLabel(hourOffset)} />
             <Row
               label="Center"

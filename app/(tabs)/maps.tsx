@@ -460,12 +460,13 @@ function skyScoreLabel(score: number | null | undefined) {
   return 'Very poor';
 }
 
-function skyScoreSentence(score: number, auroraVisibility: number) {
+function skyScoreSentence(score: number | null, auroraVisibility: number | null) {
+  if (score == null) return 'Open Astro Map for sourced sky conditions. Local aurora viewing is not estimated.';
   const quality = skyScoreLabel(score).toLowerCase();
   const aurora =
-    auroraVisibility >= 45
+    (auroraVisibility ?? -1) >= 45
       ? 'aurora may be worth checking'
-      : auroraVisibility >= 18
+      : (auroraVisibility ?? -1) >= 18
         ? 'slight aurora potential'
         : 'aurora unlikely now';
   return `Estimated ${quality} observing conditions for this map area; ${aurora}.`;
@@ -3752,19 +3753,12 @@ export default function MapsScreen() {
     return { lat: effectiveRegion.latitude, lon: effectiveRegion.longitude };
   }, [activePlace, effectiveRegion.latitude, effectiveRegion.longitude]);
   const skyScoreFc = useMemo(
-    () => buildSkyScoreOverlay(skyOverlayAnchor.lat, skyOverlayAnchor.lon),
+    () => ({ type: 'FeatureCollection' as const, features: [] }),
     [skyOverlayAnchor.lat, skyOverlayAnchor.lon],
   );
-  const auroraFc = useMemo(() => buildAuroraOverlay(), []);
-  const astroEstimatedScore = useMemo(() => {
-    const hourPenalty = Math.abs(astroHourOffset - 10) <= 5 ? 0 : 8;
-    const latitudeBonus = Math.abs(skyOverlayAnchor.lat) > 38 ? 4 : 0;
-    return clampNumber(Math.round(78 + latitudeBonus - hourPenalty), 0, 100);
-  }, [astroHourOffset, skyOverlayAnchor.lat]);
-  const astroAuroraVisibility = useMemo(
-    () => clampNumber(Math.round((Math.abs(skyOverlayAnchor.lat) - 40) * 3.2), 0, 100),
-    [skyOverlayAnchor.lat],
-  );
+  const auroraFc = useMemo(() => ({ type: 'FeatureCollection' as const, features: [] }), []);
+  const astroEstimatedScore: number | null = null;
+  const astroAuroraVisibility = null;
   const astronomyModeActive = state.viewId === 'astronomer';
   const activeFavoriteId = loc.active.kind === 'favorite' ? loc.active.id : null;
   const favoriteTemperatureGeoJson = useMemo(
@@ -6604,13 +6598,13 @@ export default function MapsScreen() {
                 <View style={{ gap: 4 }}>
                   <View style={styles.astroDrawerHeader}>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.astroDrawerTitle}>Sky {astroEstimatedScore}</Text>
+                      <Text style={styles.astroDrawerTitle}>Sky {astroEstimatedScore ?? '—'}</Text>
                       <Text style={styles.astroDrawerSubtitle} numberOfLines={1}>
                         {skyScoreLabel(astroEstimatedScore)} / {formatAstroHourLabel(astroHourOffset)}
                       </Text>
                     </View>
                     <View style={styles.astroScorePill}>
-                      <Text style={styles.astroScorePillText}>{astroAuroraVisibility}% aurora</Text>
+                      <Text style={styles.astroScorePillText}>Aurora: see context</Text>
                     </View>
                   </View>
                   <Text style={styles.astroDrawerSummary} numberOfLines={2}>
@@ -6679,8 +6673,8 @@ export default function MapsScreen() {
 
                 <View style={styles.astroMetricGrid}>
                   <AstroMetric label="Quality" value={skyScoreLabel(astroEstimatedScore)} />
-                  <AstroMetric label="SkyScore" value={`${astroEstimatedScore}`} />
-                  <AstroMetric label="Aurora vis" value={`${astroAuroraVisibility}%`} />
+                  <AstroMetric label="SkyScore" value={astroEstimatedScore == null ? 'Unavailable' : String(astroEstimatedScore)} />
+                  <AstroMetric label="Aurora vis" value={'Not estimated'} />
                   <AstroMetric label="Center" value={`${skyOverlayAnchor.lat.toFixed(2)}, ${skyOverlayAnchor.lon.toFixed(2)}`} />
                 </View>
               </View>

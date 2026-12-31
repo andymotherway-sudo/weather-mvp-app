@@ -2,22 +2,101 @@ import { env, runInDurableObject, SELF } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 import { WeatherPowerGateway } from '../src/services/weatherPowerGateway';
 import { protectedWeatherPowerFetch, retryAfterSeconds } from '../src/services/weatherPowerGatewayClient';
+import { weatherPowerDimensions } from '../src/services/weatherPowerMetrics';
 
 const namespace = (env as unknown as { WEATHERPOWER_GATEWAY: DurableObjectNamespace }).WEATHERPOWER_GATEWAY;
 const tile = (key = 'ATX_N0B_2026_12_30_12_00_00') => `https://weatherpower.app/wpcc-render/v1/radar/tile/${key}/7/20/44.png`;
 const png = () => new Response(new Uint8Array([137,80,78,71,13,10,26,10,0]));
 const request = (url = tile()) => new Request('https://gateway.internal/fetch', {method:'POST',body:JSON.stringify({url})});
 async function fixture(name: string, work: (gateway: WeatherPowerGateway, state: DurableObjectState) => Promise<void>) {
-  const stub = namespace.get(namespace.idFromName(name));
+  // Tests run sequentially. Reuse one actor with explicitly empty storage rather
+  // than retaining a new SQLite actor/file-handle set for every scenario. On
+  // Windows ARM64 WSL, opening later actors can block inside native openat before
+  // this callback starts. Reconstruction within a scenario still shares storage.
+  const stub = namespace.get(namespace.idFromName('isolated-gateway-fixture'));
   await runInDurableObject(stub, async (_instance, state) => {
+    await state.storage.deleteAll();
     const gateway = new WeatherPowerGateway(state, { WEATHERPOWER_API_KEY:'test-only' });
     // No test in this suite sends a network request to the real provider.
     gateway.fetchProvider = vi.fn(async () => { throw new Error('unexpected upstream'); }) as typeof fetch;
-    await work(gateway, state);
+    try { await work(gateway, state); }
+    finally { await state.storage.deleteAll(); }
   });
 }
 
 describe('shared WeatherPower delivery', () => {
+  it('does not rewrite tile recency during repeat playback and retains exact expiry', async () => {
+    await fixture('recency', async (gateway,state) => {
+      gateway.fetchProvider=vi.fn(async()=>png()) as typeof fetch;
+      await gateway.fetch(request());
+      const original=state.storage.sql.exec<{touched:number;expires:number}>('SELECT touched,expires FROM responses').one();
+      await new Promise(r=>setTimeout(r,5));
+      for(let i=0;i<10;i++) await gateway.fetch(request());
+      expect(state.storage.sql.exec('SELECT touched,expires FROM responses').one()).toEqual(original);
+      state.storage.sql.exec('UPDATE responses SET touched=?',Date.now()-61_000);
+      await gateway.fetch(request());
+      const refreshed=state.storage.sql.exec<{touched:number;expires:number}>('SELECT touched,expires FROM responses').one();
+      expect(refreshed.touched).toBeGreaterThan(original.touched);
+      expect(refreshed.expires).toBe(original.expires);
+      expect(gateway.fetchProvider).toHaveBeenCalledTimes(1);
+    });
+  });
+  it('fails closed when cache storage cannot be read', async () => {
+    await fixture('storage-failure',async gateway=>{
+      const internal=gateway as unknown as {sql:SqlStorage};
+      const original=internal.sql;
+      internal.sql={exec(){throw Error('sensitive bindings must not escape');}} as unknown as SqlStorage;
+      const response=await gateway.fetch(request());
+      expect(response.status).toBe(503);
+      expect(response.headers.get('retry-after')).toBe('15');
+      expect(await response.text()).not.toContain('sensitive');
+      expect(gateway.fetchProvider).not.toHaveBeenCalled();
+      internal.sql=original;
+      const stats=await (await gateway.fetch(new Request('https://gateway.internal/stats'))).json() as any;
+      expect(stats.processDiagnostics.cacheFailures).toBe(1);
+    });
+  });
+  it('reports bounded product/age dimensions without site or tile identifiers',()=>{
+    const now=Date.parse('2026-12-30T12:10:00Z');
+    expect(weatherPowerDimensions(new URL(tile()),now)).toEqual({product:'local-reflectivity',kind:'tile',frameAge:'0-15m'});
+    expect(weatherPowerDimensions(new URL('https://weatherpower.app/v1/mrms/history?product=echotop'),now).product).toBe('tops');
+    const data=weatherPowerDimensions(new URL('https://weatherpower.app/v1/mrms/history?product=sensitive-value'),now);
+    expect(data.product).toBe('other');
+    expect(JSON.stringify(data)).not.toContain('sensitive');
+  });
+  it('negative-caches corrupt tiles without poisoning another available product',async()=>{
+    await fixture('invalid-body',async gateway=>{
+      gateway.fetchProvider=vi.fn(async()=>new Response('not a PNG')) as typeof fetch;
+      expect((await gateway.fetch(request())).status).toBe(502);
+      expect((await gateway.fetch(request())).status).toBe(502);
+      expect(gateway.fetchProvider).toHaveBeenCalledTimes(1);
+      gateway.fetchProvider=vi.fn(async()=>png()) as typeof fetch;
+      expect((await gateway.fetch(request(tile('other-product')))).status).toBe(200);
+    });
+  });
+  it('serves retained immutable tiles during a simulated provider outage',async()=>{
+    await fixture('outage',async gateway=>{
+      gateway.fetchProvider=vi.fn(async()=>png()) as typeof fetch;
+      await gateway.fetch(request());
+      gateway.fetchProvider=vi.fn(async()=>new Response(null,{status:503})) as typeof fetch;
+      expect((await gateway.fetch(request(tile('outage')))).status).toBe(502);
+      expect((await gateway.fetch(request(tile('another')))).status).toBe(429);
+      expect((await gateway.fetch(request())).status).toBe(200);
+      expect(gateway.fetchProvider).toHaveBeenCalledTimes(1);
+    });
+  });
+  it('aborts a slow upstream at the total deadline',async()=>{
+    await fixture('slow',async gateway=>{
+      gateway.fetchProvider=vi.fn(async(_input,init)=>new Promise<Response>((_resolve,reject)=>{
+        init?.signal?.addEventListener('abort',()=>reject(new DOMException('timeout','AbortError')),{once:true});
+      })) as typeof fetch;
+      const started=Date.now();
+      const response=await gateway.fetch(request());
+      expect(response.status).toBe(503);
+      expect(Date.now()-started).toBeGreaterThanOrEqual(9500);
+      expect(Date.now()-started).toBeLessThan(13000);
+    });
+  },15000);
   it('does not pass the Durable Object as the global fetch receiver', async () => {
     const stub=namespace.get(namespace.idFromName('fetch-receiver'));
     await runInDurableObject(stub,async(_instance,state)=>{

@@ -73,7 +73,7 @@ class OmniwxSkyScoreWidgetProvider : OmniwxAsyncWidgetProvider() {
       } else {
         setTextViewText(R.id.widget_title, place.name)
         setTextViewText(R.id.widget_chip, "Space")
-        setTextViewText(R.id.widget_primary, sky.score.toString())
+        setTextViewText(R.id.widget_primary, sky.score?.toString() ?: "--")
         setTextViewText(R.id.widget_secondary, sky.label)
         setTextViewText(R.id.widget_best_window, sky.bestWindow)
         setTextViewText(R.id.widget_tertiary, sky.bortle)

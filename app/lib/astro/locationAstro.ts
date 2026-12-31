@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { fetchWithTimeout } from '../net/fetchWithTimeout';
+import { astroForecastIsCurrent } from './freshness';
 
 import type { AstroInputs } from './openMeteoAstro';
 import { computeSkyScorePoint, skyScoreLabel, skyScoreSummary } from './skyScore';
@@ -341,7 +344,7 @@ function getTonightWindow(args: {
 }
 
 function pickBestWindow(hours: AstroHourRow[]) {
-  if (!hours.length) {
+  if (!hours.some(h => h.score != null)) {
     return {
       bestHour: null as AstroHourRow | null,
       bestStartTime: undefined as string | undefined,
@@ -350,15 +353,15 @@ function pickBestWindow(hours: AstroHourRow[]) {
     };
   }
 
-  const bestHour = [...hours].sort((a, b) => b.score - a.score)[0];
+  const bestHour = hours.filter((h): h is AstroHourRow & { score: number } => h.score != null).sort((a, b) => b.score - a.score)[0];
   const threshold = Math.max(55, bestHour.score - 12);
 
   const idx = hours.findIndex((h) => h.time === bestHour.time);
   let start = idx;
   let end = idx;
 
-  while (start - 1 >= 0 && hours[start - 1].score >= threshold) start--;
-  while (end + 1 < hours.length && hours[end + 1].score >= threshold) end++;
+  while (start - 1 >= 0 && hours[start - 1].score != null && hours[start - 1].score! >= threshold) start--;
+  while (end + 1 < hours.length && hours[end + 1].score != null && hours[end + 1].score! >= threshold) end++;
 
   return {
     bestHour,
@@ -425,7 +428,7 @@ function pickDarkestWindowPrecise(args: {
 export type AstroHourRow = {
   time: string;
   timeLabel: string;
-  score: number;
+  score: number | null;
   label: string;
   summary: string;
   isNight: boolean;
@@ -490,7 +493,7 @@ export type LocationAstroForecast = {
   darkestStartTime?: string;
   darkestEndTime?: string;
 
-  peakScore: number;
+  peakScore: number | null;
   peakLabel: string;
 
   site?: {
@@ -644,6 +647,7 @@ async function fetchLocationAstroForecast(args: {
   lat: number;
   lon: number;
   placeName?: string;
+  signal?: AbortSignal;
 }): Promise<LocationAstroForecast> {
   const { lat, lon, placeName } = args;
 
@@ -655,7 +659,7 @@ async function fetchLocationAstroForecast(args: {
 
   let res: Response;
   try {
-    res = await fetch(url);
+    res = await fetchWithTimeout(url, 15000, { signal: args.signal });
   } catch (error) {
     throw new Error(`Astro fetch network failure: ${errorToMessage(error)}`);
   }
@@ -675,6 +679,7 @@ async function fetchLocationAstroForecast(args: {
   if (!payload?.ok) {
     throw new Error('Astro worker returned invalid payload');
   }
+  if (!astroForecastIsCurrent(payload.fetchedAt)) throw new Error('Astro forecast stale or unavailable');
 
   const now = new Date();
   const nightWindow = getTonightWindow({
@@ -909,8 +914,8 @@ async function fetchLocationAstroForecast(args: {
       const row = rows[closestIndex];
       rows[closestIndex] = {
         ...row,
-        score: 0,
-        label: 'Poor',
+        score: row.score == null ? null : 0,
+        label: row.score == null ? 'Insufficient data' : 'Poor',
         summary: currentHasPrecipitation
           ? 'Rain or other precipitation limits observing'
           : 'Overcast skies block observing',
@@ -948,7 +953,7 @@ async function fetchLocationAstroForecast(args: {
     moonset: nightMoonset,
   });
 
-  const peakScore = best.bestHour?.score ?? 0;
+  const peakScore = best.bestHour?.score ?? null;
   const peakLabel = skyScoreLabel(peakScore);
 
   return {
@@ -1060,6 +1065,7 @@ export function useLocationAstroForecast(args: {
 }) {
   const { lat, lon, placeName, enabled = true } = args;
   const requestIdRef = useRef(0);
+  const controllerRef = useRef<AbortController | null>(null);
 
   const [state, setState] = useState<HookState>({
     data: null,
@@ -1076,6 +1082,9 @@ export function useLocationAstroForecast(args: {
     }
 
     const requestId = ++requestIdRef.current;
+    controllerRef.current?.abort();
+    const controller = new AbortController();
+    controllerRef.current = controller;
 
     setState((prev) => ({
       ...prev,
@@ -1090,6 +1099,7 @@ export function useLocationAstroForecast(args: {
         lat,
         lon,
         placeName,
+        signal: controller.signal,
       });
 
       if (requestId !== requestIdRef.current) return;
@@ -1114,20 +1124,25 @@ export function useLocationAstroForecast(args: {
 
   useEffect(() => {
     load('initial');
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'active') load('refresh');
+      else { requestIdRef.current++; controllerRef.current?.abort(); }
+    });
+    const timer = setInterval(() => { if (AppState.currentState === 'active') load('refresh'); }, 15 * 60_000);
+    return () => { requestIdRef.current++; controllerRef.current?.abort(); subscription.remove(); clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lat, lon, placeName, enabled]);
 
   return useMemo(
     () => ({
-      data: state.data,
+      data: canLoad && state.data?.lat === lat && state.data?.lon === lon && astroForecastIsCurrent(state.data.generatedAt) ? state.data : null,
       loading: state.loading,
       refreshing: state.refreshing,
       error: state.error,
       refresh: () => load('refresh'),
     }),
-    [state.data, state.loading, state.refreshing, state.error]
+    [state.data, state.loading, state.refreshing, state.error, canLoad, lat, lon]
   );
 }
 
 export { toLocalLabel };
-

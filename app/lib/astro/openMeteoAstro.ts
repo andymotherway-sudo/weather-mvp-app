@@ -1,3 +1,4 @@
+import { finiteNumber } from '../../../shared/scientificValues';
 // app/lib/astro/openMeteoAstro.ts
 import { apiUrl } from '../net/apiBase';
 import { fetchWithTimeout } from '../net/fetchWithTimeout';
@@ -61,16 +62,16 @@ export function buildGrid(
 }
 
 function findBestHourIndex(times: unknown, targetIso: string) {
-  if (!Array.isArray(times) || !times.length) return 0;
+  if (!Array.isArray(times) || !times.length) return -1;
 
   const target = new Date(targetIso).getTime();
   if (!Number.isFinite(target)) return 0;
 
-  let bestIdx = 0;
+  let bestIdx = -1;
   let bestDiff = Number.POSITIVE_INFINITY;
 
   for (let i = 0; i < times.length; i++) {
-    const t = new Date(String(times[i])).getTime();
+    const t = new Date(String(times[i]).match(/(?:Z|[+-]\d{2}:\d{2})$/) ? String(times[i]) : String(times[i]) + 'Z').getTime();
     if (!Number.isFinite(t)) continue;
 
     const diff = Math.abs(t - target);
@@ -80,7 +81,7 @@ function findBestHourIndex(times: unknown, targetIso: string) {
     }
   }
 
-  return bestIdx;
+  return bestDiff <= 30 * 60_000 ? bestIdx : -1;
 }
 
 export async function fetchAstroInputsGrid(args: {
@@ -117,7 +118,7 @@ export async function fetchAstroInputsGrid(args: {
 
   const url = apiUrl(
     `/api/openmeteo/hourly?lat=${encodeURIComponent(lats)}&lon=${encodeURIComponent(lons)}` +
-      `&hourly=${encodeURIComponent(hourly)}&timezone=auto&units=metric`
+      `&hourly=${encodeURIComponent(hourly)}&timezone=UTC&units=metric`
   );
 
   const res = await fetchWithTimeout(url, 12000);
@@ -139,8 +140,7 @@ export async function fetchAstroInputsGrid(args: {
     const pick = (name: string) => {
       const arr = h?.[name];
       const v = Array.isArray(arr) ? arr[idx] : null;
-      const n = Number(v);
-      return Number.isFinite(n) ? n : null;
+      return finiteNumber(v);
     };
 
     out.push({

@@ -449,7 +449,7 @@ private class OmniWeatherSkyScoreScreen(carContext: CarContext, repository: CarW
     val current = repository.report!!
     val sky = current.skyScore ?: placeholderSkyScoreFromWeather(current)
     val pane = Pane.Builder()
-      .addRow(Row.Builder().setTitle("SkyScore ${sky.score} - ${sky.label}").addText(sky.bestWindow?.let { "Best window: $it" } ?: "Best window pending").build())
+      .addRow(Row.Builder().setTitle("SkyScore ${sky.score ?: "--"} - ${sky.label}").addText(sky.bestWindow?.let { "Best window: $it" } ?: "Best window pending").build())
       .addRow(Row.Builder().setTitle("Why").addText(sky.summary ?: "Based on cloud cover, visibility, and current weather.").build())
       .addRow(Row.Builder().setTitle("Driver-safe note").addText("Open OMNIwx on phone for the full astronomy map.").build())
       .build()
@@ -826,7 +826,7 @@ private data class CarWeatherReport(
 )
 
 private data class CarSkyScore(
-  val score: Int,
+  val score: Int?,
   val label: String,
   val bestWindow: String?,
   val summary: String?,
@@ -976,17 +976,7 @@ private fun readAsyncStorageValue(context: Context, key: String): String? {
 private fun fetchCurrentWeather(place: CarPlace): CarWeatherReport {
   // Keep the car payload compact. This single Open-Meteo call powers Current,
   // Hourly, Daily, SkyScore fallback, and the radar screen header.
-  val url =
-    "https://api.open-meteo.com/v1/forecast" +
-      "?latitude=${place.lat}" +
-      "&longitude=${place.lon}" +
-      "&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,visibility" +
-      "&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m" +
-      "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
-      "&temperature_unit=fahrenheit" +
-      "&wind_speed_unit=mph" +
-      "&timezone=auto" +
-      "&forecast_days=5"
+  val url = "$OMNIWX_RADAR_WORKER_BASE/api/openmeteo/car?lat=${place.lat}&lon=${place.lon}"
 
   val conn = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 8000
@@ -1231,41 +1221,8 @@ private fun computeCarSkyScore(report: CarWeatherReport): CarSkyScore {
 }
 
 private fun placeholderSkyScoreFromWeather(report: CarWeatherReport): CarSkyScore {
-  // Car-safe fallback when the richer astronomy cache is unavailable. It is
-  // intentionally simple: weather code and visibility become a rough observing
-  // quality estimate, not a full astronomy forecast.
-  var score = 80
-  score -= when (report.weatherCode) {
-    0 -> 0
-    1, 2 -> 8
-    3 -> 22
-    45, 48 -> 30
-    51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82 -> 34
-    71, 73, 75, 77, 85, 86 -> 38
-    95, 96, 99 -> 44
-    else -> 12
-  }
-  if (report.visibilityMiles.isFinite()) {
-    score -= when {
-      report.visibilityMiles < 2.0 -> 28
-      report.visibilityMiles < 5.0 -> 16
-      report.visibilityMiles < 8.0 -> 8
-      else -> 0
-    }
-  }
-  score = score.coerceIn(0, 100)
-  val label = when {
-    score >= 80 -> "Good"
-    score >= 60 -> "Fair"
-    else -> "Poor"
-  }
-  val bestWindow = if (score >= 60) "9 PM-12 AM" else null
-  val summary = when {
-    score >= 80 -> "Clear skies and visibility look good."
-    score >= 60 -> "Some clouds or haze may limit sky quality."
-    else -> "Clouds, weather, or visibility may limit observing."
-  }
-  return CarSkyScore(score, label, bestWindow, summary)
+  // Weather code alone cannot establish an observing score or window.
+  return CarSkyScore(null, "Unavailable", null, "Required astronomy forecast inputs are unavailable. Open Space on the phone for sourced observing conditions.")
 }
 
 private fun formatOpenMeteoHour(value: String): String {

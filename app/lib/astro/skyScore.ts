@@ -1,3 +1,4 @@
+import { skyMissingInputs, score100, type Score100 } from '../../../shared/scientificValues';
 import type { AstroInputs } from './openMeteoAstro';
 
 function clamp(n: number, a: number, b: number) {
@@ -32,7 +33,7 @@ export type SkyScoreDataQuality = {
 export type SkyScorePoint = {
   lat: number;
   lon: number;
-  score: number;
+  score: Score100 | null;
   parts: SkyScoreParts;
 };
 
@@ -41,47 +42,28 @@ export type SkyScorePoint = {
  * Scores can tie after integer rounding, so score alone is not a valid time
  * selector when a canonical best-window start is available.
  */
-export function selectSkyScoreCloudHour<T extends { time: string; score: number }>(args: {
+export function selectSkyScoreCloudHour<T extends { time: string; score: number | null }>(args: {
   hours: T[];
   bestStartTime?: string | null;
-  peakScore: number;
+  peakScore: number | null;
 }): T | null {
   const { hours, bestStartTime, peakScore } = args;
   if (bestStartTime) {
     const canonicalHour = hours.find((hour) => hour.time === bestStartTime);
-    if (canonicalHour) return canonicalHour;
+    if (canonicalHour?.score != null) return canonicalHour;
   }
-  return hours.find((hour) => hour.score === peakScore) ?? hours[0] ?? null;
+  return hours.find((hour) => hour.score != null && hour.score === peakScore) ?? hours.find(hour => hour.score != null) ?? null;
 }
 
 export type SkyScoreSingleResult = {
-  score: number;
+  score: Score100 | null;
   parts: SkyScoreParts;
   quality: SkyScoreDataQuality;
 };
 
 export function assessSkyScoreDataQuality(input: AstroInputs): SkyScoreDataQuality {
-  const hasCloud =
-    input.cloudTotal != null ||
-    input.cloudLow != null ||
-    input.cloudMid != null ||
-    input.cloudHigh != null;
-  const checks = [
-    { label: 'cloud forecast', available: hasCloud },
-    { label: 'visibility', available: input.visibilityM != null },
-    { label: 'humidity', available: input.humidityPct != null },
-    { label: 'surface wind', available: input.windMps != null || input.gustMps != null },
-  ];
-  const availableCount = checks.filter((check) => check.available).length;
-  const missing = checks.filter((check) => !check.available).map((check) => check.label);
-  const coverage = availableCount / checks.length;
-
-  return {
-    status: !hasCloud ? 'insufficient' : availableCount === checks.length ? 'complete' : 'partial',
-    coverage,
-    missing,
-    seeingBasis: 'surface-stability-proxy',
-  };
+  const missing = skyMissingInputs(input);
+  return { status: missing.length ? 'insufficient' : 'complete', coverage: (6 - missing.length) / 6, missing, seeingBasis: 'surface-stability-proxy' };
 }
 
 export function hasPrecipitationSignal(input: Pick<AstroInputs, 'precipitationMm' | 'weatherCode'>) {
@@ -267,7 +249,7 @@ export function computeSkyScorePoint(args: {
   }
 
   const observer01 = clamp(weather01 * (0.35 + 0.65 * site01), 0, 1);
-  const score = Math.round(observer01 * 100);
+  const score = quality.status === 'insufficient' ? null : score100(Math.round(observer01 * 100));
 
   return {
     score,
@@ -309,7 +291,8 @@ export function computeSkyScoreGrid(args: {
   });
 }
 
-export function skyScoreLabel(score: number) {
+export function skyScoreLabel(score: number | null) {
+  if (score == null || !Number.isFinite(score)) return 'Insufficient data';
   if (score >= 85) return 'Excellent';
   if (score >= 70) return 'Very Good';
   if (score >= 55) return 'Good';
@@ -326,7 +309,7 @@ export function bortleLabel(bortle: number | null | undefined) {
 }
 
 export function skyScoreSummary(args: {
-  score: number;
+  score: Score100 | null;
   cloudTotal?: number | null;
   cloudHigh?: number | null;
   visibilityM?: number | null;
@@ -359,9 +342,10 @@ export function skyScoreSummary(args: {
   } = args;
 
   if (dataQuality?.status === 'insufficient') {
-    return 'Cloud forecast unavailable; SkyScore confidence is limited';
+    return `Insufficient data: ${dataQuality.missing.join(', ')}. Score withheld.`;
   }
 
+  if (score == null) return 'Insufficient data. Score withheld.';
   if (hasPrecipitationSignal({ precipitationMm, weatherCode })) return 'Rain or other precipitation limits observing';
   if ((cloudTotal ?? 0) >= 95) return 'Overcast skies block observing';
   if ((cloudTotal ?? 0) >= 85) return 'Mostly cloudy skies limit observing';

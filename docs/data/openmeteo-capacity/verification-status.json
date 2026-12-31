@@ -1,0 +1,1005 @@
+{
+  "evidence": "Owner-supplied partial verifier output; beginning and run metadata omitted. Not independently authenticated by agent.",
+  "verifiedAt": null,
+  "visibleFetchTimeRange": [
+    "2026-12-31T01:43:38.427Z",
+    "2026-12-31T01:43:39.356Z"
+  ],
+  "completeReportCount": 12,
+  "fullRunRequestCount": null,
+  "statusCounts": {
+    "200": 12
+  },
+  "providerReportedWeightSubtotal": 17.7,
+  "fullRunBilledWeight": null,
+  "allVisibleCacheReplays": true,
+  "cacheScope": "Local verifier in-memory replay only; not deployed edge/global cache verification",
+  "customerAccessEvidence": "Successful responses across forecast, air-quality, elevation, archive and marine customer endpoints",
+  "activationAccepted": false,
+  "billingCurrency": "USD",
+  "marineContracts": [
+    {
+      "location": "Pacific offshore",
+      "availability": "available",
+      "hours": 168,
+      "windMatchedHours": 168,
+      "freshness": {
+        "validFrom": "2026-12-31T00:00:00.000Z",
+        "validUntil": "2027-01-06T23:00:00.000Z",
+        "sourceUpdatedAt": null,
+        "maxAgeMinutes": 60
+      },
+      "quality": {
+        "gridDisplacementKm": 0,
+        "missingFields": [],
+        "notices": [
+          "Model currents are not suitable for coastal navigation."
+        ]
+      },
+      "sourceGrids": {
+        "marine": {
+          "endpoint": "marine",
+          "model": "best_match",
+          "latitude": 32,
+          "longitude": -125,
+          "fetchedAt": "2026-12-31T01:43:38.427Z",
+          "sourceUpdatedAt": null
+        },
+        "atmosphere": {
+          "endpoint": "forecast",
+          "model": "best_match",
+          "latitude": 32.00728,
+          "longitude": -125.00949,
+          "fetchedAt": "2026-12-31T01:43:38.524Z",
+          "sourceUpdatedAt": null
+        }
+      }
+    },
+    {
+      "location": "Atlantic offshore",
+      "availability": "available",
+      "hours": 168,
+      "windMatchedHours": 168,
+      "freshness": {
+        "validFrom": "2026-12-31T00:00:00.000Z",
+        "validUntil": "2027-01-06T23:00:00.000Z",
+        "sourceUpdatedAt": null,
+        "maxAgeMinutes": 60
+      },
+      "quality": {
+        "gridDisplacementKm": 0,
+        "missingFields": [],
+        "notices": [
+          "Model currents are not suitable for coastal navigation."
+        ]
+      },
+      "sourceGrids": {
+        "marine": {
+          "endpoint": "marine",
+          "model": "best_match",
+          "latitude": 36,
+          "longitude": -70,
+          "fetchedAt": "2026-12-31T01:43:38.707Z",
+          "sourceUpdatedAt": null
+        },
+        "atmosphere": {
+          "endpoint": "forecast",
+          "model": "best_match",
+          "latitude": 36.008144,
+          "longitude": -70.01067,
+          "fetchedAt": "2026-12-31T01:43:38.803Z",
+          "sourceUpdatedAt": null
+        }
+      }
+    },
+    {
+      "location": "Great Lakes",
+      "availability": "partial",
+      "hours": 168,
+      "windMatchedHours": 168,
+      "freshness": {
+        "validFrom": "2026-12-31T00:00:00.000Z",
+        "validUntil": "2027-01-06T23:00:00.000Z",
+        "sourceUpdatedAt": null,
+        "maxAgeMinutes": 60
+      },
+      "quality": {
+        "gridDisplacementKm": 0,
+        "missingFields": [
+          "sea-surface temperature",
+          "ocean current"
+        ],
+        "notices": []
+      },
+      "sourceGrids": {
+        "marine": {
+          "endpoint": "marine",
+          "model": "best_match",
+          "latitude": 44,
+          "longitude": -87,
+          "fetchedAt": "2026-12-31T01:43:38.996Z",
+          "sourceUpdatedAt": null
+        },
+        "atmosphere": {
+          "endpoint": "forecast",
+          "model": "best_match",
+          "latitude": 43.99123,
+          "longitude": -86.99683,
+          "fetchedAt": "2026-12-31T01:43:39.085Z",
+          "sourceUpdatedAt": null
+        }
+      }
+    },
+    {
+      "location": "Unsupported inland Mesa",
+      "availability": "out_of_coverage",
+      "hours": 168,
+      "windMatchedHours": 168,
+      "freshness": {
+        "validFrom": "2026-12-31T00:00:00.000Z",
+        "validUntil": "2027-01-06T23:00:00.000Z",
+        "sourceUpdatedAt": null,
+        "maxAgeMinutes": 60
+      },
+      "quality": {
+        "gridDisplacementKm": 0.23572615975829148,
+        "missingFields": [
+          "total wave",
+          "wind waves",
+          "primary swell",
+          "sea-surface temperature",
+          "secondary swell",
+          "ocean current"
+        ],
+        "notices": []
+      },
+      "sourceGrids": {
+        "marine": {
+          "endpoint": "marine",
+          "model": "best_match",
+          "latitude": 33.41667,
+          "longitude": -111.83333,
+          "fetchedAt": "2026-12-31T01:43:39.268Z",
+          "sourceUpdatedAt": null
+        },
+        "atmosphere": {
+          "endpoint": "forecast",
+          "model": "best_match",
+          "latitude": 33.41658,
+          "longitude": -111.8275,
+          "fetchedAt": "2026-12-31T01:43:39.356Z",
+          "sourceUpdatedAt": null
+        }
+      }
+    }
+  ],
+  "reports": [
+    {
+      "location": "Seattle",
+      "family": "current-hourly-daily-astronomy",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1.7,
+      "measuredWeight": "1.7",
+      "returnedGrid": {
+        "lat": 47.595562,
+        "lon": -122.32443,
+        "elevation": 59
+      },
+      "groups": {
+        "current": {
+          "firstValid": "2026-12-31T01:30",
+          "lastValid": "2026-12-31T01:30",
+          "count": 1,
+          "fields": {
+            "temperature_2m": {
+              "unit": "°C",
+              "available": 1,
+              "total": 1
+            },
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 1,
+              "total": 1
+            },
+            "cloud_cover": {
+              "unit": "%",
+              "available": 1,
+              "total": 1
+            }
+          }
+        },
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "cloud_cover": {
+              "unit": "%",
+              "available": 168,
+              "total": 168
+            },
+            "cloud_cover_low": {
+              "unit": "%",
+              "available": 168,
+              "total": 168
+            },
+            "cloud_cover_mid": {
+              "unit": "%",
+              "available": 168,
+              "total": 168
+            },
+            "cloud_cover_high": {
+              "unit": "%",
+              "available": 168,
+              "total": 168
+            },
+            "visibility": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_gusts_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "relative_humidity_2m": {
+              "unit": "%",
+              "available": 168,
+              "total": 168
+            },
+            "precipitation": {
+              "unit": "mm",
+              "available": 168,
+              "total": 168
+            },
+            "weather_code": {
+              "unit": "wmo code",
+              "available": 168,
+              "total": 168
+            }
+          }
+        },
+        "daily": {
+          "firstValid": "2026-12-31",
+          "lastValid": "2027-01-06",
+          "count": 7,
+          "fields": {
+            "temperature_2m_max": {
+              "unit": "°C",
+              "available": 7,
+              "total": 7
+            },
+            "temperature_2m_min": {
+              "unit": "°C",
+              "available": 7,
+              "total": 7
+            },
+            "sunrise": {
+              "unit": "iso8601",
+              "available": 7,
+              "total": 7
+            },
+            "sunset": {
+              "unit": "iso8601",
+              "available": 7,
+              "total": 7
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Seattle",
+      "family": "air-aerosols",
+      "host": "customer-air-quality-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 47.600006,
+        "lon": -122.3,
+        "elevation": 59
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2026-12-31T23:00",
+          "count": 24,
+          "fields": {
+            "us_aqi": {
+              "unit": "USAQI",
+              "available": 24,
+              "total": 24
+            },
+            "pm2_5": {
+              "unit": "μg/m³",
+              "available": 24,
+              "total": 24
+            },
+            "pm10": {
+              "unit": "μg/m³",
+              "available": 24,
+              "total": 24
+            },
+            "aerosol_optical_depth": {
+              "unit": "",
+              "available": 24,
+              "total": 24
+            },
+            "dust": {
+              "unit": "μg/m³",
+              "available": 24,
+              "total": 24
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Four cities",
+      "family": "elevation",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 4,
+      "measuredWeight": "4",
+      "returnedGrid": {
+        "elevation": [
+          379,
+          1498,
+          2105,
+          59
+        ]
+      },
+      "groups": {},
+      "cacheReplay": true
+    },
+    {
+      "location": "Mesa",
+      "family": "archive",
+      "host": "customer-archive-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 33.427063,
+        "lon": -111.80469,
+        "elevation": 379
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-24T00:00",
+          "lastValid": "2026-12-24T23:00",
+          "count": 24,
+          "fields": {
+            "temperature_2m": {
+              "unit": "°C",
+              "available": 24,
+              "total": 24
+            },
+            "cloud_cover": {
+              "unit": "%",
+              "available": 24,
+              "total": 24
+            },
+            "wind_speed_10m": {
+              "unit": "km/h",
+              "available": 24,
+              "total": 24
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Pacific offshore",
+      "family": "marine",
+      "host": "customer-marine-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1.5,
+      "measuredWeight": "1.5",
+      "returnedGrid": {
+        "lat": 32,
+        "lon": -125,
+        "elevation": 0
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "ocean_current_velocity": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "ocean_current_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "sea_surface_temperature": {
+              "unit": "°C",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Pacific offshore",
+      "family": "marine-wind",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 32.00728,
+        "lon": -125.00949,
+        "elevation": 0
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_gusts_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_direction_10m": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Atlantic offshore",
+      "family": "marine",
+      "host": "customer-marine-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1.5,
+      "measuredWeight": "1.5",
+      "returnedGrid": {
+        "lat": 36,
+        "lon": -70,
+        "elevation": 0
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "ocean_current_velocity": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "ocean_current_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "sea_surface_temperature": {
+              "unit": "°C",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Atlantic offshore",
+      "family": "marine-wind",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 36.008144,
+        "lon": -70.01067,
+        "elevation": 0
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_gusts_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_direction_10m": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Great Lakes",
+      "family": "marine",
+      "host": "customer-marine-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1.5,
+      "measuredWeight": "1.5",
+      "returnedGrid": {
+        "lat": 44,
+        "lon": -87,
+        "elevation": 174
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_height": {
+              "unit": "m",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_period": {
+              "unit": "s",
+              "available": 168,
+              "total": 168
+            },
+            "secondary_swell_wave_direction": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            },
+            "ocean_current_velocity": {
+              "unit": "m/s",
+              "available": 0,
+              "total": 168
+            },
+            "ocean_current_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "sea_surface_temperature": {
+              "unit": "°C",
+              "available": 0,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Great Lakes",
+      "family": "marine-wind",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 43.99123,
+        "lon": -86.99683,
+        "elevation": 174
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_gusts_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_direction_10m": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Unsupported inland Mesa",
+      "family": "marine",
+      "host": "customer-marine-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1.5,
+      "measuredWeight": "1.5",
+      "returnedGrid": {
+        "lat": 33.41667,
+        "lon": -111.83333,
+        "elevation": 379
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wave_height": {
+              "unit": "m",
+              "available": 0,
+              "total": 168
+            },
+            "wave_period": {
+              "unit": "s",
+              "available": 0,
+              "total": 168
+            },
+            "wave_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "wind_wave_height": {
+              "unit": "m",
+              "available": 0,
+              "total": 168
+            },
+            "wind_wave_period": {
+              "unit": "s",
+              "available": 0,
+              "total": 168
+            },
+            "wind_wave_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "swell_wave_height": {
+              "unit": "m",
+              "available": 0,
+              "total": 168
+            },
+            "swell_wave_period": {
+              "unit": "s",
+              "available": 0,
+              "total": 168
+            },
+            "swell_wave_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "secondary_swell_wave_height": {
+              "unit": "m",
+              "available": 0,
+              "total": 168
+            },
+            "secondary_swell_wave_period": {
+              "unit": "s",
+              "available": 0,
+              "total": 168
+            },
+            "secondary_swell_wave_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "ocean_current_velocity": {
+              "unit": "m/s",
+              "available": 0,
+              "total": 168
+            },
+            "ocean_current_direction": {
+              "unit": "°",
+              "available": 0,
+              "total": 168
+            },
+            "sea_surface_temperature": {
+              "unit": "°C",
+              "available": 0,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    },
+    {
+      "location": "Unsupported inland Mesa",
+      "family": "marine-wind",
+      "host": "customer-api.open-meteo.com",
+      "status": 200,
+      "failure": null,
+      "transport": {
+        "httpStatus": 200
+      },
+      "estimatedWeight": 1,
+      "measuredWeight": "1",
+      "returnedGrid": {
+        "lat": 33.41658,
+        "lon": -111.8275,
+        "elevation": 379
+      },
+      "groups": {
+        "hourly": {
+          "firstValid": "2026-12-31T00:00",
+          "lastValid": "2027-01-06T23:00",
+          "count": 168,
+          "fields": {
+            "wind_speed_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_gusts_10m": {
+              "unit": "m/s",
+              "available": 168,
+              "total": 168
+            },
+            "wind_direction_10m": {
+              "unit": "°",
+              "available": 168,
+              "total": 168
+            }
+          }
+        }
+      },
+      "cacheReplay": true
+    }
+  ],
+  "previousFailure": {
+    "verifiedAt": "2026-12-31T01:41:16.383Z",
+    "cause": "Unconfirmed. Locally reproduced native fetch rejection for credential control characters; owner input has not been inspected."
+  },
+  "remainingAcceptance": [
+    "Complete report metadata and omitted location rows for full-run audit",
+    "Deployed Worker credential/configuration and routing verification under separate approval",
+    "Physical-device acceptance"
+  ]
+}

@@ -49,7 +49,8 @@ function dayLabel(value: string) {
   }).format(date);
 }
 
-function scoreColor(score: number) {
+function scoreColor(score: number | null) {
+  if (score == null) return '#94A3B8';
   if (score >= 85) return '#22C55E';
   if (score >= 70) return '#84CC16';
   if (score >= 55) return '#FACC15';
@@ -140,14 +141,8 @@ function shortTime(value?: string | null) {
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
 }
 
-function auroraViewingPotential(kp: number | null, latitude: number, hour: AstroHourRow) {
-  if (kp == null || !hour.isNight) return 0;
-  const activity =
-    kp < 3 ? 0 : kp < 4 ? 15 : kp < 5 ? 30 : kp < 6 ? 55 : kp < 7 ? 75 : kp < 8 ? 90 : 98;
-  if (activity === 0) return 0;
-  const equatorwardGuide = 67 - kp * 4.5;
-  const latitudeFit = Math.max(0, Math.min(1, (Math.abs(latitude) - equatorwardGuide + 4) / 12));
-  return Math.round(activity * latitudeFit * Math.max(0, Math.min(1, hour.score / 100)));
+function auroraViewingPotential(_kp: number | null, _latitude: number, hour: AstroHourRow) {
+  return hour.cloudTotal == null ? 'Clouds unavailable' : !hour.isTrueDark ? 'Daylight/twilight' : 'Dark; check OVATION';
 }
 
 export function AstroForecastTimeline({
@@ -193,15 +188,10 @@ export function AstroForecastTimeline({
 
     const width = Math.max(320, hours.length * COLUMN_WIDTH);
     const xFor = (index: number) => index * COLUMN_WIDTH + COLUMN_WIDTH / 2;
-    const yFor = (score: number) => PAD_TOP + (1 - score / 100) * PLOT_HEIGHT;
-    const linePoints = hours.map((hour, index) => `${xFor(index)},${yFor(hour.score)}`).join(' ');
-    const areaPath = [
-      `M ${xFor(0)} ${PAD_TOP + PLOT_HEIGHT}`,
-      ...hours.map((hour, index) => `L ${xFor(index)} ${yFor(hour.score)}`),
-      `L ${xFor(hours.length - 1)} ${PAD_TOP + PLOT_HEIGHT}`,
-      'Z',
-    ].join(' ');
-    const best = hours.reduce((winner, hour) => (hour.score > winner.score ? hour : winner), hours[0]);
+    const yFor = (score: number | null) => PAD_TOP + (1 - (score ?? 0) / 100) * PLOT_HEIGHT;
+    const linePoints = hours.map((h, i) => h.score == null ? '' : ((i === 0 || hours[i - 1].score == null) ? 'M ' : 'L ') + xFor(i) + ' ' + yFor(h.score)).join(' ');
+    const areaPath = '';
+    const best = hours.filter(h => h.score != null).sort((a, b) => b.score! - a.score!)[0];
 
     const dayGroups: Array<{
       key: string;
@@ -215,7 +205,7 @@ export function AstroForecastTimeline({
       trueDarkHours: number;
       maxWindMps: number | null;
       maxKp: number | null;
-      maxAuroraPotential: number;
+      maxAuroraPotential: string;
       moonrise: string | null;
       moonset: string | null;
       moonPhaseLabel: string | null;
@@ -245,7 +235,7 @@ export function AstroForecastTimeline({
         });
       } else {
         existing.count += 1;
-        if (hour.score > existing.peak.score) existing.peak = hour;
+        if (hour.score != null && hour.score > (existing.peak.score ?? -1)) existing.peak = hour;
         if (hour.cloudTotal != null) {
           existing.minCloud =
             existing.minCloud == null ? hour.cloudTotal : Math.min(existing.minCloud, hour.cloudTotal);
@@ -261,7 +251,7 @@ export function AstroForecastTimeline({
         if (kpSample?.kp != null) {
           existing.maxKp = existing.maxKp == null ? kpSample.kp : Math.max(existing.maxKp, kpSample.kp);
         }
-        existing.maxAuroraPotential = Math.max(existing.maxAuroraPotential, auroraPotential);
+        existing.maxAuroraPotential = 'See hourly factors';
       }
     }
 
@@ -387,7 +377,7 @@ export function AstroForecastTimeline({
               >
                 <Text style={styles.dayLabel}>{group.label}</Text>
                 <Text style={styles.dayPeak}>
-                  Peak {group.peak.score} · {group.peak.timeLabel}
+                  Peak {group.peak.score ?? '—'} · {group.peak.timeLabel}
                 </Text>
                 <Text style={styles.dayDetails} numberOfLines={1}>
                   Clouds{' '}
@@ -400,7 +390,7 @@ export function AstroForecastTimeline({
                 </Text>
                 <Text style={styles.dayDetails} numberOfLines={1}>
                   Kp {group.maxKp == null ? '--' : group.maxKp.toFixed(1)}
-                  {' · '}Aurora view {group.maxAuroraPotential}%
+                  {' · '}Aurora: {group.maxAuroraPotential}
                   {' · '}{group.moonPhaseLabel ?? 'Moon'} {shortTime(group.moonrise)}–{shortTime(group.moonset)}
                 </Text>
               </View>
@@ -445,8 +435,8 @@ export function AstroForecastTimeline({
             ))}
 
             <Path d={model.areaPath} fill="rgba(59,130,246,0.12)" />
-            <Polyline
-              points={model.linePoints}
+            <Path
+              d={model.linePoints}
               fill="none"
               stroke="#60A5FA"
               strokeWidth={3}
@@ -481,7 +471,7 @@ export function AstroForecastTimeline({
                   <Circle
                     cx={x}
                     cy={y}
-                    r={isSelected ? 6 : 4}
+                    r={hour.score == null ? 0 : isSelected ? 6 : 4}
                     fill={scoreColor(hour.score)}
                     stroke={isSelected ? '#F8FAFC' : 'transparent'}
                     strokeWidth={isSelected ? 2 : 0}
@@ -520,7 +510,7 @@ export function AstroForecastTimeline({
                 <View style={styles.hourTop}>
                   <Text style={styles.hourTime}>{hour.timeLabel}</Text>
                   <Text style={[styles.hourScore, { color: scoreColor(hour.score) }]}>
-                    {hour.score}
+                    {hour.score ?? '—'}
                   </Text>
                 </View>
                 <Text style={styles.hourQuality}>{hour.label}</Text>
@@ -538,7 +528,7 @@ export function AstroForecastTimeline({
                   <Text style={styles.metric}>
                     Kp {kpSample == null ? '--' : kpSample.kp.toFixed(1)} {kpSample?.status ?? ''}
                   </Text>
-                  <Text style={styles.metric}>Aurora view {auroraPotential}%</Text>
+                  <Text style={styles.metric}>Aurora: {auroraPotential}</Text>
                 </View>
               </Pressable>
             ))}
@@ -547,10 +537,10 @@ export function AstroForecastTimeline({
       </ScrollView>
 
       <Text style={styles.footer}>
-        Best hour: {model.best.timeLabel} · Sky Score {model.best.score}
+        Best hour: {model.best?.timeLabel ?? 'Unavailable'} · Sky Score {model.best?.score ?? '—'}
       </Text>
       <Text style={styles.disclaimer}>
-        Aurora view is an OMNIwx planning estimate using forecast Kp, latitude, darkness, and local sky quality. It is not an exact auroral-oval forecast.
+        Kp describes planetary activity. Darkness and cloud forecasts are separate local factors; this timeline does not predict aurora viewing probability.
       </Text>
     </View>
   );

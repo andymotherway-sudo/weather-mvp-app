@@ -52,7 +52,7 @@ describe('derived decision signals', () => {
     expect(result.parts.seeing).toBe(result.parts.surfaceStability);
     expect(result.parts.moon).toBe(0.5);
     expect(result.parts.aerosols).toBe(0.5);
-    expect(result.score).toBeLessThan(55);
+    expect(result.score).toBeNull();
   });
 
   it('reports complete SkyScore inputs while retaining the compatibility alias', () => {
@@ -61,6 +61,7 @@ describe('derived decision signals', () => {
         lat: 33.45,
         lon: -111.8,
         cloudTotal: 5,
+        precipitationMm: 0,
         cloudLow: 2,
         cloudMid: 3,
         cloudHigh: 5,

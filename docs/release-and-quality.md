@@ -1,8 +1,34 @@
 # Release And Quality
 
+## Current Release Candidate — 1.1.374 / 10392
+
+December 30, 2026. The Windows production runner created a fresh signed
+Android App Bundle from the reviewed tree. The development Worker remains the
+only Open-Meteo activation; the production Worker was not changed by this app
+build.
+
+| Field | Value |
+| --- | --- |
+| App version | `1.1.374` |
+| Android version code | `10392` |
+| Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.374-10392.aab` |
+| Built | `2026-12-30 19:47:14 America/Phoenix` |
+| Size | `171,812,730` bytes |
+| SHA-256 | `3F3E75F9EE9B586BB0F061220E2717D0DAC80D6CBD1DB8E8855137F8B24D7D55` |
+
+The canonical and handoff copies have identical size, timestamp and SHA-256.
+`jarsigner -verify` returned exit 0; the existing self-signed certificate-chain
+warnings remain expected. Local validation passed 154 application tests,
+application TypeScript, lint, and 168 Worker tests across 17 files. Remote CI,
+physical-device acceptance, Play upload and production Worker rollout remain
+separate gates.
+
 December 30 provider-protection release: 1.1.373 / 10391. See
 [delivery design and validation limits](weatherpower-provider-protection.md).
 Worker activation, Play upload and device acceptance are recorded separately.
+
+Phase 2A stability source is now prepared; see [acceptance and build preparation](#phase-2a-acceptance-and-build-preparation). The 10391 artifact below remains the previous artifact and does not contain Phase 1/2A changes.
 
 ## Current Candidate
 
@@ -315,3 +341,113 @@ The user reported local radar works and resolution looks good on December 30. Sc
 ### Street-map acceptance — December 30
 
 On December 30, after receiving 1.1.371 / 10389, the user reported: "It's perfect. Everything checks out." Close the street-basemap/device presentation acceptance item as user-reported session acceptance, including the requested street-detail and road-label checks. This follows the successful KIWA local reflectivity/velocity screenshots. No new detailed test checklist or installed-version capture was supplied; do not infer a Play upload, a multi-device/network soak, or acceptance of unrelated products.
+
+## Phase 2A acceptance and build preparation
+
+December 30, 2026. This runbook supports the existing [authoritative roadmap](product-roadmap.md#phase-2a--release-stability-and-acceptance-december-30-2026); it is not a second backlog. All phone tests below are **pending**. Earlier accepted radar/export sessions remain recorded above, but do not validate the next binary.
+
+### Candidate and environment
+
+Current checked-in app metadata remains **1.1.373 / 10391** in app.json, package.json and Android Gradle. Recommended next internal candidate: **1.1.374 / 10392**, after checking no other release has reserved that code. No version bump or new AAB was performed. The existing 10391 AAB retains its earlier timestamp; Kotlin compilation does not turn it into a new artifact.
+
+A **native rebuild is required**: Phase 1/2A change Kotlin widget/Auto models and Sky Score cache handling. JavaScript-only delivery cannot validate these changes. The intended acceptance pair is the updated Worker and updated native app. Production Worker plus new app intentionally withholds old grid/inspect scores; it is not the final astronomy acceptance target.
+
+Use the Windows checkout, its existing Android SDK/JDK/NDK and signing configuration. Worker tests/tooling run in WSL; do not package Android with Linux ARM64 Hermes. The canonical runner sets OMNIWX_API_ENV=production, both public API-base variables to the production Worker, and EXPO_PUBLIC_MRMS_RADAR_PREVIEW=1. The script applies the Java socket workaround both to the JVM environment and Gradle invocation. Neither WeatherPower secret belongs in any app build environment. Do not print signing or provider secrets while checking configuration.
+
+Commands for a **future separately authorized** internal artifact, after consistent version/code updates and Worker compatibility verification:
+
+```powershell
+Set-Location C:\Users\andym_au640pp\weather-app
+npm run build:android:prod
+Get-FileHash -Algorithm SHA256 .\android\app\build\outputs\bundle\release\app-release.aab
+Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.374-10392.aab
+```
+
+The runner must finish successfully and produce a new timestamp. Verify embedded version/code, production API target, signature and matching canonical/handoff hashes before delivery. `build:android:dev` is not the correct signed release-bundle command: Gradle's release-signing guard requires the production target. No paid cloud build is necessary or initiated.
+
+Local validation performed during Phase 2A:
+
+```powershell
+node --test scripts/*.test.mjs
+npx tsc --noEmit
+npm run lint -- --quiet
+Set-Location android
+$env:JAVA_TOOL_OPTIONS = '-Djdk.net.unixdomain.tmpdir=NUL'
+.\gradlew.bat :app:compileReleaseKotlin '-Djdk.net.unixdomain.tmpdir=NUL' --no-daemon --console=plain
+```
+
+Worker equivalent in a Linux source checkout with installed Linux dependencies (not Windows node_modules):
+
+```bash
+cd omniwx-api
+NODE_OPTIONS=--max-old-space-size=6144 npx tsc --noEmit
+npm run test:unit
+npm test -- --run
+```
+
+The local isolated workspace `/tmp/omniwx-phase1` reused the existing Linux dependency installation and copied source/tests/config only. Do not copy secret files into a validation workspace. The full suite now uses one runtime worker and sequential files, with normal failure reporting. It needs no skip list, longer test deadlines or manual partitioning.
+
+Validation record: application **131/131 passed**, application TypeScript and lint passed. Worker **138/138 passed twice** (16.82 s, 17.76 s); separate unit command **17/17 passed**, already included in 138. Final Worker TypeScript passed. Android Kotlin compilation passed initially in 3m 39s and again against final source in **2m 4s**, 383 actionable tasks, with existing Gradle deprecation warnings. Final `git diff --check` passed; all 71 authoritative backlog IDs and their allowed statuses were retained. Local evidence is in `tmp/phase2a-app-tests.log`, `tmp/phase2a-app-types.log`, `tmp/phase2a-lint.log`, `tmp/phase2a-kotlin-final.log` and temporary WSL `/tmp/phase2a-full-final1.log`, `/tmp/phase2a-full-final2.log`, `/tmp/phase2a-unit.log`, `/tmp/phase2a-worker-types.log`. CI covers app and Worker checks, but native compilation remains an explicit local gate; no remote CI run occurred because commit/push is outside this phase.
+
+Configuration-only verification resolved the canonical production target, existing 1.1.373 / 10391 metadata and radar-preview flag as expected. package.json, both package-lock version entries, app.json and Gradle remain aligned. The canonical AAB was last modified at 09:40:19 on December 30 and remains 171,808,088 bytes; no new artifact is claimed.
+
+### Phone checklist — ordinary workflows
+
+Before testing, record phone model, Android version, installed OMNIwx version/code, Worker candidate identity, date/time zone, network and font size. Capture a screenshot/video for failures, including selected place, source and valid time. Prioritize P0 before promotion. Times are hands-on estimates; exporting/network delays may add time. Airplane mode alone does not create missing provider fields: recently cached data may remain valid with its source/time.
+
+| ID / screen | Exact actions | Expected result | Failure indicators | Priority / time |
+| --- | --- | --- | --- | --- |
+| A01 Startup | Force-stop OMNIwx in Android Settings; reopen on Wi-Fi. Visit Land, Space, Maps. Repeat three times, then resume from Recents three times. | No crash or endless loading; selected place and source remain correct. Record time to first useful forecast, individual trials and median. | Wrong place, unresponsive launch, persistent spinner or blank screen. | P0 / 3 min |
+| A02 Land / NWS | Save Phoenix and Seattle. Select Phoenix → Seattle → Phoenix rapidly. Read the official detailed forecast after each settled load. | Heading, forecast period, local time and NWS wording correspond to the selected place; loading is explicit. | One city's wording under the other city's heading, or late response replacing the latest selection. | P0 / 2 min |
+| A03 Land / offline recovery | From Phoenix enable airplane mode, switch to Seattle, then restore network and refresh. | No Phoenix forecast relabeled Seattle. Matching cached data may retain its original time; unavailable/new request recovers after network return. | Incorrect-location text, missing values shown as calm/dry, or no recovery after refresh. | P0 / 2 min |
+| A04 Land / activities | Open available running/hiking/fishing/camping cards and their hourly details. Open boating/flying cards. | Scores/explanations agree across faces; missing required data is unavailable. Boating/flying direct to specialist information, without universal safety claims. | Unavailable inputs yield a favorable number; contradictory front/back values; invented sea or flight suitability. | P0 / 2 min |
+| A05 Space / astronomy | Open Sky Score, hourly strip/chart and Best Window; open Astro Map and inspect a point. | Real usable scores agree with their period; gaps are unavailable and cannot win rankings. Source/time and map loading/error states remain legible. | Clear-sky recommendation from missing clouds, invented 100-point tiles, or stale map silently presented as current. | P0 / 2 min |
+| A06 Space / aurora | During daylight open aurora factors; select a saved location in another time zone. | Geomagnetic activity is distinct from local darkness/clouds; no Kp-derived viewing percent. Dates/factors follow the observing location. | Numerical viewing odds, local darkness copied from phone zone, or absent OVATION represented as zero activity. | P0 / 1 min |
+| A07 Maps / radar | Inspect National base/composite/Tops/rain rate; then Local reflectivity/velocity at an available station. Animate 1h/2h/3h and change product once during playback. | Correct labels, units, WeatherPower attribution, bounded frames and explicit loading/unavailable. No silent cross-product substitution. | Wrong legend/source, stuck old frames after selection, endless loading or missing attribution. | P0 / 3 min |
+| A08 Maps / camera | While playback runs, pinch in/out, pan, press +/− once, then pinch again; recenter once and pan away. | Smooth gestures; no snap-back or persistent camera lock; street labels remain readable. | Shaking, zoom resets, forced following or blocked pan. | P0 / 1 min |
+| A09 Background / resume | On Maps switch to another app for 30 s, return; repeat on Land and Space. Interrupt network once before returning. | Refresh/recovery is explicit, selected place/product preserved; no stale unrelated location or runaway retries. | Frozen spinner, old-place data, continuing hidden radar work visible in diagnostics, or lost selections. | P0 / 2 min |
+| A10 Export | Export a short radar video; use another app during one export. Export again, lock the screen for 60 s, unlock and open the saved video. | Complete playable video, correct imagery/units, readable basemap and Data: WeatherPower attribution. | Aborted/missing/incomplete video, blank frames, missing credits or UI lock. Record battery/background restrictions. | P0 / 3–5 min |
+| A11 Location permission | In Android Settings deny location, reopen OMNIwx and use a saved place. Grant permission again, explicitly request current location. Start GPS refresh, then search Seattle before it finishes. | Saved-place use still works; denied GPS does not invent a location; late GPS cannot replace the explicit search. | Crash, 0°,0° location, stale GPS label or Seattle overwritten. | P0 / 2 min |
+| A12 Widgets | Keep an existing Sky Score widget across the update. Open Space, return Home, refresh widget; add a second widget and repeat offline. | New cache format used; source age preserved; unavailable score displays --, never fake zero/100. Existing launcher/widget behavior remains usable. | Old placeholder survives migration, widget crashes, or rewriting cache makes an old forecast look new. | P0 / 2 min |
+| A13 Time zones | Select a saved site outside the phone's time zone. Compare local periods/factors. Change phone zone temporarily in Settings, reopen, then restore it. | Selected-site forecast interpretation remains location-correct; valid instants do not shift twice. | Hour/day mismatch or darkness following the device instead of observing site. Full DST/polar cases are separate. | P1 / 2 min |
+
+### Conditional checks — fixtures, weather or hardware required
+
+| ID / requirement | Exact actions | Expected result | Failure indicators | Priority / time |
+| --- | --- | --- | --- | --- |
+| F01 Controlled missing-data replay | In a separately prepared local test candidate, replay complete overcast data, then the same data with all cloud fields null; repeat with required wind/precipitation missing. Inspect Land, Space, chart, map and widget. | Complete overcast probe remains 7; missing essential inputs are unavailable everywhere. Other measured fields stay visible. | Missing data improves score or becomes a favorable ranked window. | P0 / 3 min once fixture is supplied |
+| F02 Controlled numeric/unit replay | Replay score 1/100, fraction .25 explicitly converted to 25/100, real zero wind/PoP and null wind/PoP. Replay NWS 9.252 km/h observation and official text “North wind 0 to 5 mph.” | 1 remains 1; fraction conversion is explicit; zeros remain valid; nulls unavailable; observation ≈5.7 mph; official words unchanged. | 1→100, null→0, ≈20.7 mph or rewritten official wording. | P0 / 3 min once fixture is supplied |
+| F03 Controlled expiry/provider failure | Replay expired astronomy grid/inspect/location plus failed provider, and stale/undated OVATION. Resume app and refresh widget. | No usable expired score/overlay; local factors show stale/unavailable; modern partial cells stay transparent. | Old numeric recommendation or fabricated probability survives failed refresh. | P0 / 2 min once fixture is supplied |
+| W01 Active-weather radar | During actual echoes, compare current source/product/valid time; inspect Tops/rain rate and available local velocity. | Product-specific imagery matches the selected source/time; absence of echoes is not automatically an outage. | Wrong product identity/legend or persistent loading while source is demonstrably available. | P1 / 3 min; weather dependent |
+| H01 Android Auto | In a parked vehicle or approved Desktop Head Unit, connect phone and open OMNIwx. Change place on phone, reconnect; inspect astronomy/weather, then retry offline. | No crash; correct place; unavailable astronomy remains unavailable, with no fixed 80 score or invented 9 PM window. | Placeholder score/window, wrong location, unreadable or stuck screen. | P0 / 3 min; compatible head unit required |
+
+F01–F03 describe required controlled scenarios, not a claim that a phone replay UI has been built. Automated fixtures already cover their core contracts; a separate local test-target replay setup is needed for deterministic visual acceptance. Never inject fixture weather into production. H01 is pending hardware availability; no driving interaction is requested.
+
+Release blockers: candidate packaging/signature/hash and embedded-version verification; coordinated Worker rollout and endpoint smoke checks; P0 phone/fixture/Auto acceptance; remote CI on the reviewed source. Deployment/rollback order is in the roadmap. Phase 2B starts only after review and these acceptance gates, with purchased-provider routing/usage verification rather than new products.
+
+## Phase 2C validation record
+
+December 30, 2026, local candidate on main with earlier Phase 1/2A/2B changes preserved. **146/146 application tests** (baseline138 +8) and **163/163 full Worker tests** (baseline144 +19) passed. Worker total includes its31 unit tests; do not add those a second time. App TypeScript, Worker TypeScript and app lint passed. Windows `:app:compileReleaseKotlin` completed successfully in4m23s with the documented Java socket workaround; existing deprecation warnings remain. WSL was used for Worker tooling. No tests needed production credentials.
+
+Coverage includes: disabled/missing key, unverified hosts/variables/dates, commercial and local-development controls, header-only credential isolation, echoed-secret/redirect/error sanitization, rate backoff, timeout/cancellation, cross-request workerd stream ownership, canonical cache/coalescing, full Land/Hourly and Auto/archive contracts, UTC marine joins, missing/zero/negative/invalid inputs, wave/wind/SST unit conversion, marine coverage and cost-model shared allowances. Existing Phase 1/2A/2B regression assertions remain. Test-runtime commercial bindings are artificial fixtures, not activation.
+
+The bounded read-only provider verifier exited before network access because no local key binding was available. Live provider capability/field/usage and physical-device acceptance remain pending; neither tests nor a successful native compile establish them. Existing signed AAB remains171,808,088 bytes with unchanged December30 09:40:19 timestamp, version1.1.373/code10391; no new signed artifact, deployment, commit or push. Local test/native logs are retained under ignored `builds/phase2c-validation/`. Worker test output is `/tmp/phase2c-worker.log` in the isolated WSL validation environment.
+
+Coordinated Worker-before-app activation and Phase 2D checklist: [Open-Meteo commercial readiness](openmeteo-commercial-readiness.md). Do not release the app's new fixed routes before Worker capability acceptance. Do not turn marine fixtures into live UI or resume owned radar ingestion as part of this phase.
+
+
+## Phase 2D.1 preparation and validation
+
+December30,2026. Local provider collection/lifecycle optimizations retained all Phase1–2C work.150 application tests and168 Worker tests passed (36 unit tests included, not additional), app and Worker TypeScript and app lint passed. Windows `:app:compileReleaseKotlin` passed in2m20s with the documented direct Java socket flag,383 tasks (5 executed). Existing Gradle warnings remain. WSL Worker test evidence: `/tmp/phase2d1-worker.log`; local application/native evidence: ignored `builds/phase2d1-*.log`. No signed AAB, version bump, deployment, commit/push or remote CI run occurred.
+
+A marine UTC-join regression fixture was corrected to choose the nearest hour rather than accidentally changing expectations after the half-hour. Provider row-order/null/unit tests still exercise real behavior. Review also fixed the current-batch integrity cache marker being cleared immediately after assignment. All other previously accepted Phase1–2C changes remain.
+
+The complete Phase2D.2 recommendation, compatibility/cache/rollback order and owner credential steps are in [commercial readiness](openmeteo-commercial-readiness.md#exact-phase-2d2-rollout-recommendation). Next candidate recommendation1.1.374/10392 is not assigned yet. Native Auto/widget changes require a fresh native release and Worker fixed-route acceptance before app distribution. Production has no central Open-Meteo or WeatherPower diagnostic binding; development also lacks Open-Meteo. No credential values were retrieved from Cloudflare or written to files.
+
+Release blockers: bounded live commercial verification with owner's hidden terminal input; currency/account billing and SQL metrics confirmation; reviewed isolated Worker configuration/route acceptance; coordinated production approval; fresh signed AAB/hash/embedded versions/green CI; exact-build phone/widget/parked Auto, attribution, maps and export acceptance. Existing user confirmations remain prior evidence. Phase2D.1 does not authorize deployment or Play publishing.
+
+
+December31 follow-up: owner-confirmed USD now closes the invoice currency gate (99USD/month). Supplied provider verifier output returned18×502 and no marine contracts, so authenticated endpoint acceptance remains a release blocker. Diagnostic script now stops at first failure with allowlisted error categories and no raw secret-bearing errors. Nine focused model/verifier tests passed; no runtime/native changes require rebuilding. No rollout occurred.
+
+
+December31 diagnostic follow-up (owner report 01:39:04.693Z): the updated verifier stopped after one attempt (estimated weight1.7, measured billing unknown), with local502/unavailable and no HTTP response. This is not an upstream502 response or evidence of invalid credentials. Authentication and marine acceptance remain pending. The verifier now examines bounded nested causes/AggregateError entries and reports only allowlisted codes or fixed header/abort categories, never raw exception details. Ten focused capacity/verifier tests passed, including nested errors, secret redaction and cyclic causes. A fresh owner hidden-prompt run is needed to identify the underlying failure. No runtime, deployment, infrastructure or credential changes.

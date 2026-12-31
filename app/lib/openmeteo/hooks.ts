@@ -1,3 +1,4 @@
+import { finiteNumber } from '../../../shared/scientificValues';
 // app/lib/openmeteo/hooks.ts
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiUrl } from '../net/apiBase';
@@ -83,10 +84,7 @@ function isOpts(arg: OpenMeteoForecastArg): arg is OpenMeteoForecastOpts {
   return typeof arg === 'object' && arg != null;
 }
 
-function safeNum(v: any): number | null {
-  const n = typeof v === 'string' ? Number(v) : v;
-  return typeof n === 'number' && Number.isFinite(n) ? n : null;
-}
+function safeNum(v: unknown): number | null { return finiteNumber(v); }
 
 function safeStr(v: any): string | null {
   return typeof v === 'string' && v.trim() ? v.trim() : null;

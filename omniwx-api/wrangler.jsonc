@@ -26,6 +26,14 @@
 				"limit": 60,
 				"period": 60
 			}
+		},
+		{
+			"name": "MARINE_FORECAST_LIMITER",
+			"namespace_id": "2026111303",
+			"simple": {
+				"limit": 30,
+				"period": 60
+			}
 		}
 	],
 	"workers_dev": true,
@@ -44,6 +52,10 @@
 		}
 	],
 	"vars": {
+		"OPEN_METEO_MODE": "commercial",
+		"OPEN_METEO_PLAN": "professional",
+		"OPEN_METEO_CACHE_NAMESPACE": "phase2d2-dev",
+		"MARINE_FORECAST_PROVIDER": "open-meteo",
 		"RADAR_MANIFEST_INGEST_ENABLED": "1",
 		"RADAR_MANIFEST_INGEST_MAX_FRAMES": "60",
 		"RADAR_MANIFEST_INGEST_INCLUDE_NOWCAST": "0",
@@ -87,6 +99,14 @@
 						"limit": 60,
 						"period": 60
 					}
+				},
+				{
+					"name": "MARINE_FORECAST_LIMITER",
+					"namespace_id": "2026111304",
+					"simple": {
+						"limit": 30,
+						"period": 60
+					}
 				}
 			],
 			"d1_databases": [
@@ -103,6 +123,10 @@
 				}
 			],
 			"vars": {
+				"OPEN_METEO_MODE": "disabled",
+				"OPEN_METEO_PLAN": "",
+				"OPEN_METEO_CACHE_NAMESPACE": "phase2d2-prod-disabled",
+				"MARINE_FORECAST_PROVIDER": "",
 				"RADAR_MANIFEST_INGEST_ENABLED": "1",
 				"RADAR_MANIFEST_INGEST_MAX_FRAMES": "60",
 				"RADAR_MANIFEST_INGEST_INCLUDE_NOWCAST": "0",

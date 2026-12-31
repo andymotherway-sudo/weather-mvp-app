@@ -6,11 +6,13 @@ export async function fetchWithTimeout(
   const timeout = new AbortController();
   const t = setTimeout(() => timeout.abort(), ms);
 
-  // If caller provided a signal, abort timeout when caller aborts, and abort caller when timeout aborts.
+  // Forward cancellation without changing the caller's controller. An abort
+  // fired before listener registration must also cancel the fallback signal.
   const caller = init?.signal;
 
   const onCallerAbort = () => timeout.abort();
   if (caller) caller.addEventListener('abort', onCallerAbort, { once: true });
+  if (caller?.aborted) timeout.abort();
 
   try {
     // Prefer AbortSignal.any if available (RN Hermes usually has it nowadays, but not guaranteed)

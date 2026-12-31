@@ -5,8 +5,9 @@ import { fetchWithTimeout } from '../net/fetchWithTimeout';
 import type { LocationAstroForecast } from './locationAstro';
 import { toLocalLabel } from './locationAstro';
 import { selectSkyScoreCloudHour } from './skyScore';
+import { astroForecastIsCurrent } from './freshness';
 
-const KEY_PREFIX = 'omniwx:skyScore:v1';
+const KEY_PREFIX = 'omniwx:skyScore:v2';
 
 function keyFor(lat: number, lon: number) {
   return `${KEY_PREFIX}:${lat.toFixed(3)},${lon.toFixed(3)}`;
@@ -55,7 +56,8 @@ export async function primeSkyScoreCache(lat: number, lon: number) {
     );
     if (!res.ok) return null;
     const data = await res.json();
-    await AsyncStorage.setItem(keyFor(lat, lon), JSON.stringify({ savedAt: Date.now(), data }));
+    if (!astroForecastIsCurrent(data?.fetchedAt)) return null;
+    await AsyncStorage.setItem(keyFor(lat, lon), JSON.stringify({ savedAt: Date.parse(data.fetchedAt), data }));
     return data;
   } catch {
     return null;
@@ -64,6 +66,7 @@ export async function primeSkyScoreCache(lat: number, lon: number) {
 
 export async function writeSkyScoreWidgetCache(forecast: LocationAstroForecast) {
   if (!isFiniteCoord(forecast.lat) || !isFiniteCoord(forecast.lon)) return;
+  if (!astroForecastIsCurrent(forecast.generatedAt)) return;
 
   const hour = bestCloudHour(forecast);
   const widget = {
@@ -75,11 +78,11 @@ export async function writeSkyScoreWidgetCache(forecast: LocationAstroForecast) 
     cloudMid: pct(hour?.cloudMid),
     cloudHigh: pct(hour?.cloudHigh),
     clouds: `Low ${pct(hour?.cloudLow)} / Mid ${pct(hour?.cloudMid)} / High ${pct(hour?.cloudHigh)}`,
-    footer: `Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
+    footer: `Updated ${new Date(forecast.generatedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
   };
 
   await AsyncStorage.setItem(
     keyFor(forecast.lat, forecast.lon),
-    JSON.stringify({ savedAt: Date.now(), widget })
+    JSON.stringify({ savedAt: Date.parse(forecast.generatedAt), widget })
   );
 }

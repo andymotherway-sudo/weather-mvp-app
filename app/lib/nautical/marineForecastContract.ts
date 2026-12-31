@@ -47,6 +47,8 @@ export type MarineForecastContract = {
   availability: MarineDataAvailability;
   requestedPoint: { lat: number; lon: number };
   gridPoint: { lat: number; lon: number } | null;
+  /** Marine and atmospheric model grids remain distinct after the UTC join. */
+  sourceGrids?: Record<string, { endpoint: string; model: string; latitude: number | null; longitude: number | null; fetchedAt: string | null; sourceUpdatedAt: string | null }>;
   timezone: string | null;
   generatedAt: string;
   fetchedAt: string;

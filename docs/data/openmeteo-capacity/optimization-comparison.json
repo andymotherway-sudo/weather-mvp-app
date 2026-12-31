@@ -1,0 +1,1460 @@
+[
+  {
+    "profile": "light",
+    "mau": 100,
+    "before": 328.56717857142854,
+    "after": 293.35467857142856,
+    "quotaPercent": 0.0058670935714285714,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 130.49999999999997,
+        "after": 130.49999999999997
+      },
+      "astronomy": {
+        "before": 7.199999999999999,
+        "after": 7.199999999999999
+      },
+      "astroGrid": {
+        "before": 28.799999999999994,
+        "after": 14.399999999999997
+      },
+      "marine": {
+        "before": 3.3749999999999987,
+        "after": 3.3749999999999987
+      },
+      "historical": {
+        "before": 3.519642857142856,
+        "after": 3.519642857142856
+      },
+      "widget": {
+        "before": 18.899999999999995,
+        "after": 18.899999999999995
+      },
+      "airQuality": {
+        "before": 2.2499999999999996,
+        "after": 2.2499999999999996
+      },
+      "savedLocations": {
+        "before": 13.499999999999996,
+        "after": 13.499999999999996
+      },
+      "windGrid": {
+        "before": 33.74999999999999,
+        "after": 33.74999999999999
+      },
+      "extremes": {
+        "before": 83.24999999999999,
+        "after": 62.43749999999998
+      },
+      "archiveNormals": {
+        "before": 3.522535714285713,
+        "after": 3.522535714285713
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 500,
+    "before": 1642.8358928571427,
+    "after": 1466.7733928571424,
+    "quotaPercent": 0.02933546785714285,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 652.4999999999998,
+        "after": 652.4999999999998
+      },
+      "astronomy": {
+        "before": 35.99999999999999,
+        "after": 35.99999999999999
+      },
+      "astroGrid": {
+        "before": 143.99999999999997,
+        "after": 71.99999999999999
+      },
+      "marine": {
+        "before": 16.874999999999996,
+        "after": 16.874999999999996
+      },
+      "historical": {
+        "before": 17.59821428571428,
+        "after": 17.59821428571428
+      },
+      "widget": {
+        "before": 94.49999999999997,
+        "after": 94.49999999999997
+      },
+      "airQuality": {
+        "before": 11.249999999999996,
+        "after": 11.249999999999996
+      },
+      "savedLocations": {
+        "before": 67.49999999999997,
+        "after": 67.49999999999997
+      },
+      "windGrid": {
+        "before": 168.74999999999997,
+        "after": 168.74999999999997
+      },
+      "extremes": {
+        "before": 416.2499999999999,
+        "after": 312.1874999999999
+      },
+      "archiveNormals": {
+        "before": 17.612678571428567,
+        "after": 17.612678571428567
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 1000,
+    "before": 3285.6717857142853,
+    "after": 2933.546785714285,
+    "quotaPercent": 0.0586709357142857,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 1304.9999999999995,
+        "after": 1304.9999999999995
+      },
+      "astronomy": {
+        "before": 71.99999999999999,
+        "after": 71.99999999999999
+      },
+      "astroGrid": {
+        "before": 287.99999999999994,
+        "after": 143.99999999999997
+      },
+      "marine": {
+        "before": 33.74999999999999,
+        "after": 33.74999999999999
+      },
+      "historical": {
+        "before": 35.19642857142856,
+        "after": 35.19642857142856
+      },
+      "widget": {
+        "before": 188.99999999999994,
+        "after": 188.99999999999994
+      },
+      "airQuality": {
+        "before": 22.499999999999993,
+        "after": 22.499999999999993
+      },
+      "savedLocations": {
+        "before": 134.99999999999994,
+        "after": 134.99999999999994
+      },
+      "windGrid": {
+        "before": 337.49999999999994,
+        "after": 337.49999999999994
+      },
+      "extremes": {
+        "before": 832.4999999999998,
+        "after": 624.3749999999998
+      },
+      "archiveNormals": {
+        "before": 35.225357142857135,
+        "after": 35.225357142857135
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 5000,
+    "before": 16428.358928571426,
+    "after": 14667.733928571426,
+    "quotaPercent": 0.29335467857142855,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 6524.999999999998,
+        "after": 6524.999999999998
+      },
+      "astronomy": {
+        "before": 359.99999999999994,
+        "after": 359.99999999999994
+      },
+      "astroGrid": {
+        "before": 1439.9999999999995,
+        "after": 719.9999999999998
+      },
+      "marine": {
+        "before": 168.74999999999997,
+        "after": 168.74999999999997
+      },
+      "historical": {
+        "before": 175.9821428571428,
+        "after": 175.9821428571428
+      },
+      "widget": {
+        "before": 944.9999999999998,
+        "after": 944.9999999999998
+      },
+      "airQuality": {
+        "before": 112.49999999999997,
+        "after": 112.49999999999997
+      },
+      "savedLocations": {
+        "before": 674.9999999999998,
+        "after": 674.9999999999998
+      },
+      "windGrid": {
+        "before": 1687.4999999999995,
+        "after": 1687.4999999999995
+      },
+      "extremes": {
+        "before": 4162.499999999999,
+        "after": 3121.874999999999
+      },
+      "archiveNormals": {
+        "before": 176.1267857142857,
+        "after": 176.1267857142857
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 10000,
+    "before": 32856.71785714285,
+    "after": 29335.467857142852,
+    "quotaPercent": 0.5867093571428571,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 13049.999999999996,
+        "after": 13049.999999999996
+      },
+      "astronomy": {
+        "before": 719.9999999999999,
+        "after": 719.9999999999999
+      },
+      "astroGrid": {
+        "before": 2879.999999999999,
+        "after": 1439.9999999999995
+      },
+      "marine": {
+        "before": 337.49999999999994,
+        "after": 337.49999999999994
+      },
+      "historical": {
+        "before": 351.9642857142856,
+        "after": 351.9642857142856
+      },
+      "widget": {
+        "before": 1889.9999999999995,
+        "after": 1889.9999999999995
+      },
+      "airQuality": {
+        "before": 224.99999999999994,
+        "after": 224.99999999999994
+      },
+      "savedLocations": {
+        "before": 1349.9999999999995,
+        "after": 1349.9999999999995
+      },
+      "windGrid": {
+        "before": 3374.999999999999,
+        "after": 3374.999999999999
+      },
+      "extremes": {
+        "before": 8324.999999999998,
+        "after": 6243.749999999998
+      },
+      "archiveNormals": {
+        "before": 352.2535714285714,
+        "after": 352.2535714285714
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 20000,
+    "before": 65713.4357142857,
+    "after": 58670.935714285704,
+    "quotaPercent": 1.1734187142857142,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 26099.999999999993,
+        "after": 26099.999999999993
+      },
+      "astronomy": {
+        "before": 1439.9999999999998,
+        "after": 1439.9999999999998
+      },
+      "astroGrid": {
+        "before": 5759.999999999998,
+        "after": 2879.999999999999
+      },
+      "marine": {
+        "before": 674.9999999999999,
+        "after": 674.9999999999999
+      },
+      "historical": {
+        "before": 703.9285714285712,
+        "after": 703.9285714285712
+      },
+      "widget": {
+        "before": 3779.999999999999,
+        "after": 3779.999999999999
+      },
+      "airQuality": {
+        "before": 449.9999999999999,
+        "after": 449.9999999999999
+      },
+      "savedLocations": {
+        "before": 2699.999999999999,
+        "after": 2699.999999999999
+      },
+      "windGrid": {
+        "before": 6749.999999999998,
+        "after": 6749.999999999998
+      },
+      "extremes": {
+        "before": 16649.999999999996,
+        "after": 12487.499999999996
+      },
+      "archiveNormals": {
+        "before": 704.5071428571428,
+        "after": 704.5071428571428
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 40000,
+    "before": 131426.8714285714,
+    "after": 117341.87142857141,
+    "quotaPercent": 2.3468374285714284,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 52199.999999999985,
+        "after": 52199.999999999985
+      },
+      "astronomy": {
+        "before": 2879.9999999999995,
+        "after": 2879.9999999999995
+      },
+      "astroGrid": {
+        "before": 11519.999999999996,
+        "after": 5759.999999999998
+      },
+      "marine": {
+        "before": 1349.9999999999998,
+        "after": 1349.9999999999998
+      },
+      "historical": {
+        "before": 1407.8571428571424,
+        "after": 1407.8571428571424
+      },
+      "widget": {
+        "before": 7559.999999999998,
+        "after": 7559.999999999998
+      },
+      "airQuality": {
+        "before": 899.9999999999998,
+        "after": 899.9999999999998
+      },
+      "savedLocations": {
+        "before": 5399.999999999998,
+        "after": 5399.999999999998
+      },
+      "windGrid": {
+        "before": 13499.999999999996,
+        "after": 13499.999999999996
+      },
+      "extremes": {
+        "before": 33299.99999999999,
+        "after": 24974.999999999993
+      },
+      "archiveNormals": {
+        "before": 1409.0142857142855,
+        "after": 1409.0142857142855
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 50000,
+    "before": 164283.58928571426,
+    "after": 146677.33928571426,
+    "quotaPercent": 2.9335467857142854,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 65249.999999999985,
+        "after": 65249.999999999985
+      },
+      "astronomy": {
+        "before": 3599.9999999999995,
+        "after": 3599.9999999999995
+      },
+      "astroGrid": {
+        "before": 14399.999999999996,
+        "after": 7199.999999999998
+      },
+      "marine": {
+        "before": 1687.4999999999998,
+        "after": 1687.4999999999998
+      },
+      "historical": {
+        "before": 1759.8214285714282,
+        "after": 1759.8214285714282
+      },
+      "widget": {
+        "before": 9449.999999999996,
+        "after": 9449.999999999996
+      },
+      "airQuality": {
+        "before": 1124.9999999999998,
+        "after": 1124.9999999999998
+      },
+      "savedLocations": {
+        "before": 6749.999999999998,
+        "after": 6749.999999999998
+      },
+      "windGrid": {
+        "before": 16874.999999999996,
+        "after": 16874.999999999996
+      },
+      "extremes": {
+        "before": 41624.999999999985,
+        "after": 31218.749999999985
+      },
+      "archiveNormals": {
+        "before": 1761.2678571428564,
+        "after": 1761.2678571428564
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "mau": 100000,
+    "before": 328567.1785714285,
+    "after": 293354.6785714285,
+    "quotaPercent": 5.867093571428571,
+    "quotaMauCeiling": 1704421,
+    "categories": {
+      "forecast": {
+        "before": 130499.99999999997,
+        "after": 130499.99999999997
+      },
+      "astronomy": {
+        "before": 7199.999999999999,
+        "after": 7199.999999999999
+      },
+      "astroGrid": {
+        "before": 28799.999999999993,
+        "after": 14399.999999999996
+      },
+      "marine": {
+        "before": 3374.9999999999995,
+        "after": 3374.9999999999995
+      },
+      "historical": {
+        "before": 3519.6428571428564,
+        "after": 3519.6428571428564
+      },
+      "widget": {
+        "before": 18899.999999999993,
+        "after": 18899.999999999993
+      },
+      "airQuality": {
+        "before": 2249.9999999999995,
+        "after": 2249.9999999999995
+      },
+      "savedLocations": {
+        "before": 13499.999999999996,
+        "after": 13499.999999999996
+      },
+      "windGrid": {
+        "before": 33749.99999999999,
+        "after": 33749.99999999999
+      },
+      "extremes": {
+        "before": 83249.99999999997,
+        "after": 62437.49999999997
+      },
+      "archiveNormals": {
+        "before": 3522.535714285713,
+        "after": 3522.535714285713
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 100,
+    "before": 12491.481600000003,
+    "after": 9303.231600000001,
+    "quotaPercent": 0.186064632,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 1357.2,
+        "after": 1357.2
+      },
+      "astronomy": {
+        "before": 187.20000000000005,
+        "after": 187.20000000000005
+      },
+      "astroGrid": {
+        "before": 4212.000000000001,
+        "after": 2106.0000000000005
+      },
+      "marine": {
+        "before": 117.00000000000003,
+        "after": 117.00000000000003
+      },
+      "historical": {
+        "before": 109.81285714285714,
+        "after": 109.81285714285714
+      },
+      "widget": {
+        "before": 327.6,
+        "after": 327.6
+      },
+      "airQuality": {
+        "before": 93.60000000000002,
+        "after": 93.60000000000002
+      },
+      "savedLocations": {
+        "before": 280.8,
+        "after": 280.8
+      },
+      "windGrid": {
+        "before": 1404.0000000000005,
+        "after": 1404.0000000000005
+      },
+      "extremes": {
+        "before": 4329,
+        "after": 3246.750000000001
+      },
+      "archiveNormals": {
+        "before": 73.26874285714285,
+        "after": 73.26874285714285
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 500,
+    "before": 62457.407999999996,
+    "after": 46516.158,
+    "quotaPercent": 0.9303231600000001,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 6786,
+        "after": 6786
+      },
+      "astronomy": {
+        "before": 936.0000000000001,
+        "after": 936.0000000000001
+      },
+      "astroGrid": {
+        "before": 21060.000000000004,
+        "after": 10530.000000000002
+      },
+      "marine": {
+        "before": 585,
+        "after": 585
+      },
+      "historical": {
+        "before": 549.0642857142857,
+        "after": 549.0642857142857
+      },
+      "widget": {
+        "before": 1637.9999999999998,
+        "after": 1637.9999999999998
+      },
+      "airQuality": {
+        "before": 468.00000000000006,
+        "after": 468.00000000000006
+      },
+      "savedLocations": {
+        "before": 1404.0000000000002,
+        "after": 1404.0000000000002
+      },
+      "windGrid": {
+        "before": 7020.000000000001,
+        "after": 7020.000000000001
+      },
+      "extremes": {
+        "before": 21645.000000000004,
+        "after": 16233.750000000004
+      },
+      "archiveNormals": {
+        "before": 366.3437142857143,
+        "after": 366.3437142857143
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 1000,
+    "before": 124914.81599999999,
+    "after": 93032.316,
+    "quotaPercent": 1.8606463200000003,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 13572,
+        "after": 13572
+      },
+      "astronomy": {
+        "before": 1872.0000000000002,
+        "after": 1872.0000000000002
+      },
+      "astroGrid": {
+        "before": 42120.00000000001,
+        "after": 21060.000000000004
+      },
+      "marine": {
+        "before": 1170,
+        "after": 1170
+      },
+      "historical": {
+        "before": 1098.1285714285714,
+        "after": 1098.1285714285714
+      },
+      "widget": {
+        "before": 3275.9999999999995,
+        "after": 3275.9999999999995
+      },
+      "airQuality": {
+        "before": 936.0000000000001,
+        "after": 936.0000000000001
+      },
+      "savedLocations": {
+        "before": 2808.0000000000005,
+        "after": 2808.0000000000005
+      },
+      "windGrid": {
+        "before": 14040.000000000002,
+        "after": 14040.000000000002
+      },
+      "extremes": {
+        "before": 43290.00000000001,
+        "after": 32467.500000000007
+      },
+      "archiveNormals": {
+        "before": 732.6874285714287,
+        "after": 732.6874285714287
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 5000,
+    "before": 624574.08,
+    "after": 465161.58,
+    "quotaPercent": 9.3032316,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 67860,
+        "after": 67860
+      },
+      "astronomy": {
+        "before": 9360,
+        "after": 9360
+      },
+      "astroGrid": {
+        "before": 210600,
+        "after": 105300
+      },
+      "marine": {
+        "before": 5850,
+        "after": 5850
+      },
+      "historical": {
+        "before": 5490.642857142857,
+        "after": 5490.642857142857
+      },
+      "widget": {
+        "before": 16380,
+        "after": 16380
+      },
+      "airQuality": {
+        "before": 4680,
+        "after": 4680
+      },
+      "savedLocations": {
+        "before": 14040,
+        "after": 14040
+      },
+      "windGrid": {
+        "before": 70200,
+        "after": 70200
+      },
+      "extremes": {
+        "before": 216450.00000000003,
+        "after": 162337.50000000003
+      },
+      "archiveNormals": {
+        "before": 3663.437142857143,
+        "after": 3663.437142857143
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 10000,
+    "before": 1249148.16,
+    "after": 930323.16,
+    "quotaPercent": 18.6064632,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 135720,
+        "after": 135720
+      },
+      "astronomy": {
+        "before": 18720,
+        "after": 18720
+      },
+      "astroGrid": {
+        "before": 421200,
+        "after": 210600
+      },
+      "marine": {
+        "before": 11700,
+        "after": 11700
+      },
+      "historical": {
+        "before": 10981.285714285714,
+        "after": 10981.285714285714
+      },
+      "widget": {
+        "before": 32760,
+        "after": 32760
+      },
+      "airQuality": {
+        "before": 9360,
+        "after": 9360
+      },
+      "savedLocations": {
+        "before": 28080,
+        "after": 28080
+      },
+      "windGrid": {
+        "before": 140400,
+        "after": 140400
+      },
+      "extremes": {
+        "before": 432900.00000000006,
+        "after": 324675.00000000006
+      },
+      "archiveNormals": {
+        "before": 7326.874285714286,
+        "after": 7326.874285714286
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 20000,
+    "before": 2498296.32,
+    "after": 1860646.32,
+    "quotaPercent": 37.2129264,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 271440,
+        "after": 271440
+      },
+      "astronomy": {
+        "before": 37440,
+        "after": 37440
+      },
+      "astroGrid": {
+        "before": 842400,
+        "after": 421200
+      },
+      "marine": {
+        "before": 23400,
+        "after": 23400
+      },
+      "historical": {
+        "before": 21962.571428571428,
+        "after": 21962.571428571428
+      },
+      "widget": {
+        "before": 65520,
+        "after": 65520
+      },
+      "airQuality": {
+        "before": 18720,
+        "after": 18720
+      },
+      "savedLocations": {
+        "before": 56160,
+        "after": 56160
+      },
+      "windGrid": {
+        "before": 280800,
+        "after": 280800
+      },
+      "extremes": {
+        "before": 865800.0000000001,
+        "after": 649350.0000000001
+      },
+      "archiveNormals": {
+        "before": 14653.748571428572,
+        "after": 14653.748571428572
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 40000,
+    "before": 4996592.64,
+    "after": 3721292.64,
+    "quotaPercent": 74.4258528,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 542880,
+        "after": 542880
+      },
+      "astronomy": {
+        "before": 74880,
+        "after": 74880
+      },
+      "astroGrid": {
+        "before": 1684800,
+        "after": 842400
+      },
+      "marine": {
+        "before": 46800,
+        "after": 46800
+      },
+      "historical": {
+        "before": 43925.142857142855,
+        "after": 43925.142857142855
+      },
+      "widget": {
+        "before": 131040,
+        "after": 131040
+      },
+      "airQuality": {
+        "before": 37440,
+        "after": 37440
+      },
+      "savedLocations": {
+        "before": 112320,
+        "after": 112320
+      },
+      "windGrid": {
+        "before": 561600,
+        "after": 561600
+      },
+      "extremes": {
+        "before": 1731600.0000000002,
+        "after": 1298700.0000000002
+      },
+      "archiveNormals": {
+        "before": 29307.497142857144,
+        "after": 29307.497142857144
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 50000,
+    "before": 6245740.800000001,
+    "after": 4651615.800000001,
+    "quotaPercent": 93.03231600000001,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 678600,
+        "after": 678600
+      },
+      "astronomy": {
+        "before": 93600,
+        "after": 93600
+      },
+      "astroGrid": {
+        "before": 2106000,
+        "after": 1053000
+      },
+      "marine": {
+        "before": 58500,
+        "after": 58500
+      },
+      "historical": {
+        "before": 54906.428571428565,
+        "after": 54906.428571428565
+      },
+      "widget": {
+        "before": 163800,
+        "after": 163800
+      },
+      "airQuality": {
+        "before": 46800,
+        "after": 46800
+      },
+      "savedLocations": {
+        "before": 140400,
+        "after": 140400
+      },
+      "windGrid": {
+        "before": 702000,
+        "after": 702000
+      },
+      "extremes": {
+        "before": 2164500,
+        "after": 1623375
+      },
+      "archiveNormals": {
+        "before": 36634.37142857143,
+        "after": 36634.37142857143
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "mau": 100000,
+    "before": 12491481.600000001,
+    "after": 9303231.600000001,
+    "quotaPercent": 186.06463200000002,
+    "quotaMauCeiling": 53744,
+    "categories": {
+      "forecast": {
+        "before": 1357200,
+        "after": 1357200
+      },
+      "astronomy": {
+        "before": 187200,
+        "after": 187200
+      },
+      "astroGrid": {
+        "before": 4212000,
+        "after": 2106000
+      },
+      "marine": {
+        "before": 117000,
+        "after": 117000
+      },
+      "historical": {
+        "before": 109812.85714285713,
+        "after": 109812.85714285713
+      },
+      "widget": {
+        "before": 327600,
+        "after": 327600
+      },
+      "airQuality": {
+        "before": 93600,
+        "after": 93600
+      },
+      "savedLocations": {
+        "before": 280800,
+        "after": 280800
+      },
+      "windGrid": {
+        "before": 1404000,
+        "after": 1404000
+      },
+      "extremes": {
+        "before": 4329000,
+        "after": 3246750
+      },
+      "archiveNormals": {
+        "before": 73268.74285714286,
+        "after": 73268.74285714286
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 100,
+    "before": 703886.1599999999,
+    "after": 418496.16,
+    "quotaPercent": 8.3699232,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 14616,
+        "after": 14616
+      },
+      "astronomy": {
+        "before": 2688.0000000000005,
+        "after": 2688.0000000000005
+      },
+      "astroGrid": {
+        "before": 524160,
+        "after": 262080
+      },
+      "marine": {
+        "before": 2100,
+        "after": 2100
+      },
+      "historical": {
+        "before": 2628,
+        "after": 2628
+      },
+      "widget": {
+        "before": 4703.999999999999,
+        "after": 4703.999999999999
+      },
+      "airQuality": {
+        "before": 1680,
+        "after": 1680
+      },
+      "savedLocations": {
+        "before": 5040,
+        "after": 5040
+      },
+      "windGrid": {
+        "before": 50400,
+        "after": 50400
+      },
+      "extremes": {
+        "before": 93240.00000000001,
+        "after": 69930.00000000001
+      },
+      "archiveNormals": {
+        "before": 2630.1599999999994,
+        "after": 2630.1599999999994
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 500,
+    "before": 3519430.8,
+    "after": 2092480.8,
+    "quotaPercent": 41.849616,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 73080,
+        "after": 73080
+      },
+      "astronomy": {
+        "before": 13440,
+        "after": 13440
+      },
+      "astroGrid": {
+        "before": 2620800,
+        "after": 1310400
+      },
+      "marine": {
+        "before": 10500,
+        "after": 10500
+      },
+      "historical": {
+        "before": 13140,
+        "after": 13140
+      },
+      "widget": {
+        "before": 23520,
+        "after": 23520
+      },
+      "airQuality": {
+        "before": 8400,
+        "after": 8400
+      },
+      "savedLocations": {
+        "before": 25200,
+        "after": 25200
+      },
+      "windGrid": {
+        "before": 252000,
+        "after": 252000
+      },
+      "extremes": {
+        "before": 466199.99999999994,
+        "after": 349649.99999999994
+      },
+      "archiveNormals": {
+        "before": 13150.8,
+        "after": 13150.8
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 1000,
+    "before": 7038861.6,
+    "after": 4184961.6,
+    "quotaPercent": 83.699232,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 146160,
+        "after": 146160
+      },
+      "astronomy": {
+        "before": 26880,
+        "after": 26880
+      },
+      "astroGrid": {
+        "before": 5241600,
+        "after": 2620800
+      },
+      "marine": {
+        "before": 21000,
+        "after": 21000
+      },
+      "historical": {
+        "before": 26280,
+        "after": 26280
+      },
+      "widget": {
+        "before": 47040,
+        "after": 47040
+      },
+      "airQuality": {
+        "before": 16800,
+        "after": 16800
+      },
+      "savedLocations": {
+        "before": 50400,
+        "after": 50400
+      },
+      "windGrid": {
+        "before": 504000,
+        "after": 504000
+      },
+      "extremes": {
+        "before": 932399.9999999999,
+        "after": 699299.9999999999
+      },
+      "archiveNormals": {
+        "before": 26301.6,
+        "after": 26301.6
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 5000,
+    "before": 35194308,
+    "after": 20924808,
+    "quotaPercent": 418.49616000000003,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 730800,
+        "after": 730800
+      },
+      "astronomy": {
+        "before": 134400,
+        "after": 134400
+      },
+      "astroGrid": {
+        "before": 26208000,
+        "after": 13104000
+      },
+      "marine": {
+        "before": 105000,
+        "after": 105000
+      },
+      "historical": {
+        "before": 131400,
+        "after": 131400
+      },
+      "widget": {
+        "before": 235199.99999999997,
+        "after": 235199.99999999997
+      },
+      "airQuality": {
+        "before": 84000,
+        "after": 84000
+      },
+      "savedLocations": {
+        "before": 252000,
+        "after": 252000
+      },
+      "windGrid": {
+        "before": 2520000,
+        "after": 2520000
+      },
+      "extremes": {
+        "before": 4662000,
+        "after": 3496500
+      },
+      "archiveNormals": {
+        "before": 131507.99999999997,
+        "after": 131507.99999999997
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 10000,
+    "before": 70388616,
+    "after": 41849616,
+    "quotaPercent": 836.9923200000001,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 1461600,
+        "after": 1461600
+      },
+      "astronomy": {
+        "before": 268800,
+        "after": 268800
+      },
+      "astroGrid": {
+        "before": 52416000,
+        "after": 26208000
+      },
+      "marine": {
+        "before": 210000,
+        "after": 210000
+      },
+      "historical": {
+        "before": 262800,
+        "after": 262800
+      },
+      "widget": {
+        "before": 470399.99999999994,
+        "after": 470399.99999999994
+      },
+      "airQuality": {
+        "before": 168000,
+        "after": 168000
+      },
+      "savedLocations": {
+        "before": 504000,
+        "after": 504000
+      },
+      "windGrid": {
+        "before": 5040000,
+        "after": 5040000
+      },
+      "extremes": {
+        "before": 9324000,
+        "after": 6993000
+      },
+      "archiveNormals": {
+        "before": 263015.99999999994,
+        "after": 263015.99999999994
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 20000,
+    "before": 140777232,
+    "after": 83699232,
+    "quotaPercent": 1673.9846400000001,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 2923200,
+        "after": 2923200
+      },
+      "astronomy": {
+        "before": 537600,
+        "after": 537600
+      },
+      "astroGrid": {
+        "before": 104832000,
+        "after": 52416000
+      },
+      "marine": {
+        "before": 420000,
+        "after": 420000
+      },
+      "historical": {
+        "before": 525600,
+        "after": 525600
+      },
+      "widget": {
+        "before": 940799.9999999999,
+        "after": 940799.9999999999
+      },
+      "airQuality": {
+        "before": 336000,
+        "after": 336000
+      },
+      "savedLocations": {
+        "before": 1008000,
+        "after": 1008000
+      },
+      "windGrid": {
+        "before": 10080000,
+        "after": 10080000
+      },
+      "extremes": {
+        "before": 18648000,
+        "after": 13986000
+      },
+      "archiveNormals": {
+        "before": 526031.9999999999,
+        "after": 526031.9999999999
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 40000,
+    "before": 281554464,
+    "after": 167398464,
+    "quotaPercent": 3347.9692800000003,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 5846400,
+        "after": 5846400
+      },
+      "astronomy": {
+        "before": 1075200,
+        "after": 1075200
+      },
+      "astroGrid": {
+        "before": 209664000,
+        "after": 104832000
+      },
+      "marine": {
+        "before": 840000,
+        "after": 840000
+      },
+      "historical": {
+        "before": 1051200,
+        "after": 1051200
+      },
+      "widget": {
+        "before": 1881599.9999999998,
+        "after": 1881599.9999999998
+      },
+      "airQuality": {
+        "before": 672000,
+        "after": 672000
+      },
+      "savedLocations": {
+        "before": 2016000,
+        "after": 2016000
+      },
+      "windGrid": {
+        "before": 20160000,
+        "after": 20160000
+      },
+      "extremes": {
+        "before": 37296000,
+        "after": 27972000
+      },
+      "archiveNormals": {
+        "before": 1052063.9999999998,
+        "after": 1052063.9999999998
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 50000,
+    "before": 351943080,
+    "after": 209248080,
+    "quotaPercent": 4184.9616,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 7308000,
+        "after": 7308000
+      },
+      "astronomy": {
+        "before": 1344000,
+        "after": 1344000
+      },
+      "astroGrid": {
+        "before": 262080000,
+        "after": 131040000
+      },
+      "marine": {
+        "before": 1050000,
+        "after": 1050000
+      },
+      "historical": {
+        "before": 1314000,
+        "after": 1314000
+      },
+      "widget": {
+        "before": 2352000,
+        "after": 2352000
+      },
+      "airQuality": {
+        "before": 840000,
+        "after": 840000
+      },
+      "savedLocations": {
+        "before": 2520000,
+        "after": 2520000
+      },
+      "windGrid": {
+        "before": 25200000,
+        "after": 25200000
+      },
+      "extremes": {
+        "before": 46620000,
+        "after": 34965000
+      },
+      "archiveNormals": {
+        "before": 1315080,
+        "after": 1315080
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "mau": 100000,
+    "before": 703886160,
+    "after": 418496160,
+    "quotaPercent": 8369.9232,
+    "quotaMauCeiling": 1194,
+    "categories": {
+      "forecast": {
+        "before": 14616000,
+        "after": 14616000
+      },
+      "astronomy": {
+        "before": 2688000,
+        "after": 2688000
+      },
+      "astroGrid": {
+        "before": 524160000,
+        "after": 262080000
+      },
+      "marine": {
+        "before": 2100000,
+        "after": 2100000
+      },
+      "historical": {
+        "before": 2628000,
+        "after": 2628000
+      },
+      "widget": {
+        "before": 4704000,
+        "after": 4704000
+      },
+      "airQuality": {
+        "before": 1680000,
+        "after": 1680000
+      },
+      "savedLocations": {
+        "before": 5040000,
+        "after": 5040000
+      },
+      "windGrid": {
+        "before": 50400000,
+        "after": 50400000
+      },
+      "extremes": {
+        "before": 93240000,
+        "after": 69930000
+      },
+      "archiveNormals": {
+        "before": 2630160,
+        "after": 2630160
+      }
+    }
+  }
+]

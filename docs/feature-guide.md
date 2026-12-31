@@ -11,6 +11,16 @@ Weather is informational. Aviation and marine features supplement, but do not
 replace, official briefings, navigation tools, warnings, or local expertise.
 Every observation, forecast, and derived score can be delayed or unavailable.
 
+## Scientific recommendation integrity — Phase 1 source implementation
+
+Scores use explicit 0–100 domains; 1 means one point, and legitimate zero remains zero. Missing or invalid essential inputs produce an unavailable assessment, not favorable weather. Sky Score requires cloud context (valid total cover or all three layers), visibility, humidity, sustained wind, gusts and precipitation context (amount or weather code). Surface stability remains a proxy, not measured astronomical seeing. Optional site/aerosol/moon assumptions remain limitations of the existing methodology.
+
+Activity cards use the same hourly calculation on both faces. Every participating weather factor must be available for a numeric rating; AQ is matched to the forecast hour/day. Flying and boating direct users to specialist guidance instead of issuing generic suitability verdicts. Available underlying forecasts remain visible.
+
+Aurora screens show dated geomagnetic, location, darkness and cloud factors, with NOAA OVATION context where available. They do not calculate local viewing percentages from Kp or multiply OVATION by Sky Score. Offset-free weather hours are matched in the observing site's zone. NWS forecasts are request/location-bound; unavailable or stale responses do not reuse another place's forecast. Official wording and measured zero wind are retained.
+
+Unsupported main-map astronomy estimates and Android Auto placeholder scores/windows are withheld. Sky Score widget caches distinguish unavailable from zero. The corrected Worker and app must be released together after separate deployment/release authorization; source implementation is not production or device acceptance.
+
 ## Everyday Weather
 
 ### Land

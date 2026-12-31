@@ -498,7 +498,7 @@ const hasNormals = chartNormals.length > 0;
         cloudMin: safeFiniteNumber(dayCtx.data?.cloudMinPct),
         cloudMax: safeFiniteNumber(dayCtx.data?.cloudMaxPct),
         windMax: safeFiniteNumber(dayCtx.data?.windMaxMph),
-        footer: 'Observed: Open-Meteo Archive • Normals: climate station data',
+        footer: 'Reanalysis: Open-Meteo Archive • Normals: climate station data',
       };
     }
 
@@ -579,7 +579,7 @@ const hasNormals = chartNormals.length > 0;
   const dayModeLabel = useMemo(() => {
     switch (mode) {
       case 'observed':
-        return 'Observed day';
+        return 'Reanalysis day';
       case 'forecast':
         return 'Forecast day';
       case 'normals':

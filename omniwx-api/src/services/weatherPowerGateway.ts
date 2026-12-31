@@ -1,4 +1,5 @@
 import { retryAfterSeconds, type WeatherPowerGatewayEnv } from './weatherPowerGatewayClient';
+import { weatherPowerDimensions } from './weatherPowerMetrics';
 
 // Pacing applies only to cold upstream work, never to cache hits or users.
 // These defaults require staging validation; they are not a provider allowance.
@@ -13,7 +14,7 @@ function configuredLimit(value: string | undefined, fallback: number, maximum: n
   // A malformed override must not disable protection.
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= maximum ? parsed : 1;
 }
-type Cached = { body: ArrayBuffer; mime: string; expires: number };
+type Cached = { body: ArrayBuffer; mime: string; expires: number; touched: number };
 const errorResponse = (status: number, seconds: number, reason: string) => new Response(JSON.stringify({ ok: false, error: reason }), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'Retry-After': String(Math.max(1, Math.ceil(seconds))) },
 });
@@ -36,6 +37,10 @@ export function allowedWeatherPowerTarget(raw: string): URL | null {
 export class WeatherPowerGateway {
   private sql: SqlStorage;
   private pending = new Map<string, Promise<Response>>();
+  // Bounded, process-lifetime aggregates: diagnostic reads never expose tile
+  // keys, sites, coordinates or credentials, and do not add SQL writes per hit.
+  private diagnostics = { since: Date.now(), requests: 0, completed: 0, durationMs: 0, maxDurationMs: 0, cacheFailures: 0 };
+  private dimensions: Record<string, number> = {};
   // Injectable only in local tests; callers cannot supply a fetch implementation.
   fetchProvider: typeof fetch = (input, init) => fetch(input, init);
   constructor(private ctx: DurableObjectState, private env: WeatherPowerGatewayEnv) {
@@ -61,9 +66,12 @@ export class WeatherPowerGateway {
   private set(key: string, value: number) { this.sql.exec('INSERT OR REPLACE INTO control VALUES (?,?)', key, value); }
   private count(name: string) { this.set('metric:'+name, this.value('metric:'+name)+1); }
   private cached(key: string, now: number) {
-    const row=this.sql.exec<Cached>('SELECT body,mime,expires FROM responses WHERE key=? AND expires>?', key, now).toArray()[0];
+    const row=this.sql.exec<Cached>('SELECT body,mime,expires,touched FROM responses WHERE key=? AND expires>?', key, now).toArray()[0];
     if (!row) return null;
-    this.sql.exec('UPDATE responses SET touched=? WHERE key=?',now,key); this.count('shared-hit');
+    // Repeated playback must not rewrite the BLOB row and LRU index every hit.
+    // One-minute LRU precision affects eviction order, never content expiry.
+    if (now - row.touched >= 60_000) this.sql.exec('UPDATE responses SET touched=? WHERE key=?',now,key);
+    this.count('shared-hit');
     return new Response(row.body,{headers:{'Content-Type':row.mime,'x-omni-provider-cache':'shared-hit'}});
   }
   private put(key: string, body: ArrayBuffer, mime: string, ttl: number) {
@@ -98,15 +106,36 @@ export class WeatherPowerGateway {
     this.count('budget-rejected');return errorResponse(429,2,'weatherpower-busy');
   }
   async fetch(request: Request): Promise<Response> {
+    const measured = request.method === 'POST' && new URL(request.url).pathname === '/fetch';
+    const started = Date.now();
+    if (measured) this.diagnostics.requests++;
+    try { return await this.handle(request); }
+    catch {
+      // Storage/control failures must fail closed, not bypass provider pacing.
+      // Do not log exception text, which can contain SQL bindings or URLs.
+      this.diagnostics.cacheFailures++;
+      return errorResponse(503,15,'weatherpower-gateway-unavailable');
+    } finally {
+      if (measured) {
+        const elapsed = Date.now() - started;
+        this.diagnostics.completed++;
+        this.diagnostics.durationMs += elapsed;
+        this.diagnostics.maxDurationMs = Math.max(this.diagnostics.maxDurationMs, elapsed);
+      }
+    }
+  }
+  private async handle(request: Request): Promise<Response> {
     if(request.method==='GET' && new URL(request.url).pathname==='/stats') {
       const cache=this.sql.exec<{bytes:number;entries:number}>('SELECT COALESCE(SUM(bytes),0) AS bytes,COUNT(*) AS entries FROM responses WHERE expires>?',Date.now()).one();
       const counters=Object.fromEntries(this.sql.exec<{key:string;value:number}>("SELECT key,value FROM control WHERE key LIKE 'metric:%'").toArray().map(row=>[row.key.slice(7),row.value]));
-      return Response.json({cache,counters,pending:this.pending.size,cooldownSeconds:Math.ceil(this.cooldown(Date.now())/1000),concurrentLimit:configuredLimit(this.env.WEATHERPOWER_MAX_CONCURRENT,WEATHERPOWER_BUDGET.concurrent,64),httpHopsPerSecond:configuredLimit(this.env.WEATHERPOWER_REQUESTS_PER_SECOND,WEATHERPOWER_BUDGET.perSecond,128)}, {headers:{'cache-control':'no-store'}});
+      return Response.json({cache,counters,processDiagnostics:{...this.diagnostics, dimensions:this.dimensions},pending:this.pending.size,cooldownSeconds:Math.ceil(this.cooldown(Date.now())/1000),concurrentLimit:configuredLimit(this.env.WEATHERPOWER_MAX_CONCURRENT,WEATHERPOWER_BUDGET.concurrent,64),httpHopsPerSecond:configuredLimit(this.env.WEATHERPOWER_REQUESTS_PER_SECOND,WEATHERPOWER_BUDGET.perSecond,128)}, {headers:{'cache-control':'no-store'}});
     }
     if(request.method!=='POST' || new URL(request.url).pathname!=='/fetch') return errorResponse(404,60,'not-found');
     let raw: unknown; try {const text=await request.text();if(text.length>2200)return errorResponse(400,60,'invalid-target');raw=JSON.parse(text).url;} catch{return errorResponse(400,60,'invalid-target');}
     const target=typeof raw==='string'?allowedWeatherPowerTarget(raw):null;
     if(!target) return errorResponse(400,60,'invalid-target');
+    const dimension=Object.values(weatherPowerDimensions(target)).join(':');
+    this.dimensions[dimension]=(this.dimensions[dimension] ?? 0)+1;
     const key=target.href;
     const cached=this.cached(key,Date.now());if(cached)return cached;
     const failure=this.sql.exec<{status:number;expires:number}>('SELECT status,expires FROM failures WHERE key=? AND expires>?',key,Date.now()).toArray()[0];
@@ -183,7 +212,7 @@ export class WeatherPowerGateway {
       return errorResponse(503,15,'weatherpower-unavailable');
     } finally {
       clearTimeout(timer);this.sql.exec('DELETE FROM leases WHERE key=?',key);
-      console.info(JSON.stringify({event:'weatherpower-gateway',family,kind,status,bytes,durationMs:Date.now()-started}));
+      console.info(JSON.stringify({event:'weatherpower-gateway',family,...weatherPowerDimensions(original),status,bytes,durationMs:Date.now()-started}));
     }
   }
 }

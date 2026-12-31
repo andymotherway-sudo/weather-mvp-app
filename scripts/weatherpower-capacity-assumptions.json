@@ -1,0 +1,36 @@
+{
+  "description": "Editable planning assumptions, not production measurements. USD, 30-day month; radar only.",
+  "mau": [100, 500, 1000, 5000, 10000, 50000, 100000],
+  "days": 30,
+  "tileBytes": 50000,
+  "historyBytes": 12000,
+  "workerCpuMs": 5,
+  "hopsPerColdResource": 2,
+  "coldResourceLatencySeconds": 1,
+  "gatewayConcurrent": 8,
+  "gatewayHopsPerSecond": 16,
+  "gatewayCacheBytes": 536870912,
+  "gatewayCacheRows": 20000,
+  "gatewayReadRowsPerRequest": 30,
+  "gatewayWriteRowsPerHit": 3,
+  "gatewayWriteRowsPerMiss": 40,
+  "gatewayGbSecondsMonthlyUpperBound": 331776,
+  "gatewayStoredGb": 0.6,
+  "price": {
+    "baseUsd": 5, "workerIncluded": 10000000, "workerPerMillion": 0.3,
+    "cpuMsIncluded": 30000000, "cpuPerMillionMs": 0.02,
+    "doIncluded": 1000000, "doPerMillion": 0.15,
+    "doGbSecondsIncluded": 400000, "doPerMillionGbSeconds": 12.5,
+    "readRowsIncluded": 25000000000, "readPerMillion": 0.001,
+    "writeRowsIncluded": 50000000, "writePerMillion": 1,
+    "storageGbIncluded": 5, "storagePerGb": 0.2
+  },
+  "subscriptionUsd": 5.99,
+  "marketplaceFraction": 0.15,
+  "conversions": [0.02, 0.05, 0.1, 0.15],
+  "profiles": {
+    "conservative": { "dauMau": 0.15, "sessionsPerDau": 1, "tilesPerSession": 120, "deviceHit": 0.6, "edgeHit": 0.9, "sharedHit": 0.95, "historyRequestsPerSession": 2, "historyEdgeHit": 0.9, "historySharedHit": 0.9, "peakConcurrentDau": 0.05, "burstFraction": 0.1, "burstSeconds": 600 },
+    "expected": { "dauMau": 0.3, "sessionsPerDau": 2, "tilesPerSession": 480, "deviceHit": 0.65, "edgeHit": 0.85, "sharedHit": 0.8, "historyRequestsPerSession": 6, "historyEdgeHit": 0.85, "historySharedHit": 0.8, "peakConcurrentDau": 0.1, "burstFraction": 0.2, "burstSeconds": 600 },
+    "heavy": { "dauMau": 0.5, "sessionsPerDau": 4, "tilesPerSession": 1800, "deviceHit": 0.5, "edgeHit": 0.65, "sharedHit": 0.5, "historyRequestsPerSession": 24, "historyEdgeHit": 0.7, "historySharedHit": 0.6, "peakConcurrentDau": 0.25, "burstFraction": 0.3, "burstSeconds": 600 }
+  }
+}

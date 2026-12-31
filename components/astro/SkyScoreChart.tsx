@@ -16,7 +16,8 @@ type Props = {
   title?: string;
 };
 
-function scoreColor(score: number) {
+function scoreColor(score: number | null) {
+  if (score == null) return '#94A3B8';
   if (score >= 85) return '#22C55E';
   if (score >= 70) return '#84CC16';
   if (score >= 55) return '#FACC15';
@@ -89,21 +90,12 @@ export function SkyScoreChart({
     const xFor = (i: number) =>
       padL + (hours.length <= 1 ? plotW / 2 : (i / (hours.length - 1)) * plotW);
 
-    const yFor = (score: number) => padT + (1 - score / 100) * plotH;
+    const yFor = (score: number | null) => padT + (1 - (score ?? 0) / 100) * plotH;
 
-    const linePoints = hours
-      .map((h, i) => `${xFor(i)},${yFor(h.score)}`)
-      .join(' ');
-
-    const areaPath = [
-      `M ${xFor(0)} ${padT + plotH}`,
-      ...hours.map((h, i) => `L ${xFor(i)} ${yFor(h.score)}`),
-      `L ${xFor(hours.length - 1)} ${padT + plotH}`,
-      'Z',
-    ].join(' ');
-
-    const best = [...hours].sort((a, b) => b.score - a.score)[0];
-    const bestIndex = hours.findIndex((h) => h.time === best.time);
+    const linePoints = hours.map((h, i) => h.score == null ? '' : ((i === 0 || hours[i - 1].score == null) ? 'M ' : 'L ') + xFor(i) + ' ' + yFor(h.score)).join(' ');
+    const areaPath = '';
+    const best = hours.filter(h => h.score != null).sort((a, b) => b.score! - a.score!)[0];
+    const bestIndex = hours.findIndex((h) => h.time === best?.time);
     const dayMarkers = hours
       .map((h, i) => ({
         i,
@@ -235,8 +227,8 @@ export function SkyScoreChart({
           ))}
 
           <Path d={chart.areaPath} fill="rgba(59,130,246,0.10)" />
-          <Polyline
-            points={chart.linePoints}
+          <Path
+            d={chart.linePoints}
             fill="none"
             stroke="#60A5FA"
             strokeWidth={3}
@@ -245,6 +237,7 @@ export function SkyScoreChart({
           {hours.map((h, i) => {
             const x = chart.xFor(i);
             const y = chart.yFor(h.score);
+            if (h.score == null) return null;
             const isBest = i === chart.bestIndex;
             const fill = isBest ? '#FBBF24' : scoreColor(h.score);
             const opacity = hourVisualOpacity(h);
@@ -286,7 +279,7 @@ export function SkyScoreChart({
       </ScrollView>
 
       <Text style={styles.caption}>
-        Peak {chart.best.score} at {chart.best.timeLabel}
+        Peak {chart.best?.score ?? '—'} at {chart.best?.timeLabel ?? 'Unavailable'}
       </Text>
     </View>
   );

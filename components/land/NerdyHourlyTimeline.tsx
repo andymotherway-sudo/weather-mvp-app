@@ -1,3 +1,4 @@
+import { finiteNumber, score100 } from '../../shared/scientificValues';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
@@ -30,17 +31,9 @@ function clamp01(x: number) {
   return Math.max(0, Math.min(1, x));
 }
 
-function safeNum(v: any): number | null {
-  const n = typeof v === 'string' ? Number(v) : v;
-  return typeof n === 'number' && Number.isFinite(n) ? n : null;
-}
+function safeNum(v: unknown): number | null { return finiteNumber(v); }
 
-function asPct(v: any): number | null {
-  const n = safeNum(v);
-  if (n == null) return null;
-  if (n <= 1) return Math.round(n * 100);
-  return Math.round(n);
-}
+function asPct(v: unknown): number | null { return score100(v); }
 
 function round0(v: any): number | null {
   const n = safeNum(v);
@@ -144,7 +137,8 @@ function scoreFogRisk(
   windMph: number | null,
   cloudPct: number | null
 ) {
-  if (tF == null || dpF == null) return null;
+  if ([tF, dpF, windMph, cloudPct].some(v => v == null || !Number.isFinite(v))) return null;
+  if (tF == null || dpF == null || windMph == null || windMph < 0 || cloudPct == null || cloudPct < 0 || cloudPct > 100) return null;
   const spread = tF - dpF;
   let s = 0;
 

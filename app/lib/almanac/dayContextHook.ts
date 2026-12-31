@@ -1,9 +1,10 @@
 // app/lib/almanac/dayContextHook.ts
+import { apiUrl } from '../net/apiBase';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type DayContext = {
-  date: string; // YYYY-MM-DD  // Observed high/low values are normalized to Fahrenheit for almanac comparison.
+  date: string; // YYYY-MM-DD  // Reanalysis high/low values are normalized to Fahrenheit for almanac comparison.
   tempMaxF: number | null;
   tempMinF: number | null;
 
@@ -28,7 +29,7 @@ function keyFor(lat: number, lon: number, date: string) {
 }
 
 function safeNum(v: any): number | null {
-  const n = typeof v === 'string' ? Number(v) : v;
+  const n = typeof v === 'string' && v.trim() ? Number(v) : v;
   return typeof n === 'number' && Number.isFinite(n) ? n : null;
 }
 
@@ -111,19 +112,8 @@ export function useOpenMeteoDayContext({
           }
         }
 
-        // Open-Meteo archive endpoint (historical hourly)        // Include hourly temperature so observed high/low can be computed locally.
-        const hourlyVars = ['temperature_2m', 'cloudcover', 'windspeed_10m', 'wind_gusts_10m', 'precipitation'].join(
-          ','
-        );
-
-        const url =
-          `https://archive-api.open-meteo.com/v1/archive` +
-          `?latitude=${latKey}&longitude=${lonKey}` +
-          `&start_date=${date}&end_date=${date}` +
-          `&hourly=${hourlyVars}` +
-          `&temperature_unit=fahrenheit` +
-          `&wind_speed_unit=mph` +
-          `&timezone=auto`;
+        // Historical model reanalysis, not a station observation.
+        const url = apiUrl(`/api/openmeteo/day-context?lat=${latKey}&lon=${lonKey}&date=${encodeURIComponent(date)}`);
 
         const res = await fetch(url, { signal: ac.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);

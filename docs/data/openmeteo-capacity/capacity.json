@@ -1,0 +1,2864 @@
+[
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 100,
+    "dau": 15,
+    "sessionsPerDay": 15,
+    "workerMonth": 361.79999999999995,
+    "upstreamHttpDaily": 2.5379999999999994,
+    "weightedDaily": 10.952239285714285,
+    "weightedMonthly": 328.56717857142854,
+    "quotaPercent": 0.006571343571428571,
+    "quotaSupported": true,
+    "burstHttp": 0.00042299999999999993,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 45,
+    "assumedLocationEvaluationsDaily": 7.546499999999998,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 1.04,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 4.349999999999999,
+        "locationEvaluations": 1.4999999999999996
+      },
+      "astronomy": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 0.14999999999999997,
+        "weightedDaily": 0.23999999999999996,
+        "locationEvaluations": 0.14999999999999997
+      },
+      "astroGrid": {
+        "views": 0.15,
+        "worker": 0.075,
+        "upstreamHttp": 0.059999999999999984,
+        "weightedDaily": 0.9599999999999997,
+        "locationEvaluations": 0.9599999999999997
+      },
+      "marine": {
+        "views": 0.44999999999999996,
+        "worker": 0.22499999999999998,
+        "upstreamHttp": 0.08999999999999997,
+        "weightedDaily": 0.11249999999999996,
+        "locationEvaluations": 0.044999999999999984
+      },
+      "historical": {
+        "views": 0.15,
+        "worker": 0.075,
+        "upstreamHttp": 0.014999999999999996,
+        "weightedDaily": 0.11732142857142853,
+        "locationEvaluations": 0.014999999999999996
+      },
+      "widget": {
+        "views": 4.5,
+        "worker": 2.25,
+        "upstreamHttp": 0.4499999999999999,
+        "weightedDaily": 0.6299999999999998,
+        "locationEvaluations": 0.4499999999999999
+      },
+      "airQuality": {
+        "views": 0.75,
+        "worker": 0.375,
+        "upstreamHttp": 0.07499999999999998,
+        "weightedDaily": 0.07499999999999998,
+        "locationEvaluations": 0.07499999999999998
+      },
+      "savedLocations": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 0.14999999999999997,
+        "weightedDaily": 0.4499999999999999,
+        "locationEvaluations": 0.4499999999999999
+      },
+      "windGrid": {
+        "views": 0.075,
+        "worker": 0.0375,
+        "upstreamHttp": 0.007499999999999998,
+        "weightedDaily": 1.1249999999999998,
+        "locationEvaluations": 1.1249999999999998
+      },
+      "extremes": {
+        "views": 0.03,
+        "worker": 0.015,
+        "upstreamHttp": 0.03899999999999999,
+        "weightedDaily": 2.7749999999999995,
+        "locationEvaluations": 2.7749999999999995
+      },
+      "archiveNormals": {
+        "views": 0.015,
+        "worker": 0.0075,
+        "upstreamHttp": 0.0014999999999999996,
+        "weightedDaily": 0.1174178571428571,
+        "locationEvaluations": 0.0014999999999999996
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 500,
+    "dau": 75,
+    "sessionsPerDay": 75,
+    "workerMonth": 1809.0000000000002,
+    "upstreamHttpDaily": 12.689999999999998,
+    "weightedDaily": 54.761196428571424,
+    "weightedMonthly": 1642.8358928571427,
+    "quotaPercent": 0.03285671785714285,
+    "quotaSupported": true,
+    "burstHttp": 0.0021149999999999997,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 225,
+    "assumedLocationEvaluationsDaily": 37.732499999999995,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.208,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 21.749999999999993,
+        "locationEvaluations": 7.499999999999998
+      },
+      "astronomy": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 1.1999999999999997,
+        "locationEvaluations": 0.7499999999999998
+      },
+      "astroGrid": {
+        "views": 0.75,
+        "worker": 0.375,
+        "upstreamHttp": 0.29999999999999993,
+        "weightedDaily": 4.799999999999999,
+        "locationEvaluations": 4.799999999999999
+      },
+      "marine": {
+        "views": 2.25,
+        "worker": 1.125,
+        "upstreamHttp": 0.4499999999999999,
+        "weightedDaily": 0.5624999999999999,
+        "locationEvaluations": 0.22499999999999995
+      },
+      "historical": {
+        "views": 0.75,
+        "worker": 0.375,
+        "upstreamHttp": 0.07499999999999998,
+        "weightedDaily": 0.5866071428571427,
+        "locationEvaluations": 0.07499999999999998
+      },
+      "widget": {
+        "views": 22.5,
+        "worker": 11.25,
+        "upstreamHttp": 2.2499999999999996,
+        "weightedDaily": 3.149999999999999,
+        "locationEvaluations": 2.2499999999999996
+      },
+      "airQuality": {
+        "views": 3.75,
+        "worker": 1.875,
+        "upstreamHttp": 0.3749999999999999,
+        "weightedDaily": 0.3749999999999999,
+        "locationEvaluations": 0.3749999999999999
+      },
+      "savedLocations": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 2.249999999999999,
+        "locationEvaluations": 2.249999999999999
+      },
+      "windGrid": {
+        "views": 0.375,
+        "worker": 0.1875,
+        "upstreamHttp": 0.03749999999999999,
+        "weightedDaily": 5.624999999999999,
+        "locationEvaluations": 5.624999999999999
+      },
+      "extremes": {
+        "views": 0.15,
+        "worker": 0.075,
+        "upstreamHttp": 0.19499999999999995,
+        "weightedDaily": 13.874999999999996,
+        "locationEvaluations": 13.874999999999996
+      },
+      "archiveNormals": {
+        "views": 0.075,
+        "worker": 0.0375,
+        "upstreamHttp": 0.007499999999999998,
+        "weightedDaily": 0.5870892857142855,
+        "locationEvaluations": 0.007499999999999998
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 1000,
+    "dau": 150,
+    "sessionsPerDay": 150,
+    "workerMonth": 3618.0000000000005,
+    "upstreamHttpDaily": 25.379999999999995,
+    "weightedDaily": 109.52239285714285,
+    "weightedMonthly": 3285.6717857142853,
+    "quotaPercent": 0.0657134357142857,
+    "quotaSupported": true,
+    "burstHttp": 0.004229999999999999,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 450,
+    "assumedLocationEvaluationsDaily": 75.46499999999999,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.104,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 14.999999999999996,
+        "weightedDaily": 43.499999999999986,
+        "locationEvaluations": 14.999999999999996
+      },
+      "astronomy": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 2.3999999999999995,
+        "locationEvaluations": 1.4999999999999996
+      },
+      "astroGrid": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 0.5999999999999999,
+        "weightedDaily": 9.599999999999998,
+        "locationEvaluations": 9.599999999999998
+      },
+      "marine": {
+        "views": 4.5,
+        "worker": 2.25,
+        "upstreamHttp": 0.8999999999999998,
+        "weightedDaily": 1.1249999999999998,
+        "locationEvaluations": 0.4499999999999999
+      },
+      "historical": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 0.14999999999999997,
+        "weightedDaily": 1.1732142857142853,
+        "locationEvaluations": 0.14999999999999997
+      },
+      "widget": {
+        "views": 45,
+        "worker": 22.5,
+        "upstreamHttp": 4.499999999999999,
+        "weightedDaily": 6.299999999999998,
+        "locationEvaluations": 4.499999999999999
+      },
+      "airQuality": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 0.7499999999999998,
+        "locationEvaluations": 0.7499999999999998
+      },
+      "savedLocations": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 4.499999999999998,
+        "locationEvaluations": 4.499999999999998
+      },
+      "windGrid": {
+        "views": 0.75,
+        "worker": 0.375,
+        "upstreamHttp": 0.07499999999999998,
+        "weightedDaily": 11.249999999999998,
+        "locationEvaluations": 11.249999999999998
+      },
+      "extremes": {
+        "views": 0.3,
+        "worker": 0.15,
+        "upstreamHttp": 0.3899999999999999,
+        "weightedDaily": 27.749999999999993,
+        "locationEvaluations": 27.749999999999993
+      },
+      "archiveNormals": {
+        "views": 0.15,
+        "worker": 0.075,
+        "upstreamHttp": 0.014999999999999996,
+        "weightedDaily": 1.174178571428571,
+        "locationEvaluations": 0.014999999999999996
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 5000,
+    "dau": 750,
+    "sessionsPerDay": 750,
+    "workerMonth": 18090,
+    "upstreamHttpDaily": 126.89999999999999,
+    "weightedDaily": 547.6119642857142,
+    "weightedMonthly": 16428.358928571426,
+    "quotaPercent": 0.32856717857142853,
+    "quotaSupported": true,
+    "burstHttp": 0.02115,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 2250,
+    "assumedLocationEvaluationsDaily": 377.3249999999999,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.0208,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 750,
+        "worker": 375,
+        "upstreamHttp": 74.99999999999999,
+        "weightedDaily": 217.49999999999994,
+        "locationEvaluations": 74.99999999999999
+      },
+      "astronomy": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 11.999999999999998,
+        "locationEvaluations": 7.499999999999998
+      },
+      "astroGrid": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 2.999999999999999,
+        "weightedDaily": 47.999999999999986,
+        "locationEvaluations": 47.999999999999986
+      },
+      "marine": {
+        "views": 22.5,
+        "worker": 11.25,
+        "upstreamHttp": 4.499999999999999,
+        "weightedDaily": 5.624999999999999,
+        "locationEvaluations": 2.2499999999999996
+      },
+      "historical": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 5.866071428571427,
+        "locationEvaluations": 0.7499999999999998
+      },
+      "widget": {
+        "views": 225,
+        "worker": 112.5,
+        "upstreamHttp": 22.499999999999996,
+        "weightedDaily": 31.499999999999993,
+        "locationEvaluations": 22.499999999999996
+      },
+      "airQuality": {
+        "views": 37.5,
+        "worker": 18.75,
+        "upstreamHttp": 3.749999999999999,
+        "weightedDaily": 3.749999999999999,
+        "locationEvaluations": 3.749999999999999
+      },
+      "savedLocations": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 22.499999999999993,
+        "locationEvaluations": 22.499999999999993
+      },
+      "windGrid": {
+        "views": 3.75,
+        "worker": 1.875,
+        "upstreamHttp": 0.3749999999999999,
+        "weightedDaily": 56.249999999999986,
+        "locationEvaluations": 56.249999999999986
+      },
+      "extremes": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 1.9499999999999995,
+        "weightedDaily": 138.74999999999997,
+        "locationEvaluations": 138.74999999999997
+      },
+      "archiveNormals": {
+        "views": 0.75,
+        "worker": 0.375,
+        "upstreamHttp": 0.07499999999999998,
+        "weightedDaily": 5.870892857142856,
+        "locationEvaluations": 0.07499999999999998
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 10000,
+    "dau": 1500,
+    "sessionsPerDay": 1500,
+    "workerMonth": 36180,
+    "upstreamHttpDaily": 253.79999999999998,
+    "weightedDaily": 1095.2239285714284,
+    "weightedMonthly": 32856.71785714285,
+    "quotaPercent": 0.6571343571428571,
+    "quotaSupported": true,
+    "burstHttp": 0.0423,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 4500,
+    "assumedLocationEvaluationsDaily": 754.6499999999997,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.0104,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 1500,
+        "worker": 750,
+        "upstreamHttp": 149.99999999999997,
+        "weightedDaily": 434.9999999999999,
+        "locationEvaluations": 149.99999999999997
+      },
+      "astronomy": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 14.999999999999996,
+        "weightedDaily": 23.999999999999996,
+        "locationEvaluations": 14.999999999999996
+      },
+      "astroGrid": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 5.999999999999998,
+        "weightedDaily": 95.99999999999997,
+        "locationEvaluations": 95.99999999999997
+      },
+      "marine": {
+        "views": 45,
+        "worker": 22.5,
+        "upstreamHttp": 8.999999999999998,
+        "weightedDaily": 11.249999999999998,
+        "locationEvaluations": 4.499999999999999
+      },
+      "historical": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 11.732142857142854,
+        "locationEvaluations": 1.4999999999999996
+      },
+      "widget": {
+        "views": 450,
+        "worker": 225,
+        "upstreamHttp": 44.99999999999999,
+        "weightedDaily": 62.999999999999986,
+        "locationEvaluations": 44.99999999999999
+      },
+      "airQuality": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 7.499999999999998,
+        "locationEvaluations": 7.499999999999998
+      },
+      "savedLocations": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 14.999999999999996,
+        "weightedDaily": 44.999999999999986,
+        "locationEvaluations": 44.999999999999986
+      },
+      "windGrid": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 112.49999999999997,
+        "locationEvaluations": 112.49999999999997
+      },
+      "extremes": {
+        "views": 3,
+        "worker": 1.5,
+        "upstreamHttp": 3.899999999999999,
+        "weightedDaily": 277.49999999999994,
+        "locationEvaluations": 277.49999999999994
+      },
+      "archiveNormals": {
+        "views": 1.5,
+        "worker": 0.75,
+        "upstreamHttp": 0.14999999999999997,
+        "weightedDaily": 11.741785714285712,
+        "locationEvaluations": 0.14999999999999997
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 20000,
+    "dau": 3000,
+    "sessionsPerDay": 3000,
+    "workerMonth": 72360,
+    "upstreamHttpDaily": 507.59999999999997,
+    "weightedDaily": 2190.4478571428567,
+    "weightedMonthly": 65713.4357142857,
+    "quotaPercent": 1.3142687142857141,
+    "quotaSupported": true,
+    "burstHttp": 0.0846,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 9000,
+    "assumedLocationEvaluationsDaily": 1509.2999999999995,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.0052,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 3000,
+        "worker": 1500,
+        "upstreamHttp": 299.99999999999994,
+        "weightedDaily": 869.9999999999998,
+        "locationEvaluations": 299.99999999999994
+      },
+      "astronomy": {
+        "views": 300,
+        "worker": 150,
+        "upstreamHttp": 29.999999999999993,
+        "weightedDaily": 47.99999999999999,
+        "locationEvaluations": 29.999999999999993
+      },
+      "astroGrid": {
+        "views": 30,
+        "worker": 15,
+        "upstreamHttp": 11.999999999999996,
+        "weightedDaily": 191.99999999999994,
+        "locationEvaluations": 191.99999999999994
+      },
+      "marine": {
+        "views": 90,
+        "worker": 45,
+        "upstreamHttp": 17.999999999999996,
+        "weightedDaily": 22.499999999999996,
+        "locationEvaluations": 8.999999999999998
+      },
+      "historical": {
+        "views": 30,
+        "worker": 15,
+        "upstreamHttp": 2.999999999999999,
+        "weightedDaily": 23.464285714285708,
+        "locationEvaluations": 2.999999999999999
+      },
+      "widget": {
+        "views": 900,
+        "worker": 450,
+        "upstreamHttp": 89.99999999999999,
+        "weightedDaily": 125.99999999999997,
+        "locationEvaluations": 89.99999999999999
+      },
+      "airQuality": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 14.999999999999996,
+        "weightedDaily": 14.999999999999996,
+        "locationEvaluations": 14.999999999999996
+      },
+      "savedLocations": {
+        "views": 300,
+        "worker": 150,
+        "upstreamHttp": 29.999999999999993,
+        "weightedDaily": 89.99999999999997,
+        "locationEvaluations": 89.99999999999997
+      },
+      "windGrid": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 224.99999999999994,
+        "locationEvaluations": 224.99999999999994
+      },
+      "extremes": {
+        "views": 6,
+        "worker": 3,
+        "upstreamHttp": 7.799999999999998,
+        "weightedDaily": 554.9999999999999,
+        "locationEvaluations": 554.9999999999999
+      },
+      "archiveNormals": {
+        "views": 3,
+        "worker": 1.5,
+        "upstreamHttp": 0.29999999999999993,
+        "weightedDaily": 23.483571428571423,
+        "locationEvaluations": 0.29999999999999993
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 40000,
+    "dau": 6000,
+    "sessionsPerDay": 6000,
+    "workerMonth": 144720,
+    "upstreamHttpDaily": 1015.1999999999999,
+    "weightedDaily": 4380.895714285713,
+    "weightedMonthly": 131426.8714285714,
+    "quotaPercent": 2.6285374285714282,
+    "quotaSupported": true,
+    "burstHttp": 0.1692,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 18000,
+    "assumedLocationEvaluationsDaily": 3018.599999999999,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5.3231552,
+    "knownTotalUsd": 104.3231552,
+    "knownCostPerMau": 0.00260807888,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 6000,
+        "worker": 3000,
+        "upstreamHttp": 599.9999999999999,
+        "weightedDaily": 1739.9999999999995,
+        "locationEvaluations": 599.9999999999999
+      },
+      "astronomy": {
+        "views": 600,
+        "worker": 300,
+        "upstreamHttp": 59.999999999999986,
+        "weightedDaily": 95.99999999999999,
+        "locationEvaluations": 59.999999999999986
+      },
+      "astroGrid": {
+        "views": 60,
+        "worker": 30,
+        "upstreamHttp": 23.999999999999993,
+        "weightedDaily": 383.9999999999999,
+        "locationEvaluations": 383.9999999999999
+      },
+      "marine": {
+        "views": 180,
+        "worker": 90,
+        "upstreamHttp": 35.99999999999999,
+        "weightedDaily": 44.99999999999999,
+        "locationEvaluations": 17.999999999999996
+      },
+      "historical": {
+        "views": 60,
+        "worker": 30,
+        "upstreamHttp": 5.999999999999998,
+        "weightedDaily": 46.928571428571416,
+        "locationEvaluations": 5.999999999999998
+      },
+      "widget": {
+        "views": 1800,
+        "worker": 900,
+        "upstreamHttp": 179.99999999999997,
+        "weightedDaily": 251.99999999999994,
+        "locationEvaluations": 179.99999999999997
+      },
+      "airQuality": {
+        "views": 300,
+        "worker": 150,
+        "upstreamHttp": 29.999999999999993,
+        "weightedDaily": 29.999999999999993,
+        "locationEvaluations": 29.999999999999993
+      },
+      "savedLocations": {
+        "views": 600,
+        "worker": 300,
+        "upstreamHttp": 59.999999999999986,
+        "weightedDaily": 179.99999999999994,
+        "locationEvaluations": 179.99999999999994
+      },
+      "windGrid": {
+        "views": 30,
+        "worker": 15,
+        "upstreamHttp": 2.999999999999999,
+        "weightedDaily": 449.9999999999999,
+        "locationEvaluations": 449.9999999999999
+      },
+      "extremes": {
+        "views": 12,
+        "worker": 6,
+        "upstreamHttp": 15.599999999999996,
+        "weightedDaily": 1109.9999999999998,
+        "locationEvaluations": 1109.9999999999998
+      },
+      "archiveNormals": {
+        "views": 6,
+        "worker": 3,
+        "upstreamHttp": 0.5999999999999999,
+        "weightedDaily": 46.967142857142846,
+        "locationEvaluations": 0.5999999999999999
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 50000,
+    "dau": 7500,
+    "sessionsPerDay": 7500,
+    "workerMonth": 180900,
+    "upstreamHttpDaily": 1268.9999999999998,
+    "weightedDaily": 5476.119642857142,
+    "weightedMonthly": 164283.58928571426,
+    "quotaPercent": 3.285671785714285,
+    "quotaSupported": true,
+    "burstHttp": 0.21149999999999997,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 22500,
+    "assumedLocationEvaluationsDaily": 3773.249999999999,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 6.133213999999999,
+    "knownTotalUsd": 105.133214,
+    "knownCostPerMau": 0.00210266428,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 7500,
+        "worker": 3750,
+        "upstreamHttp": 749.9999999999999,
+        "weightedDaily": 2174.9999999999995,
+        "locationEvaluations": 749.9999999999999
+      },
+      "astronomy": {
+        "views": 750,
+        "worker": 375,
+        "upstreamHttp": 74.99999999999999,
+        "weightedDaily": 119.99999999999999,
+        "locationEvaluations": 74.99999999999999
+      },
+      "astroGrid": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 29.999999999999993,
+        "weightedDaily": 479.9999999999999,
+        "locationEvaluations": 479.9999999999999
+      },
+      "marine": {
+        "views": 225,
+        "worker": 112.5,
+        "upstreamHttp": 44.99999999999999,
+        "weightedDaily": 56.24999999999999,
+        "locationEvaluations": 22.499999999999996
+      },
+      "historical": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 58.66071428571427,
+        "locationEvaluations": 7.499999999999998
+      },
+      "widget": {
+        "views": 2250,
+        "worker": 1125,
+        "upstreamHttp": 224.99999999999994,
+        "weightedDaily": 314.9999999999999,
+        "locationEvaluations": 224.99999999999994
+      },
+      "airQuality": {
+        "views": 375,
+        "worker": 187.5,
+        "upstreamHttp": 37.49999999999999,
+        "weightedDaily": 37.49999999999999,
+        "locationEvaluations": 37.49999999999999
+      },
+      "savedLocations": {
+        "views": 750,
+        "worker": 375,
+        "upstreamHttp": 74.99999999999999,
+        "weightedDaily": 224.99999999999994,
+        "locationEvaluations": 224.99999999999994
+      },
+      "windGrid": {
+        "views": 37.5,
+        "worker": 18.75,
+        "upstreamHttp": 3.749999999999999,
+        "weightedDaily": 562.4999999999999,
+        "locationEvaluations": 562.4999999999999
+      },
+      "extremes": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 19.499999999999993,
+        "weightedDaily": 1387.4999999999995,
+        "locationEvaluations": 1387.4999999999995
+      },
+      "archiveNormals": {
+        "views": 7.5,
+        "worker": 3.75,
+        "upstreamHttp": 0.7499999999999998,
+        "weightedDaily": 58.70892857142855,
+        "locationEvaluations": 0.7499999999999998
+      }
+    }
+  },
+  {
+    "profile": "light",
+    "optimized": false,
+    "mau": 100000,
+    "dau": 15000,
+    "sessionsPerDay": 15000,
+    "workerMonth": 361800,
+    "upstreamHttpDaily": 2537.9999999999995,
+    "weightedDaily": 10952.239285714284,
+    "weightedMonthly": 328567.1785714285,
+    "quotaPercent": 6.57134357142857,
+    "quotaSupported": true,
+    "burstHttp": 0.42299999999999993,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 45000,
+    "assumedLocationEvaluationsDaily": 7546.499999999998,
+    "deviceHit": 0.5,
+    "edgeHit": 0.8,
+    "quotaMauCeiling": 1521758,
+    "firstUpgradeTier": null,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 10.866427999999999,
+    "knownTotalUsd": 109.866428,
+    "knownCostPerMau": 0.00109866428,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 15000,
+        "worker": 7500,
+        "upstreamHttp": 1499.9999999999998,
+        "weightedDaily": 4349.999999999999,
+        "locationEvaluations": 1499.9999999999998
+      },
+      "astronomy": {
+        "views": 1500,
+        "worker": 750,
+        "upstreamHttp": 149.99999999999997,
+        "weightedDaily": 239.99999999999997,
+        "locationEvaluations": 149.99999999999997
+      },
+      "astroGrid": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 59.999999999999986,
+        "weightedDaily": 959.9999999999998,
+        "locationEvaluations": 959.9999999999998
+      },
+      "marine": {
+        "views": 450,
+        "worker": 225,
+        "upstreamHttp": 89.99999999999999,
+        "weightedDaily": 112.49999999999999,
+        "locationEvaluations": 44.99999999999999
+      },
+      "historical": {
+        "views": 150,
+        "worker": 75,
+        "upstreamHttp": 14.999999999999996,
+        "weightedDaily": 117.32142857142854,
+        "locationEvaluations": 14.999999999999996
+      },
+      "widget": {
+        "views": 4500,
+        "worker": 2250,
+        "upstreamHttp": 449.9999999999999,
+        "weightedDaily": 629.9999999999998,
+        "locationEvaluations": 449.9999999999999
+      },
+      "airQuality": {
+        "views": 750,
+        "worker": 375,
+        "upstreamHttp": 74.99999999999999,
+        "weightedDaily": 74.99999999999999,
+        "locationEvaluations": 74.99999999999999
+      },
+      "savedLocations": {
+        "views": 1500,
+        "worker": 750,
+        "upstreamHttp": 149.99999999999997,
+        "weightedDaily": 449.9999999999999,
+        "locationEvaluations": 449.9999999999999
+      },
+      "windGrid": {
+        "views": 75,
+        "worker": 37.5,
+        "upstreamHttp": 7.499999999999998,
+        "weightedDaily": 1124.9999999999998,
+        "locationEvaluations": 1124.9999999999998
+      },
+      "extremes": {
+        "views": 30,
+        "worker": 15,
+        "upstreamHttp": 38.999999999999986,
+        "weightedDaily": 2774.999999999999,
+        "locationEvaluations": 2774.999999999999
+      },
+      "archiveNormals": {
+        "views": 15,
+        "worker": 7.5,
+        "upstreamHttp": 1.4999999999999996,
+        "weightedDaily": 117.4178571428571,
+        "locationEvaluations": 1.4999999999999996
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 100,
+    "dau": 30,
+    "sessionsPerDay": 60,
+    "workerMonth": 2763.5400000000004,
+    "upstreamHttpDaily": 48.859199999999994,
+    "weightedDaily": 416.38272000000006,
+    "weightedMonthly": 12491.481600000003,
+    "quotaPercent": 0.24982963200000005,
+    "quotaSupported": true,
+    "burstHttp": 0.0081432,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 90,
+    "assumedLocationEvaluationsDaily": 373.3392000000001,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 1.04,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 45.24,
+        "locationEvaluations": 15.600000000000001
+      },
+      "astronomy": {
+        "views": 15,
+        "worker": 9.75,
+        "upstreamHttp": 3.9000000000000004,
+        "weightedDaily": 6.240000000000001,
+        "locationEvaluations": 3.9000000000000004
+      },
+      "astroGrid": {
+        "views": 3,
+        "worker": 1.9500000000000002,
+        "upstreamHttp": 9.360000000000001,
+        "weightedDaily": 140.40000000000003,
+        "locationEvaluations": 140.40000000000003
+      },
+      "marine": {
+        "views": 6,
+        "worker": 3.9000000000000004,
+        "upstreamHttp": 3.1200000000000006,
+        "weightedDaily": 3.900000000000001,
+        "locationEvaluations": 1.5600000000000003
+      },
+      "historical": {
+        "views": 1.7999999999999998,
+        "worker": 1.17,
+        "upstreamHttp": 0.46799999999999997,
+        "weightedDaily": 3.660428571428571,
+        "locationEvaluations": 0.46799999999999997
+      },
+      "widget": {
+        "views": 30,
+        "worker": 19.5,
+        "upstreamHttp": 7.800000000000001,
+        "weightedDaily": 10.92,
+        "locationEvaluations": 7.800000000000001
+      },
+      "airQuality": {
+        "views": 12,
+        "worker": 7.800000000000001,
+        "upstreamHttp": 3.1200000000000006,
+        "weightedDaily": 3.1200000000000006,
+        "locationEvaluations": 3.1200000000000006
+      },
+      "savedLocations": {
+        "views": 12,
+        "worker": 7.800000000000001,
+        "upstreamHttp": 3.1200000000000006,
+        "weightedDaily": 9.360000000000001,
+        "locationEvaluations": 9.360000000000001
+      },
+      "windGrid": {
+        "views": 1.2,
+        "worker": 0.78,
+        "upstreamHttp": 0.31200000000000006,
+        "weightedDaily": 46.80000000000001,
+        "locationEvaluations": 46.80000000000001
+      },
+      "extremes": {
+        "views": 0.6,
+        "worker": 0.39,
+        "upstreamHttp": 2.0280000000000005,
+        "weightedDaily": 144.3,
+        "locationEvaluations": 144.3
+      },
+      "archiveNormals": {
+        "views": 0.12,
+        "worker": 0.078,
+        "upstreamHttp": 0.031200000000000002,
+        "weightedDaily": 2.4422914285714286,
+        "locationEvaluations": 0.031200000000000002
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 500,
+    "dau": 150,
+    "sessionsPerDay": 300,
+    "workerMonth": 13817.699999999999,
+    "upstreamHttpDaily": 244.29600000000002,
+    "weightedDaily": 2081.9136,
+    "weightedMonthly": 62457.407999999996,
+    "quotaPercent": 1.24914816,
+    "quotaSupported": true,
+    "burstHttp": 0.04071600000000001,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 450,
+    "assumedLocationEvaluationsDaily": 1866.6960000000004,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.208,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 300,
+        "worker": 195,
+        "upstreamHttp": 78,
+        "weightedDaily": 226.2,
+        "locationEvaluations": 78
+      },
+      "astronomy": {
+        "views": 75,
+        "worker": 48.75,
+        "upstreamHttp": 19.5,
+        "weightedDaily": 31.200000000000003,
+        "locationEvaluations": 19.5
+      },
+      "astroGrid": {
+        "views": 15,
+        "worker": 9.75,
+        "upstreamHttp": 46.800000000000004,
+        "weightedDaily": 702.0000000000001,
+        "locationEvaluations": 702.0000000000001
+      },
+      "marine": {
+        "views": 30,
+        "worker": 19.5,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 19.5,
+        "locationEvaluations": 7.800000000000001
+      },
+      "historical": {
+        "views": 9,
+        "worker": 5.8500000000000005,
+        "upstreamHttp": 2.3400000000000003,
+        "weightedDaily": 18.302142857142858,
+        "locationEvaluations": 2.3400000000000003
+      },
+      "widget": {
+        "views": 150,
+        "worker": 97.5,
+        "upstreamHttp": 39,
+        "weightedDaily": 54.599999999999994,
+        "locationEvaluations": 39
+      },
+      "airQuality": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 15.600000000000001,
+        "locationEvaluations": 15.600000000000001
+      },
+      "savedLocations": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 46.800000000000004,
+        "locationEvaluations": 46.800000000000004
+      },
+      "windGrid": {
+        "views": 6,
+        "worker": 3.9000000000000004,
+        "upstreamHttp": 1.5600000000000003,
+        "weightedDaily": 234.00000000000003,
+        "locationEvaluations": 234.00000000000003
+      },
+      "extremes": {
+        "views": 3,
+        "worker": 1.9500000000000002,
+        "upstreamHttp": 10.140000000000002,
+        "weightedDaily": 721.5000000000001,
+        "locationEvaluations": 721.5000000000001
+      },
+      "archiveNormals": {
+        "views": 0.6,
+        "worker": 0.39,
+        "upstreamHttp": 0.15600000000000003,
+        "weightedDaily": 12.211457142857144,
+        "locationEvaluations": 0.15600000000000003
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 1000,
+    "dau": 300,
+    "sessionsPerDay": 600,
+    "workerMonth": 27635.399999999998,
+    "upstreamHttpDaily": 488.59200000000004,
+    "weightedDaily": 4163.8272,
+    "weightedMonthly": 124914.81599999999,
+    "quotaPercent": 2.49829632,
+    "quotaSupported": true,
+    "burstHttp": 0.08143200000000002,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 900,
+    "assumedLocationEvaluationsDaily": 3733.3920000000007,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5,
+    "knownTotalUsd": 104,
+    "knownCostPerMau": 0.104,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 156,
+        "weightedDaily": 452.4,
+        "locationEvaluations": 156
+      },
+      "astronomy": {
+        "views": 150,
+        "worker": 97.5,
+        "upstreamHttp": 39,
+        "weightedDaily": 62.400000000000006,
+        "locationEvaluations": 39
+      },
+      "astroGrid": {
+        "views": 30,
+        "worker": 19.5,
+        "upstreamHttp": 93.60000000000001,
+        "weightedDaily": 1404.0000000000002,
+        "locationEvaluations": 1404.0000000000002
+      },
+      "marine": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 31.200000000000003,
+        "weightedDaily": 39,
+        "locationEvaluations": 15.600000000000001
+      },
+      "historical": {
+        "views": 18,
+        "worker": 11.700000000000001,
+        "upstreamHttp": 4.680000000000001,
+        "weightedDaily": 36.604285714285716,
+        "locationEvaluations": 4.680000000000001
+      },
+      "widget": {
+        "views": 300,
+        "worker": 195,
+        "upstreamHttp": 78,
+        "weightedDaily": 109.19999999999999,
+        "locationEvaluations": 78
+      },
+      "airQuality": {
+        "views": 120,
+        "worker": 78,
+        "upstreamHttp": 31.200000000000003,
+        "weightedDaily": 31.200000000000003,
+        "locationEvaluations": 31.200000000000003
+      },
+      "savedLocations": {
+        "views": 120,
+        "worker": 78,
+        "upstreamHttp": 31.200000000000003,
+        "weightedDaily": 93.60000000000001,
+        "locationEvaluations": 93.60000000000001
+      },
+      "windGrid": {
+        "views": 12,
+        "worker": 7.800000000000001,
+        "upstreamHttp": 3.1200000000000006,
+        "weightedDaily": 468.00000000000006,
+        "locationEvaluations": 468.00000000000006
+      },
+      "extremes": {
+        "views": 6,
+        "worker": 3.9000000000000004,
+        "upstreamHttp": 20.280000000000005,
+        "weightedDaily": 1443.0000000000002,
+        "locationEvaluations": 1443.0000000000002
+      },
+      "archiveNormals": {
+        "views": 1.2,
+        "worker": 0.78,
+        "upstreamHttp": 0.31200000000000006,
+        "weightedDaily": 24.42291428571429,
+        "locationEvaluations": 0.31200000000000006
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 5000,
+    "dau": 1500,
+    "sessionsPerDay": 3000,
+    "workerMonth": 138177,
+    "upstreamHttpDaily": 2442.96,
+    "weightedDaily": 20819.136,
+    "weightedMonthly": 624574.08,
+    "quotaPercent": 12.4914816,
+    "quotaSupported": true,
+    "burstHttp": 0.40716,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 4500,
+    "assumedLocationEvaluationsDaily": 18666.960000000003,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 8.02756142,
+    "knownTotalUsd": 107.02756142,
+    "knownCostPerMau": 0.021405512284,
+    "radarSupported": true,
+    "supported": true,
+    "categories": {
+      "forecast": {
+        "views": 3000,
+        "worker": 1950,
+        "upstreamHttp": 780,
+        "weightedDaily": 2262,
+        "locationEvaluations": 780
+      },
+      "astronomy": {
+        "views": 750,
+        "worker": 487.5,
+        "upstreamHttp": 195,
+        "weightedDaily": 312,
+        "locationEvaluations": 195
+      },
+      "astroGrid": {
+        "views": 150,
+        "worker": 97.5,
+        "upstreamHttp": 468,
+        "weightedDaily": 7020,
+        "locationEvaluations": 7020
+      },
+      "marine": {
+        "views": 300,
+        "worker": 195,
+        "upstreamHttp": 156,
+        "weightedDaily": 195,
+        "locationEvaluations": 78
+      },
+      "historical": {
+        "views": 90,
+        "worker": 58.5,
+        "upstreamHttp": 23.400000000000002,
+        "weightedDaily": 183.02142857142857,
+        "locationEvaluations": 23.400000000000002
+      },
+      "widget": {
+        "views": 1500,
+        "worker": 975,
+        "upstreamHttp": 390,
+        "weightedDaily": 546,
+        "locationEvaluations": 390
+      },
+      "airQuality": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 156,
+        "weightedDaily": 156,
+        "locationEvaluations": 156
+      },
+      "savedLocations": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 156,
+        "weightedDaily": 468,
+        "locationEvaluations": 468
+      },
+      "windGrid": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 2340,
+        "locationEvaluations": 2340
+      },
+      "extremes": {
+        "views": 30,
+        "worker": 19.5,
+        "upstreamHttp": 101.4,
+        "weightedDaily": 7215.000000000001,
+        "locationEvaluations": 7215.000000000001
+      },
+      "archiveNormals": {
+        "views": 6,
+        "worker": 3.9000000000000004,
+        "upstreamHttp": 1.5600000000000003,
+        "weightedDaily": 122.11457142857144,
+        "locationEvaluations": 1.5600000000000003
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 10000,
+    "dau": 3000,
+    "sessionsPerDay": 6000,
+    "workerMonth": 276354,
+    "upstreamHttpDaily": 4885.92,
+    "weightedDaily": 41638.272,
+    "weightedMonthly": 1249148.16,
+    "quotaPercent": 24.9829632,
+    "quotaSupported": true,
+    "burstHttp": 0.81432,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 9000,
+    "assumedLocationEvaluationsDaily": 37333.920000000006,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 14.655122839999999,
+    "knownTotalUsd": 113.65512284,
+    "knownCostPerMau": 0.011365512284,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 1560,
+        "weightedDaily": 4524,
+        "locationEvaluations": 1560
+      },
+      "astronomy": {
+        "views": 1500,
+        "worker": 975,
+        "upstreamHttp": 390,
+        "weightedDaily": 624,
+        "locationEvaluations": 390
+      },
+      "astroGrid": {
+        "views": 300,
+        "worker": 195,
+        "upstreamHttp": 936,
+        "weightedDaily": 14040,
+        "locationEvaluations": 14040
+      },
+      "marine": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 312,
+        "weightedDaily": 390,
+        "locationEvaluations": 156
+      },
+      "historical": {
+        "views": 180,
+        "worker": 117,
+        "upstreamHttp": 46.800000000000004,
+        "weightedDaily": 366.04285714285714,
+        "locationEvaluations": 46.800000000000004
+      },
+      "widget": {
+        "views": 3000,
+        "worker": 1950,
+        "upstreamHttp": 780,
+        "weightedDaily": 1092,
+        "locationEvaluations": 780
+      },
+      "airQuality": {
+        "views": 1200,
+        "worker": 780,
+        "upstreamHttp": 312,
+        "weightedDaily": 312,
+        "locationEvaluations": 312
+      },
+      "savedLocations": {
+        "views": 1200,
+        "worker": 780,
+        "upstreamHttp": 312,
+        "weightedDaily": 936,
+        "locationEvaluations": 936
+      },
+      "windGrid": {
+        "views": 120,
+        "worker": 78,
+        "upstreamHttp": 31.200000000000003,
+        "weightedDaily": 4680,
+        "locationEvaluations": 4680
+      },
+      "extremes": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 202.8,
+        "weightedDaily": 14430.000000000002,
+        "locationEvaluations": 14430.000000000002
+      },
+      "archiveNormals": {
+        "views": 12,
+        "worker": 7.800000000000001,
+        "upstreamHttp": 3.1200000000000006,
+        "weightedDaily": 244.22914285714288,
+        "locationEvaluations": 3.1200000000000006
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 20000,
+    "dau": 6000,
+    "sessionsPerDay": 12000,
+    "workerMonth": 552708,
+    "upstreamHttpDaily": 9771.84,
+    "weightedDaily": 83276.544,
+    "weightedMonthly": 2498296.32,
+    "quotaPercent": 49.9659264,
+    "quotaSupported": true,
+    "burstHttp": 1.62864,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 18000,
+    "assumedLocationEvaluationsDaily": 74667.84000000001,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 75.77864567999998,
+    "knownTotalUsd": 174.77864567999998,
+    "knownCostPerMau": 0.008738932283999998,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 12000,
+        "worker": 7800,
+        "upstreamHttp": 3120,
+        "weightedDaily": 9048,
+        "locationEvaluations": 3120
+      },
+      "astronomy": {
+        "views": 3000,
+        "worker": 1950,
+        "upstreamHttp": 780,
+        "weightedDaily": 1248,
+        "locationEvaluations": 780
+      },
+      "astroGrid": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 1872,
+        "weightedDaily": 28080,
+        "locationEvaluations": 28080
+      },
+      "marine": {
+        "views": 1200,
+        "worker": 780,
+        "upstreamHttp": 624,
+        "weightedDaily": 780,
+        "locationEvaluations": 312
+      },
+      "historical": {
+        "views": 360,
+        "worker": 234,
+        "upstreamHttp": 93.60000000000001,
+        "weightedDaily": 732.0857142857143,
+        "locationEvaluations": 93.60000000000001
+      },
+      "widget": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 1560,
+        "weightedDaily": 2184,
+        "locationEvaluations": 1560
+      },
+      "airQuality": {
+        "views": 2400,
+        "worker": 1560,
+        "upstreamHttp": 624,
+        "weightedDaily": 624,
+        "locationEvaluations": 624
+      },
+      "savedLocations": {
+        "views": 2400,
+        "worker": 1560,
+        "upstreamHttp": 624,
+        "weightedDaily": 1872,
+        "locationEvaluations": 1872
+      },
+      "windGrid": {
+        "views": 240,
+        "worker": 156,
+        "upstreamHttp": 62.400000000000006,
+        "weightedDaily": 9360,
+        "locationEvaluations": 9360
+      },
+      "extremes": {
+        "views": 120,
+        "worker": 78,
+        "upstreamHttp": 405.6,
+        "weightedDaily": 28860.000000000004,
+        "locationEvaluations": 28860.000000000004
+      },
+      "archiveNormals": {
+        "views": 24,
+        "worker": 15.600000000000001,
+        "upstreamHttp": 6.240000000000001,
+        "weightedDaily": 488.45828571428575,
+        "locationEvaluations": 6.240000000000001
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 40000,
+    "dau": 12000,
+    "sessionsPerDay": 24000,
+    "workerMonth": 1105416,
+    "upstreamHttpDaily": 19543.68,
+    "weightedDaily": 166553.088,
+    "weightedMonthly": 4996592.64,
+    "quotaPercent": 99.9318528,
+    "quotaSupported": true,
+    "burstHttp": 3.25728,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 36000,
+    "assumedLocationEvaluationsDaily": 149335.68000000002,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 200.15729135999996,
+    "knownTotalUsd": 299.15729135999993,
+    "knownCostPerMau": 0.007478932283999999,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 24000,
+        "worker": 15600,
+        "upstreamHttp": 6240,
+        "weightedDaily": 18096,
+        "locationEvaluations": 6240
+      },
+      "astronomy": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 1560,
+        "weightedDaily": 2496,
+        "locationEvaluations": 1560
+      },
+      "astroGrid": {
+        "views": 1200,
+        "worker": 780,
+        "upstreamHttp": 3744,
+        "weightedDaily": 56160,
+        "locationEvaluations": 56160
+      },
+      "marine": {
+        "views": 2400,
+        "worker": 1560,
+        "upstreamHttp": 1248,
+        "weightedDaily": 1560,
+        "locationEvaluations": 624
+      },
+      "historical": {
+        "views": 720,
+        "worker": 468,
+        "upstreamHttp": 187.20000000000002,
+        "weightedDaily": 1464.1714285714286,
+        "locationEvaluations": 187.20000000000002
+      },
+      "widget": {
+        "views": 12000,
+        "worker": 7800,
+        "upstreamHttp": 3120,
+        "weightedDaily": 4368,
+        "locationEvaluations": 3120
+      },
+      "airQuality": {
+        "views": 4800,
+        "worker": 3120,
+        "upstreamHttp": 1248,
+        "weightedDaily": 1248,
+        "locationEvaluations": 1248
+      },
+      "savedLocations": {
+        "views": 4800,
+        "worker": 3120,
+        "upstreamHttp": 1248,
+        "weightedDaily": 3744,
+        "locationEvaluations": 3744
+      },
+      "windGrid": {
+        "views": 480,
+        "worker": 312,
+        "upstreamHttp": 124.80000000000001,
+        "weightedDaily": 18720,
+        "locationEvaluations": 18720
+      },
+      "extremes": {
+        "views": 240,
+        "worker": 156,
+        "upstreamHttp": 811.2,
+        "weightedDaily": 57720.00000000001,
+        "locationEvaluations": 57720.00000000001
+      },
+      "archiveNormals": {
+        "views": 48,
+        "worker": 31.200000000000003,
+        "upstreamHttp": 12.480000000000002,
+        "weightedDaily": 976.9165714285715,
+        "locationEvaluations": 12.480000000000002
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 50000,
+    "dau": 15000,
+    "sessionsPerDay": 30000,
+    "workerMonth": 1381770,
+    "upstreamHttpDaily": 24429.6,
+    "weightedDaily": 208191.36000000002,
+    "weightedMonthly": 6245740.800000001,
+    "quotaPercent": 124.914816,
+    "quotaSupported": false,
+    "burstHttp": 4.0716,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 45000,
+    "assumedLocationEvaluationsDaily": 186669.6,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 262.4216142,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 30000,
+        "worker": 19500,
+        "upstreamHttp": 7800,
+        "weightedDaily": 22620,
+        "locationEvaluations": 7800
+      },
+      "astronomy": {
+        "views": 7500,
+        "worker": 4875,
+        "upstreamHttp": 1950,
+        "weightedDaily": 3120,
+        "locationEvaluations": 1950
+      },
+      "astroGrid": {
+        "views": 1500,
+        "worker": 975,
+        "upstreamHttp": 4680,
+        "weightedDaily": 70200,
+        "locationEvaluations": 70200
+      },
+      "marine": {
+        "views": 3000,
+        "worker": 1950,
+        "upstreamHttp": 1560,
+        "weightedDaily": 1950,
+        "locationEvaluations": 780
+      },
+      "historical": {
+        "views": 900,
+        "worker": 585,
+        "upstreamHttp": 234,
+        "weightedDaily": 1830.2142857142856,
+        "locationEvaluations": 234
+      },
+      "widget": {
+        "views": 15000,
+        "worker": 9750,
+        "upstreamHttp": 3900,
+        "weightedDaily": 5460,
+        "locationEvaluations": 3900
+      },
+      "airQuality": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 1560,
+        "weightedDaily": 1560,
+        "locationEvaluations": 1560
+      },
+      "savedLocations": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 1560,
+        "weightedDaily": 4680,
+        "locationEvaluations": 4680
+      },
+      "windGrid": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 156,
+        "weightedDaily": 23400,
+        "locationEvaluations": 23400
+      },
+      "extremes": {
+        "views": 300,
+        "worker": 195,
+        "upstreamHttp": 1014,
+        "weightedDaily": 72150,
+        "locationEvaluations": 72150
+      },
+      "archiveNormals": {
+        "views": 60,
+        "worker": 39,
+        "upstreamHttp": 15.600000000000001,
+        "weightedDaily": 1221.1457142857143,
+        "locationEvaluations": 15.600000000000001
+      }
+    }
+  },
+  {
+    "profile": "expected",
+    "optimized": false,
+    "mau": 100000,
+    "dau": 30000,
+    "sessionsPerDay": 60000,
+    "workerMonth": 2763540,
+    "upstreamHttpDaily": 48859.2,
+    "weightedDaily": 416382.72000000003,
+    "weightedMonthly": 12491481.600000001,
+    "quotaPercent": 249.829632,
+    "quotaSupported": false,
+    "burstHttp": 8.1432,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 90000,
+    "assumedLocationEvaluationsDaily": 373339.2,
+    "deviceHit": 0.35,
+    "edgeHit": 0.6,
+    "quotaMauCeiling": 40027,
+    "firstUpgradeTier": 50000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 573.4432284000001,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 60000,
+        "worker": 39000,
+        "upstreamHttp": 15600,
+        "weightedDaily": 45240,
+        "locationEvaluations": 15600
+      },
+      "astronomy": {
+        "views": 15000,
+        "worker": 9750,
+        "upstreamHttp": 3900,
+        "weightedDaily": 6240,
+        "locationEvaluations": 3900
+      },
+      "astroGrid": {
+        "views": 3000,
+        "worker": 1950,
+        "upstreamHttp": 9360,
+        "weightedDaily": 140400,
+        "locationEvaluations": 140400
+      },
+      "marine": {
+        "views": 6000,
+        "worker": 3900,
+        "upstreamHttp": 3120,
+        "weightedDaily": 3900,
+        "locationEvaluations": 1560
+      },
+      "historical": {
+        "views": 1800,
+        "worker": 1170,
+        "upstreamHttp": 468,
+        "weightedDaily": 3660.428571428571,
+        "locationEvaluations": 468
+      },
+      "widget": {
+        "views": 30000,
+        "worker": 19500,
+        "upstreamHttp": 7800,
+        "weightedDaily": 10920,
+        "locationEvaluations": 7800
+      },
+      "airQuality": {
+        "views": 12000,
+        "worker": 7800,
+        "upstreamHttp": 3120,
+        "weightedDaily": 3120,
+        "locationEvaluations": 3120
+      },
+      "savedLocations": {
+        "views": 12000,
+        "worker": 7800,
+        "upstreamHttp": 3120,
+        "weightedDaily": 9360,
+        "locationEvaluations": 9360
+      },
+      "windGrid": {
+        "views": 1200,
+        "worker": 780,
+        "upstreamHttp": 312,
+        "weightedDaily": 46800,
+        "locationEvaluations": 46800
+      },
+      "extremes": {
+        "views": 600,
+        "worker": 390,
+        "upstreamHttp": 2028,
+        "weightedDaily": 144300,
+        "locationEvaluations": 144300
+      },
+      "archiveNormals": {
+        "views": 120,
+        "worker": 78,
+        "upstreamHttp": 31.200000000000003,
+        "weightedDaily": 2442.2914285714287,
+        "locationEvaluations": 31.200000000000003
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 100,
+    "dau": 50,
+    "sessionsPerDay": 200,
+    "workerMonth": 22512,
+    "upstreamHttpDaily": 1668.8,
+    "weightedDaily": 23462.871999999996,
+    "weightedMonthly": 703886.1599999999,
+    "quotaPercent": 14.077723199999998,
+    "quotaSupported": true,
+    "burstHttp": 0.27813333333333334,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 150,
+    "assumedLocationEvaluationsDaily": 22860.32,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 5.15,
+    "knownTotalUsd": 104.15,
+    "knownCostPerMau": 1.0415,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 300,
+        "worker": 240,
+        "upstreamHttp": 168,
+        "weightedDaily": 487.2,
+        "locationEvaluations": 168
+      },
+      "astronomy": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 89.60000000000001,
+        "locationEvaluations": 56
+      },
+      "astroGrid": {
+        "views": 40,
+        "worker": 32,
+        "upstreamHttp": 1097.6,
+        "weightedDaily": 17472,
+        "locationEvaluations": 17472
+      },
+      "marine": {
+        "views": 50,
+        "worker": 40,
+        "upstreamHttp": 56,
+        "weightedDaily": 70,
+        "locationEvaluations": 28
+      },
+      "historical": {
+        "views": 20,
+        "worker": 16,
+        "upstreamHttp": 11.2,
+        "weightedDaily": 87.6,
+        "locationEvaluations": 11.2
+      },
+      "widget": {
+        "views": 200,
+        "worker": 160,
+        "upstreamHttp": 112,
+        "weightedDaily": 156.79999999999998,
+        "locationEvaluations": 112
+      },
+      "airQuality": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 56,
+        "locationEvaluations": 56
+      },
+      "savedLocations": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 168,
+        "locationEvaluations": 168
+      },
+      "windGrid": {
+        "views": 20,
+        "worker": 16,
+        "upstreamHttp": 11.2,
+        "weightedDaily": 1680,
+        "locationEvaluations": 1680
+      },
+      "extremes": {
+        "views": 6,
+        "worker": 4.800000000000001,
+        "upstreamHttp": 43.68000000000001,
+        "weightedDaily": 3108.0000000000005,
+        "locationEvaluations": 3108.0000000000005
+      },
+      "archiveNormals": {
+        "views": 2,
+        "worker": 1.6,
+        "upstreamHttp": 1.1199999999999999,
+        "weightedDaily": 87.67199999999998,
+        "locationEvaluations": 1.1199999999999999
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 500,
+    "dau": 250,
+    "sessionsPerDay": 1000,
+    "workerMonth": 112560,
+    "upstreamHttpDaily": 8344,
+    "weightedDaily": 117314.36,
+    "weightedMonthly": 3519430.8,
+    "quotaPercent": 70.388616,
+    "quotaSupported": true,
+    "burstHttp": 1.3906666666666667,
+    "burstSupported": true,
+    "uniqueForecastLocationsAssumed": 750,
+    "assumedLocationEvaluationsDaily": 114301.6,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": 99,
+    "combinedCloudflareUsd": 170.9095776,
+    "knownTotalUsd": 269.90957760000003,
+    "knownCostPerMau": 0.5398191552000001,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 1500,
+        "worker": 1200,
+        "upstreamHttp": 840,
+        "weightedDaily": 2436,
+        "locationEvaluations": 840
+      },
+      "astronomy": {
+        "views": 500,
+        "worker": 400,
+        "upstreamHttp": 280,
+        "weightedDaily": 448,
+        "locationEvaluations": 280
+      },
+      "astroGrid": {
+        "views": 200,
+        "worker": 160,
+        "upstreamHttp": 5488,
+        "weightedDaily": 87360,
+        "locationEvaluations": 87360
+      },
+      "marine": {
+        "views": 250,
+        "worker": 200,
+        "upstreamHttp": 280,
+        "weightedDaily": 350,
+        "locationEvaluations": 140
+      },
+      "historical": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 438,
+        "locationEvaluations": 56
+      },
+      "widget": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 784,
+        "locationEvaluations": 560
+      },
+      "airQuality": {
+        "views": 500,
+        "worker": 400,
+        "upstreamHttp": 280,
+        "weightedDaily": 280,
+        "locationEvaluations": 280
+      },
+      "savedLocations": {
+        "views": 500,
+        "worker": 400,
+        "upstreamHttp": 280,
+        "weightedDaily": 840,
+        "locationEvaluations": 840
+      },
+      "windGrid": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 8400,
+        "locationEvaluations": 8400
+      },
+      "extremes": {
+        "views": 30,
+        "worker": 24,
+        "upstreamHttp": 218.39999999999998,
+        "weightedDaily": 15539.999999999998,
+        "locationEvaluations": 15539.999999999998
+      },
+      "archiveNormals": {
+        "views": 10,
+        "worker": 8,
+        "upstreamHttp": 5.6,
+        "weightedDaily": 438.35999999999996,
+        "locationEvaluations": 5.6
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 1000,
+    "dau": 500,
+    "sessionsPerDay": 2000,
+    "workerMonth": 225120,
+    "upstreamHttpDaily": 16688,
+    "weightedDaily": 234628.72,
+    "weightedMonthly": 7038861.6,
+    "quotaPercent": 140.777232,
+    "quotaSupported": false,
+    "burstHttp": 2.7813333333333334,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 1500,
+    "assumedLocationEvaluationsDaily": 228603.2,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 390.5691552,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 3000,
+        "worker": 2400,
+        "upstreamHttp": 1680,
+        "weightedDaily": 4872,
+        "locationEvaluations": 1680
+      },
+      "astronomy": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 896,
+        "locationEvaluations": 560
+      },
+      "astroGrid": {
+        "views": 400,
+        "worker": 320,
+        "upstreamHttp": 10976,
+        "weightedDaily": 174720,
+        "locationEvaluations": 174720
+      },
+      "marine": {
+        "views": 500,
+        "worker": 400,
+        "upstreamHttp": 560,
+        "weightedDaily": 700,
+        "locationEvaluations": 280
+      },
+      "historical": {
+        "views": 200,
+        "worker": 160,
+        "upstreamHttp": 112,
+        "weightedDaily": 876,
+        "locationEvaluations": 112
+      },
+      "widget": {
+        "views": 2000,
+        "worker": 1600,
+        "upstreamHttp": 1120,
+        "weightedDaily": 1568,
+        "locationEvaluations": 1120
+      },
+      "airQuality": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 560,
+        "locationEvaluations": 560
+      },
+      "savedLocations": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 1680,
+        "locationEvaluations": 1680
+      },
+      "windGrid": {
+        "views": 200,
+        "worker": 160,
+        "upstreamHttp": 112,
+        "weightedDaily": 16800,
+        "locationEvaluations": 16800
+      },
+      "extremes": {
+        "views": 60,
+        "worker": 48,
+        "upstreamHttp": 436.79999999999995,
+        "weightedDaily": 31079.999999999996,
+        "locationEvaluations": 31079.999999999996
+      },
+      "archiveNormals": {
+        "views": 20,
+        "worker": 16,
+        "upstreamHttp": 11.2,
+        "weightedDaily": 876.7199999999999,
+        "locationEvaluations": 11.2
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 5000,
+    "dau": 2500,
+    "sessionsPerDay": 10000,
+    "workerMonth": 1125600,
+    "upstreamHttpDaily": 83440,
+    "weightedDaily": 1173143.6,
+    "weightedMonthly": 35194308,
+    "quotaPercent": 703.88616,
+    "quotaSupported": false,
+    "burstHttp": 13.906666666666666,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 7500,
+    "assumedLocationEvaluationsDaily": 1143016,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 2147.3957760000003,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 15000,
+        "worker": 12000,
+        "upstreamHttp": 8400,
+        "weightedDaily": 24360,
+        "locationEvaluations": 8400
+      },
+      "astronomy": {
+        "views": 5000,
+        "worker": 4000,
+        "upstreamHttp": 2800,
+        "weightedDaily": 4480,
+        "locationEvaluations": 2800
+      },
+      "astroGrid": {
+        "views": 2000,
+        "worker": 1600,
+        "upstreamHttp": 54880,
+        "weightedDaily": 873600,
+        "locationEvaluations": 873600
+      },
+      "marine": {
+        "views": 2500,
+        "worker": 2000,
+        "upstreamHttp": 2800,
+        "weightedDaily": 3500,
+        "locationEvaluations": 1400
+      },
+      "historical": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 4380,
+        "locationEvaluations": 560
+      },
+      "widget": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 7839.999999999999,
+        "locationEvaluations": 5600
+      },
+      "airQuality": {
+        "views": 5000,
+        "worker": 4000,
+        "upstreamHttp": 2800,
+        "weightedDaily": 2800,
+        "locationEvaluations": 2800
+      },
+      "savedLocations": {
+        "views": 5000,
+        "worker": 4000,
+        "upstreamHttp": 2800,
+        "weightedDaily": 8400,
+        "locationEvaluations": 8400
+      },
+      "windGrid": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 84000,
+        "locationEvaluations": 84000
+      },
+      "extremes": {
+        "views": 300,
+        "worker": 240,
+        "upstreamHttp": 2184,
+        "weightedDaily": 155400,
+        "locationEvaluations": 155400
+      },
+      "archiveNormals": {
+        "views": 100,
+        "worker": 80,
+        "upstreamHttp": 56,
+        "weightedDaily": 4383.599999999999,
+        "locationEvaluations": 56
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 10000,
+    "dau": 5000,
+    "sessionsPerDay": 20000,
+    "workerMonth": 2251200,
+    "upstreamHttpDaily": 166880,
+    "weightedDaily": 2346287.2,
+    "weightedMonthly": 70388616,
+    "quotaPercent": 1407.77232,
+    "quotaSupported": false,
+    "burstHttp": 27.813333333333333,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 15000,
+    "assumedLocationEvaluationsDaily": 2286032,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 4343.541552000001,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 30000,
+        "worker": 24000,
+        "upstreamHttp": 16800,
+        "weightedDaily": 48720,
+        "locationEvaluations": 16800
+      },
+      "astronomy": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 8960,
+        "locationEvaluations": 5600
+      },
+      "astroGrid": {
+        "views": 4000,
+        "worker": 3200,
+        "upstreamHttp": 109760,
+        "weightedDaily": 1747200,
+        "locationEvaluations": 1747200
+      },
+      "marine": {
+        "views": 5000,
+        "worker": 4000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 7000,
+        "locationEvaluations": 2800
+      },
+      "historical": {
+        "views": 2000,
+        "worker": 1600,
+        "upstreamHttp": 1120,
+        "weightedDaily": 8760,
+        "locationEvaluations": 1120
+      },
+      "widget": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 15679.999999999998,
+        "locationEvaluations": 11200
+      },
+      "airQuality": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 5600,
+        "locationEvaluations": 5600
+      },
+      "savedLocations": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 16800,
+        "locationEvaluations": 16800
+      },
+      "windGrid": {
+        "views": 2000,
+        "worker": 1600,
+        "upstreamHttp": 1120,
+        "weightedDaily": 168000,
+        "locationEvaluations": 168000
+      },
+      "extremes": {
+        "views": 600,
+        "worker": 480,
+        "upstreamHttp": 4368,
+        "weightedDaily": 310800,
+        "locationEvaluations": 310800
+      },
+      "archiveNormals": {
+        "views": 200,
+        "worker": 160,
+        "upstreamHttp": 112,
+        "weightedDaily": 8767.199999999999,
+        "locationEvaluations": 112
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 20000,
+    "dau": 10000,
+    "sessionsPerDay": 40000,
+    "workerMonth": 4502400,
+    "upstreamHttpDaily": 333760,
+    "weightedDaily": 4692574.4,
+    "weightedMonthly": 140777232,
+    "quotaPercent": 2815.54464,
+    "quotaSupported": false,
+    "burstHttp": 55.626666666666665,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 30000,
+    "assumedLocationEvaluationsDaily": 4572064,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 8735.683104,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 60000,
+        "worker": 48000,
+        "upstreamHttp": 33600,
+        "weightedDaily": 97440,
+        "locationEvaluations": 33600
+      },
+      "astronomy": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 17920,
+        "locationEvaluations": 11200
+      },
+      "astroGrid": {
+        "views": 8000,
+        "worker": 6400,
+        "upstreamHttp": 219520,
+        "weightedDaily": 3494400,
+        "locationEvaluations": 3494400
+      },
+      "marine": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 14000,
+        "locationEvaluations": 5600
+      },
+      "historical": {
+        "views": 4000,
+        "worker": 3200,
+        "upstreamHttp": 2240,
+        "weightedDaily": 17520,
+        "locationEvaluations": 2240
+      },
+      "widget": {
+        "views": 40000,
+        "worker": 32000,
+        "upstreamHttp": 22400,
+        "weightedDaily": 31359.999999999996,
+        "locationEvaluations": 22400
+      },
+      "airQuality": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 11200,
+        "locationEvaluations": 11200
+      },
+      "savedLocations": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 33600,
+        "locationEvaluations": 33600
+      },
+      "windGrid": {
+        "views": 4000,
+        "worker": 3200,
+        "upstreamHttp": 2240,
+        "weightedDaily": 336000,
+        "locationEvaluations": 336000
+      },
+      "extremes": {
+        "views": 1200,
+        "worker": 960,
+        "upstreamHttp": 8736,
+        "weightedDaily": 621600,
+        "locationEvaluations": 621600
+      },
+      "archiveNormals": {
+        "views": 400,
+        "worker": 320,
+        "upstreamHttp": 224,
+        "weightedDaily": 17534.399999999998,
+        "locationEvaluations": 224
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 40000,
+    "dau": 20000,
+    "sessionsPerDay": 80000,
+    "workerMonth": 9004800,
+    "upstreamHttpDaily": 667520,
+    "weightedDaily": 9385148.8,
+    "weightedMonthly": 281554464,
+    "quotaPercent": 5631.08928,
+    "quotaSupported": false,
+    "burstHttp": 111.25333333333333,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 60000,
+    "assumedLocationEvaluationsDaily": 9144128,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 17520.116208,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 120000,
+        "worker": 96000,
+        "upstreamHttp": 67200,
+        "weightedDaily": 194880,
+        "locationEvaluations": 67200
+      },
+      "astronomy": {
+        "views": 40000,
+        "worker": 32000,
+        "upstreamHttp": 22400,
+        "weightedDaily": 35840,
+        "locationEvaluations": 22400
+      },
+      "astroGrid": {
+        "views": 16000,
+        "worker": 12800,
+        "upstreamHttp": 439040,
+        "weightedDaily": 6988800,
+        "locationEvaluations": 6988800
+      },
+      "marine": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 22400,
+        "weightedDaily": 28000,
+        "locationEvaluations": 11200
+      },
+      "historical": {
+        "views": 8000,
+        "worker": 6400,
+        "upstreamHttp": 4480,
+        "weightedDaily": 35040,
+        "locationEvaluations": 4480
+      },
+      "widget": {
+        "views": 80000,
+        "worker": 64000,
+        "upstreamHttp": 44800,
+        "weightedDaily": 62719.99999999999,
+        "locationEvaluations": 44800
+      },
+      "airQuality": {
+        "views": 40000,
+        "worker": 32000,
+        "upstreamHttp": 22400,
+        "weightedDaily": 22400,
+        "locationEvaluations": 22400
+      },
+      "savedLocations": {
+        "views": 40000,
+        "worker": 32000,
+        "upstreamHttp": 22400,
+        "weightedDaily": 67200,
+        "locationEvaluations": 67200
+      },
+      "windGrid": {
+        "views": 8000,
+        "worker": 6400,
+        "upstreamHttp": 4480,
+        "weightedDaily": 672000,
+        "locationEvaluations": 672000
+      },
+      "extremes": {
+        "views": 2400,
+        "worker": 1920,
+        "upstreamHttp": 17472,
+        "weightedDaily": 1243200,
+        "locationEvaluations": 1243200
+      },
+      "archiveNormals": {
+        "views": 800,
+        "worker": 640,
+        "upstreamHttp": 448,
+        "weightedDaily": 35068.799999999996,
+        "locationEvaluations": 448
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 50000,
+    "dau": 25000,
+    "sessionsPerDay": 100000,
+    "workerMonth": 11256000,
+    "upstreamHttpDaily": 834400,
+    "weightedDaily": 11731436,
+    "weightedMonthly": 351943080,
+    "quotaPercent": 7038.8616,
+    "quotaSupported": false,
+    "burstHttp": 139.06666666666666,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 75000,
+    "assumedLocationEvaluationsDaily": 11430160,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 21916.25576,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 150000,
+        "worker": 120000,
+        "upstreamHttp": 84000,
+        "weightedDaily": 243600,
+        "locationEvaluations": 84000
+      },
+      "astronomy": {
+        "views": 50000,
+        "worker": 40000,
+        "upstreamHttp": 28000,
+        "weightedDaily": 44800,
+        "locationEvaluations": 28000
+      },
+      "astroGrid": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 548800,
+        "weightedDaily": 8736000,
+        "locationEvaluations": 8736000
+      },
+      "marine": {
+        "views": 25000,
+        "worker": 20000,
+        "upstreamHttp": 28000,
+        "weightedDaily": 35000,
+        "locationEvaluations": 14000
+      },
+      "historical": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 43800,
+        "locationEvaluations": 5600
+      },
+      "widget": {
+        "views": 100000,
+        "worker": 80000,
+        "upstreamHttp": 56000,
+        "weightedDaily": 78400,
+        "locationEvaluations": 56000
+      },
+      "airQuality": {
+        "views": 50000,
+        "worker": 40000,
+        "upstreamHttp": 28000,
+        "weightedDaily": 28000,
+        "locationEvaluations": 28000
+      },
+      "savedLocations": {
+        "views": 50000,
+        "worker": 40000,
+        "upstreamHttp": 28000,
+        "weightedDaily": 84000,
+        "locationEvaluations": 84000
+      },
+      "windGrid": {
+        "views": 10000,
+        "worker": 8000,
+        "upstreamHttp": 5600,
+        "weightedDaily": 840000,
+        "locationEvaluations": 840000
+      },
+      "extremes": {
+        "views": 3000,
+        "worker": 2400,
+        "upstreamHttp": 21840,
+        "weightedDaily": 1554000,
+        "locationEvaluations": 1554000
+      },
+      "archiveNormals": {
+        "views": 1000,
+        "worker": 800,
+        "upstreamHttp": 560,
+        "weightedDaily": 43836,
+        "locationEvaluations": 560
+      }
+    }
+  },
+  {
+    "profile": "heavy",
+    "optimized": false,
+    "mau": 100000,
+    "dau": 50000,
+    "sessionsPerDay": 200000,
+    "workerMonth": 22512000,
+    "upstreamHttpDaily": 1668800,
+    "weightedDaily": 23462872,
+    "weightedMonthly": 703886160,
+    "quotaPercent": 14077.7232,
+    "quotaSupported": false,
+    "burstHttp": 278.1333333333333,
+    "burstSupported": false,
+    "uniqueForecastLocationsAssumed": 150000,
+    "assumedLocationEvaluationsDaily": 22860320,
+    "deviceHit": 0.2,
+    "edgeHit": 0.3,
+    "quotaMauCeiling": 710,
+    "firstUpgradeTier": 1000,
+    "openMeteoUsd": null,
+    "combinedCloudflareUsd": 43906.261519999985,
+    "knownTotalUsd": null,
+    "knownCostPerMau": null,
+    "radarSupported": false,
+    "supported": false,
+    "categories": {
+      "forecast": {
+        "views": 300000,
+        "worker": 240000,
+        "upstreamHttp": 168000,
+        "weightedDaily": 487200,
+        "locationEvaluations": 168000
+      },
+      "astronomy": {
+        "views": 100000,
+        "worker": 80000,
+        "upstreamHttp": 56000,
+        "weightedDaily": 89600,
+        "locationEvaluations": 56000
+      },
+      "astroGrid": {
+        "views": 40000,
+        "worker": 32000,
+        "upstreamHttp": 1097600,
+        "weightedDaily": 17472000,
+        "locationEvaluations": 17472000
+      },
+      "marine": {
+        "views": 50000,
+        "worker": 40000,
+        "upstreamHttp": 56000,
+        "weightedDaily": 70000,
+        "locationEvaluations": 28000
+      },
+      "historical": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 87600,
+        "locationEvaluations": 11200
+      },
+      "widget": {
+        "views": 200000,
+        "worker": 160000,
+        "upstreamHttp": 112000,
+        "weightedDaily": 156800,
+        "locationEvaluations": 112000
+      },
+      "airQuality": {
+        "views": 100000,
+        "worker": 80000,
+        "upstreamHttp": 56000,
+        "weightedDaily": 56000,
+        "locationEvaluations": 56000
+      },
+      "savedLocations": {
+        "views": 100000,
+        "worker": 80000,
+        "upstreamHttp": 56000,
+        "weightedDaily": 168000,
+        "locationEvaluations": 168000
+      },
+      "windGrid": {
+        "views": 20000,
+        "worker": 16000,
+        "upstreamHttp": 11200,
+        "weightedDaily": 1680000,
+        "locationEvaluations": 1680000
+      },
+      "extremes": {
+        "views": 6000,
+        "worker": 4800,
+        "upstreamHttp": 43680,
+        "weightedDaily": 3108000,
+        "locationEvaluations": 3108000
+      },
+      "archiveNormals": {
+        "views": 2000,
+        "worker": 1600,
+        "upstreamHttp": 1120,
+        "weightedDaily": 87672,
+        "locationEvaluations": 1120
+      }
+    }
+  }
+]

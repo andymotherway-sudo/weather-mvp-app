@@ -65,3 +65,9 @@ OMNIwx is not directed to children under the age required by applicable law.
 Material policy changes will be reflected in the published policy with an
 effective date. The public privacy page must stay consistent with this document
 before a commercial release.
+
+## Phase 2C commercial evidence update — December 30, 2026
+
+Open-Meteo Professional purchase is owner-reported and the owner confirmed a 5M weighted-call monthly allowance. Price, account quantity/reset terms, actual usage and authenticated endpoint acceptance remain unverified. Local engineering now removes direct mobile archive/Android Auto requests and routes Worker consumers through a credential-isolated customer transport. Production routing is not activated. Current commercial readiness must not be inferred from purchase alone.
+
+The [provider report](openmeteo-commercial-readiness.md) records current terms sources, attribution/caching considerations, credential setup, complete feature inventory and coordinated activation gates. Only bounded count/family/weight/status timing telemetry is introduced; no key, precise coordinate or request URL is logged by the adapter. Provider requests still contain the requested location, as described by existing weather functionality. The combined model keeps unknown provider expenses explicit and does not double-count the shared Cloudflare account minimum. No billing/paywall/subscription activation occurred.

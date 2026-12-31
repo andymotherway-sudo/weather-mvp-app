@@ -45,7 +45,7 @@ private const val DEFAULT_CITY_STORAGE_KEY = "omniwx:profile:defaultCity"
 private const val AVIATION_WIDGET_SELECTION_KEY = "omniwx:widget:aviation:selected:v1"
 private const val CLIMO_CACHE_PREFIX = "omniwx:climo:v8"
 private const val RECORDS_CACHE_PREFIX = "omniwx:records:v10"
-private const val SKY_SCORE_CACHE_PREFIX = "omniwx:skyScore:v1"
+private const val SKY_SCORE_CACHE_PREFIX = "omniwx:skyScore:v2"
 private val OMNIWX_API_BASE = if (BuildConfig.DEBUG) {
   "https://omniwx-api.omniwx.workers.dev"
 } else {
@@ -132,7 +132,7 @@ private data class CachedWidgetWeather(
 )
 
 data class WidgetSkyScore(
-  val score: Int,
+  val score: Int?,
   val label: String,
   val bestWindow: String,
   val bortle: String,
@@ -2235,14 +2235,13 @@ private fun readClimoCache(context: Context, place: WidgetPlace): WidgetClimatol
 }
 
 private fun readSkyScoreCache(context: Context, place: WidgetPlace): WidgetSkyScore? {
-  // Keep Sky Score fresh enough for a glanceable widget. Six hours prevents an
-  // old evening score from pretending to be current the next day.
+  // Match the app's 90-minute source-age limit, including future-clock rejection.
   val key = "$SKY_SCORE_CACHE_PREFIX:${String.format(Locale.US, "%.3f", place.lat)},${String.format(Locale.US, "%.3f", place.lon)}"
   return readAsyncStorageValue(context, key)?.let { raw ->
     runCatching {
       val payload = JSONObject(raw)
       val savedAt = payload.optLong("savedAt", 0L)
-      if (savedAt <= 0L || System.currentTimeMillis() - savedAt > 6L * 60L * 60L * 1000L) return@runCatching null
+      if (savedAt <= 0L || System.currentTimeMillis() - savedAt !in -5L * 60L * 1000L..90L * 60L * 1000L) return@runCatching null
       payload.optJSONObject("widget")?.let { return@runCatching skyScoreFromWidgetJson(it) }
       skyScoreFromInspectJson(payload.optJSONObject("data") ?: return@runCatching null)
     }.getOrNull()
@@ -2252,10 +2251,10 @@ private fun readSkyScoreCache(context: Context, place: WidgetPlace): WidgetSkySc
 private fun skyScoreFromWidgetJson(root: JSONObject): WidgetSkyScore? {
   // Preferred cache shape: the React Native app pre-formats the exact widget
   // strings so native Android does not re-implement the whole astronomy model.
-  val score = root.optInt("score", -1).takeIf { it >= 0 } ?: return null
+  val score = root.optInt("score", -1).takeIf { it in 0..100 && !root.isNull("score") }
   return WidgetSkyScore(
-    score = score.coerceIn(0, 100),
-    label = root.optString("label", "").ifBlank { skyQualityLabel(score) },
+    score = score,
+    label = root.optString("label", "").ifBlank { score?.let { skyQualityLabel(it) } ?: "Insufficient data" },
     bestWindow = root.optString("bestWindow", "").ifBlank { "Best window --" },
     bortle = root.optString("bortle", "").ifBlank { "Bortle unavailable" },
     cloudLow = root.optString("cloudLow", "").ifBlank { "--" },
@@ -2269,7 +2268,7 @@ private fun skyScoreFromWidgetJson(root: JSONObject): WidgetSkyScore? {
 private fun skyScoreFromInspectJson(root: JSONObject): WidgetSkyScore? {
   // Fallback worker/API shape. This has raw inspect values, so format the core
   // widget strings here.
-  val score = root.optInt("skyScore", -1).takeIf { it >= 0 } ?: return null
+  val score = root.optInt("skyScore", -1).takeIf { it in 0..100 && !root.isNull("skyScore") && root.optInt("integrityVersion", 0) >= 1 && root.optJSONObject("quality")?.optString("status") == "complete" }
   val site = root.optJSONObject("site")
   val bortleClass = site?.optNullableDouble("bortleClass")
   val bortleLabel = site?.optString("bortleLabel", "")?.ifBlank { null }
@@ -2277,8 +2276,8 @@ private fun skyScoreFromInspectJson(root: JSONObject): WidgetSkyScore? {
   val mid = root.optNullableDouble("cloudMid")
   val high = root.optNullableDouble("cloudHigh")
   return WidgetSkyScore(
-    score = score.coerceIn(0, 100),
-    label = skyQualityLabel(score),
+    score = score,
+    label = score?.let { skyQualityLabel(it) } ?: "Insufficient data",
     // The inspect response has a canonical score but no verified hourly window.
     // Do not turn one inspect snapshot into a made-up observing time.
     bestWindow = "Open Space for hourly observing window",

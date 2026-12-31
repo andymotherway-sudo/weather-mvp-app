@@ -1,0 +1,181 @@
+{
+  "description": "Planning assumptions, not measured capacity. Receipt verifies API Professional quantity 1, $99 per monthly Dec26-Jan26 period; owner confirms USD and welcome email confirms 5M.",
+  "mau": [
+    100,
+    500,
+    1000,
+    5000,
+    10000,
+    20000,
+    40000,
+    50000,
+    100000
+  ],
+  "days": 30,
+  "quota": 5000000,
+  "openMeteoUsd": 99,
+  "subscriptionUsd": 5.99,
+  "storeFraction": 0.15,
+  "conversions": [
+    0.02,
+    0.05,
+    0.1,
+    0.15
+  ],
+  "workerCpuMs": 8,
+  "providerLatencySeconds": 1,
+  "providerConcurrency": 2,
+  "burstFraction": 0.1,
+  "burstSeconds": 600,
+  "categories": {
+    "forecast": {
+      "http": 1,
+      "locations": 1,
+      "variables": 29,
+      "days": 7
+    },
+    "astronomy": {
+      "http": 1,
+      "locations": 1,
+      "variables": 16,
+      "days": 4
+    },
+    "astroGrid": {
+      "http": 12,
+      "locations": 180,
+      "variables": 10,
+      "days": 1
+    },
+    "marine": {
+      "http": 2,
+      "locations": 1,
+      "weights": [
+        1.5,
+        1
+      ]
+    },
+    "historical": {
+      "http": 1,
+      "locations": 1,
+      "variables": 3,
+      "days": 365
+    },
+    "widget": {
+      "http": 1,
+      "locations": 1,
+      "variables": 14,
+      "days": 2
+    },
+    "airQuality": {
+      "http": 1,
+      "locations": 1,
+      "variables": 7,
+      "days": 4
+    },
+    "savedLocations": {
+      "http": 1,
+      "locations": 3,
+      "variables": 4,
+      "days": 1
+    },
+    "windGrid": {
+      "http": 1,
+      "locations": 150,
+      "variables": 2,
+      "days": 1
+    },
+    "extremes": {
+      "http": 13,
+      "locations": 925,
+      "variables": 4,
+      "days": 1
+    },
+    "archiveNormals": {
+      "http": 1,
+      "locations": 1,
+      "variables": 3,
+      "days": 3653
+    }
+  },
+  "profiles": {
+    "light": {
+      "radarProfile": "conservative",
+      "dauMau": 0.15,
+      "sessions": 1,
+      "deviceHit": 0.5,
+      "edgeHit": 0.8,
+      "rates": {
+        "forecast": 1,
+        "astronomy": 0.1,
+        "astroGrid": 0.01,
+        "marine": 0.03,
+        "historical": 0.01,
+        "widget": 0.3,
+        "airQuality": 0.05,
+        "savedLocations": 0.1,
+        "windGrid": 0.005,
+        "extremes": 0.002,
+        "archiveNormals": 0.001
+      },
+      "gridLocations": 64
+    },
+    "expected": {
+      "radarProfile": "expected",
+      "dauMau": 0.3,
+      "sessions": 2,
+      "deviceHit": 0.35,
+      "edgeHit": 0.6,
+      "rates": {
+        "forecast": 1,
+        "astronomy": 0.25,
+        "astroGrid": 0.05,
+        "marine": 0.1,
+        "historical": 0.03,
+        "widget": 0.5,
+        "airQuality": 0.2,
+        "savedLocations": 0.2,
+        "windGrid": 0.02,
+        "extremes": 0.01,
+        "archiveNormals": 0.002
+      },
+      "gridLocations": 180
+    },
+    "heavy": {
+      "radarProfile": "heavy",
+      "dauMau": 0.5,
+      "sessions": 4,
+      "deviceHit": 0.2,
+      "edgeHit": 0.3,
+      "rates": {
+        "forecast": 1.5,
+        "astronomy": 0.5,
+        "astroGrid": 0.2,
+        "marine": 0.25,
+        "historical": 0.1,
+        "widget": 1,
+        "airQuality": 0.5,
+        "savedLocations": 0.5,
+        "windGrid": 0.1,
+        "extremes": 0.03,
+        "archiveNormals": 0.01
+      },
+      "gridLocations": 780
+    }
+  },
+  "billingEvidence": {
+    "tier": "API Professional",
+    "quantity": 1,
+    "periodStart": "2026-12-26",
+    "periodEnd": "2027-01-26",
+    "amount": 99,
+    "currencySymbol": "$",
+    "currencyCode": "USD",
+    "recurrence": "monthly",
+    "currencyEvidence": "Owner confirmed USD after supplying 2026-12-31 verification output"
+  },
+  "optimization": {
+    "extremesAdditionalReuse": 0.25,
+    "astroGridAdditionalReuse": 0.5,
+    "evidence": "Sensitivity assumptions only: avoided hidden Land loads/unit duplicates and exact-coordinate/day reuse; not measured production hit rates."
+  }
+}

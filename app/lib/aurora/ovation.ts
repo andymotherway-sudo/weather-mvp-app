@@ -1,10 +1,12 @@
 // app/lib/aurora/ovation.ts
-export type OvationPoint = { lat: number; lon: number; prob: number };
+export type OvationPoint = { lat: number; lon: number; prob: number; forecastTime?: string | null; observationTime?: string | null };
 
 type Cache = { fetchedAt: number; points: OvationPoint[] };
 const CACHE: { cur: Cache | null } = { cur: null };
 
 const OVATION_URL = 'https://services.swpc.noaa.gov/json/ovation_aurora_latest.json';
+
+function strictNumber(raw: unknown) { return typeof raw === 'number' && Number.isFinite(raw) ? raw : NaN; }
 
 function clamp(n: number, a: number, b: number) {
   return Math.max(a, Math.min(b, n));
@@ -32,6 +34,11 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
   if (!res.ok) throw new Error(`OVATION fetch failed: ${res.status}`);
 
   const data = await res.json();
+  const utcTime = (raw: unknown): string | null => typeof raw === 'string' ? (/(?:Z|[+-]\d{2}:\d{2})$/.test(raw) ? raw : raw.replace(' ', 'T') + 'Z') : null;
+  const forecastTime = utcTime(data?.['Forecast Time']);
+  const observationTime = utcTime(data?.['Observation Time']);
+  const validMs = Date.parse(forecastTime ?? '');
+  if (!Number.isFinite(validMs) || now - validMs > 90 * 60_000 || validMs > now + 90 * 60_000) throw new Error('OVATION timestamp unavailable or stale');
   const pts: OvationPoint[] = [];
 
   // ------------------------------------------------------------
@@ -41,9 +48,9 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
   if (data && typeof data === 'object' && Array.isArray((data as any).coordinates)) {
     const coords = (data as any).coordinates as any[];
     for (const c of coords) {
-      const lonRaw = Number(c?.[0]);
-      const lat = Number(c?.[1]);
-      const prob = Number(c?.[2]);
+      const lonRaw = strictNumber(c?.[0]);
+      const lat = strictNumber(c?.[1]);
+      const prob = strictNumber(c?.[2]);
       if (isFiniteNum(lat) && isFiniteNum(lonRaw) && isFiniteNum(prob)) {
         // many feeds use 0..360; normalize to -180..180
         const lon = normLon(lonRaw > 180 ? lonRaw - 360 : lonRaw);
@@ -51,6 +58,7 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
       }
     }
     if (pts.length) {
+      pts.forEach(p => { p.forecastTime = forecastTime; p.observationTime = observationTime; });
       CACHE.cur = { fetchedAt: now, points: pts };
       return pts;
     }
@@ -61,9 +69,9 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
   // ------------------------------------------------------------
   if (Array.isArray(data) && data.length && typeof data[0] === 'object' && !Array.isArray(data[0])) {
     for (const row of data as any[]) {
-      const lat = Number(row?.lat ?? row?.latitude);
-      const lonRaw = Number(row?.lon ?? row?.longitude);
-      const prob = Number(row?.prob ?? row?.value ?? row?.aurora ?? row?.probability ?? row?.p);
+      const lat = strictNumber(row?.lat ?? row?.latitude);
+      const lonRaw = strictNumber(row?.lon ?? row?.longitude);
+      const prob = strictNumber(row?.prob ?? row?.value ?? row?.aurora ?? row?.probability ?? row?.p);
       if (isFiniteNum(lat) && isFiniteNum(lonRaw) && isFiniteNum(prob)) {
         pts.push({ lat, lon: normLon(lonRaw), prob: clamp(prob, 0, 100) });
       }
@@ -75,9 +83,9 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
   // ------------------------------------------------------------
   if (!pts.length && Array.isArray(data) && data.length && Array.isArray(data[0]) && (data[0] as any[]).length >= 3) {
     for (const row of data as any[]) {
-      const a = Number(row?.[0]);
-      const b = Number(row?.[1]);
-      const prob = Number(row?.[2]);
+      const a = strictNumber(row?.[0]);
+      const b = strictNumber(row?.[1]);
+      const prob = strictNumber(row?.[2]);
       if (!isFiniteNum(a) || !isFiniteNum(b) || !isFiniteNum(prob)) continue;
 
       // detect which is lat by range
@@ -101,7 +109,7 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
         const lat = -90 + latI;
         for (let lonI = 0; lonI < 360; lonI++) {
           const lon = -180 + lonI;
-          const prob = Number(values[idx++]);
+          const prob = strictNumber(values[idx++]);
           if (isFiniteNum(prob) && prob > 0) pts.push({ lat, lon, prob: clamp(prob, 0, 100) });
         }
       }
@@ -113,23 +121,24 @@ export async function fetchOvationPoints(args?: { ttlMs?: number }): Promise<Ova
     throw new Error(`OVATION parse produced 0 points (schema changed). Top-level keys/type: ${keys}`);
   }
 
-  CACHE.cur = { fetchedAt: now, points: pts };
+  pts.forEach(p => { p.forecastTime = forecastTime; p.observationTime = observationTime; });
+      CACHE.cur = { fetchedAt: now, points: pts };
   return pts;
 }
 
-export function sampleOvationAt(points: OvationPoint[], lat: number, lon: number): number {
+export function sampleOvationAt(points: OvationPoint[], lat: number, lon: number): number | null {
   // IDW (inverse-distance weighting) over K nearest points
   // This matches the “smoothed” visual behavior much better than nearest-neighbor.
   const K = 8;
 
   // quick bail
-  if (!points.length) return 0;
+  if (!points.length) return null;
 
   // gather K closest by squared distance in degrees (good enough for this use)
   const nearest: Array<{ d2: number; p: number }> = [];
   for (const p of points) {
     const dLat = p.lat - lat;
-    const dLon = p.lon - lon;
+    const dLon = normLon(p.lon - lon);
     const d2 = dLat * dLat + dLon * dLon;
 
     // exact hit
@@ -151,7 +160,7 @@ export function sampleOvationAt(points: OvationPoint[], lat: number, lon: number
   // If the nearest point is *far*, don’t hallucinate probability.
   // (1 degree ~ 111km) — this gate prevents weird reads when data is sparse.
   const maxD2 = (2.5 * 2.5); // ~2.5° radius
-  if (!nearest.length || nearest[0].d2 > maxD2) return 0;
+  if (!nearest.length || nearest[0].d2 > maxD2) return null;
 
   // IDW: weight = 1 / d^2
   let num = 0;

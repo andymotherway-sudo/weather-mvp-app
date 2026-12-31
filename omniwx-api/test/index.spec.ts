@@ -141,7 +141,7 @@ describe('worker module', () => {
 
   it('returns cached official NWS forecast periods without treating model text as NWS text', async () => {
     const url = 'https://omniwx.test/api/nws/forecast?lat=33.456&lon=-111.834';
-    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=33.45&lon=-111.85&v=nws-forecast-periods-v1');
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=33.4560&lon=-111.8340&v=nws-forecast-periods-v2');
     await caches.default.delete(cacheKey);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const upstreamUrl = input instanceof Request ? input.url : String(input);
@@ -196,7 +196,7 @@ describe('worker module', () => {
 
   it('returns an empty NWS forecast response outside supported coverage', async () => {
     const url = 'https://omniwx.test/api/nws/forecast?lat=0&lon=0';
-    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=0&lon=0&v=nws-forecast-periods-v1');
+    const cacheKey = new Request('https://omniwx.test/__cache__/api/nws/forecast?lat=0.0000&lon=0.0000&v=nws-forecast-periods-v2');
     await caches.default.delete(cacheKey);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('not found', { status: 404 }));
 

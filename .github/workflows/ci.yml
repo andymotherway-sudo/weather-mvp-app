@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   app:
-    name: App lint and type check
+    name: App lint, types and regression tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -41,13 +41,16 @@ jobs:
       - name: Type check
         run: npx tsc --noEmit
 
-      - name: Radar history and camera contracts
-        run: node --test scripts/weatherpower-level3-client.test.mjs scripts/weatherpower-client.test.mjs scripts/map-camera-contract.test.mjs scripts/explore-omniwx-handbook-contract.test.mjs scripts/radar-source-lifecycle.test.mjs
+      - name: Scientific integrity and application contracts
+        run: node --test scripts/*.test.mjs
+
 
   worker:
     name: Worker tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
     defaults:
       run:
         working-directory: omniwx-api

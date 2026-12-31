@@ -1,3 +1,5 @@
+import { finiteNumber, skyMissingInputs, nwsWindMps } from '../../shared/scientificValues';
+import { protectLegacySkyGrid } from './services/astroCompatibility';
 export { WeatherPowerGateway } from './services/weatherPowerGateway';
 import { handleWeatherPowerLevel3 } from './services/weatherPowerLevel3';
 // omniwx-api/src/index.ts
@@ -14,6 +16,7 @@ import { readRecentRadarSiteActivity, recordRadarSiteActivity } from "./services
 import { probeWeatherPowerSounding } from "./services/weatherPower";
 import { validWeatherPowerMrmsFrame, weatherPowerRainWindow, fetchWeatherPowerMrmsHistory, fetchWeatherPowerMrmsTile, probeWeatherPowerMrmsHistory, probeWeatherPowerMrmsProducts } from "./services/weatherPowerMrms";
 import { configuredMarineForecastProvider, fetchOpenMeteoMarineForecast } from "./services/marineForecast";
+import { openMeteoAwareFetch as fetch, withOpenMeteoContext, fetchOpenMeteo, validateOpenMeteoRequest, openMeteoCacheKey, fetchOpenMeteoCollection, fetchOpenMeteoPointBatch } from './services/openMeteoProvider';
 import { withErrorBoundary } from "./middleware/errorHandler";
 import { checkRateLimit, requestRateLimitSubject } from "./middleware/rateLimit";
 import { createRequestContext } from "./middleware/requestId";
@@ -260,10 +263,10 @@ type MarsInsightWeather = {
 
 type OpenMeteoCurrent = {
   time?: string;
-  temperature_2m?: number;
-  precipitation?: number;
-  wind_speed_10m?: number;
-  wind_gusts_10m?: number;
+  temperature_2m?: number | null;
+  precipitation?: number | null;
+  wind_speed_10m?: number | null;
+  wind_gusts_10m?: number | null;
 };
 
 type OpenMeteoBatchItem = { current?: OpenMeteoCurrent };
@@ -767,7 +770,7 @@ type AstroLocationPayload = {
 type SkyGridPoint = {
   lat: number;
   lon: number;
-  score: number;
+  score: number | null;
   weather01: number;
   darkness01: number;
   transparency01?: number;
@@ -793,6 +796,7 @@ type SkyGridPoint = {
 
 type SkyScoreGridPayload = {
   ok: true;
+  integrityVersion: 1;
   bounds: {
     west: number;
     south: number;
@@ -805,7 +809,7 @@ type SkyScoreGridPayload = {
   denseStepDeg: number;
   width: number;
   height: number;
-  scores: number[];
+  scores: Array<number | null>;
   points?: SkyGridPoint[];
   fetchedAt: string;
   diagnostics: {
@@ -820,10 +824,15 @@ type SkyScoreGridPayload = {
 
 type AstroInspectPayload = {
   ok: true;
+  integrityVersion: 1;
+  scoreDomain: '0-100';
+  quality: { status: 'complete' | 'insufficient'; missing: string[] };
+  precipitationMm: number | null;
+  weatherCode: number | null;
   lat: number;
   lon: number;
   hourOffset: number;
-  skyScore: number;
+  skyScore: number | null;
   weather01: number;
   darkness01: number;
   transparency01: number;
@@ -971,9 +980,11 @@ async function swrFetchJson(
     staleSeconds: number;
     fetchUpstream: () => Promise<Response>;
     tag?: string;
+    allowExpiredFallback?: boolean;
   },
 ): Promise<Response> {
   const cache = (caches as any).default as Cache;
+  opts.cacheKey = openMeteoCacheKey(opts.cacheKey);
   const cached = await cache.match(opts.cacheKey);
 
   if (cached) {
@@ -1019,7 +1030,7 @@ async function swrFetchJson(
   try {
     fresh = await opts.fetchUpstream();
   } catch {
-    if (cached) {
+    if (cached && opts.allowExpiredFallback !== false) {
       const out = addOmniCacheHeaders(cached, {
         hit: true,
         fallback: true,
@@ -1035,7 +1046,7 @@ async function swrFetchJson(
     });
   }
 
-  if (!fresh.ok && cached && (fresh.status === 429 || fresh.status >= 500)) {
+  if (!fresh.ok && cached && opts.allowExpiredFallback !== false && (fresh.status === 429 || fresh.status >= 500)) {
     const out = addOmniCacheHeaders(cached, {
       hit: true,
       fallback: true,
@@ -1166,10 +1177,10 @@ const SPACE_WEATHER_CACHE_VERSION = "swpc-summary-v3";
 const SPACE_WEATHER_TIMEOUT_MS = 9000;
 const NWS_DESK_TTL_SECONDS = 20 * 60;
 const NWS_DESK_STALE_SECONDS = 6 * 3600;
-const NWS_DESK_CACHE_VERSION = "nws-desk-v10";
+const NWS_DESK_CACHE_VERSION = "nws-desk-v11";
 const NWS_FORECAST_TTL_SECONDS = 20 * 60;
 const NWS_FORECAST_STALE_SECONDS = 6 * 3600;
-const NWS_FORECAST_CACHE_VERSION = "nws-forecast-periods-v1";
+const NWS_FORECAST_CACHE_VERSION = "nws-forecast-periods-v2";
 const ATMOSPHERIC_ANALYSIS_TTL_SECONDS = 10 * 60;
 const ATMOSPHERIC_ANALYSIS_STALE_SECONDS = 2 * 3600;
 const ATMOSPHERIC_ANALYSIS_CACHE_VERSION = "atmospheric-analysis-v2";
@@ -1184,7 +1195,7 @@ const MARINE_CONDITIONS_TTL_SECONDS = 15 * 60;
 const MARINE_CONDITIONS_STALE_SECONDS = 12 * 3600;
 const MARINE_FORECAST_TTL_SECONDS = 60 * 60;
 const MARINE_FORECAST_STALE_SECONDS = 12 * 3600;
-const MARINE_FORECAST_CACHE_VERSION = "marine-forecast-v1";
+const MARINE_FORECAST_CACHE_VERSION = "marine-forecast-v2-utc";
 const FIRE_HOTSPOTS_TTL_SECONDS = 20 * 60;
 const FIRE_HOTSPOTS_STALE_SECONDS = 12 * 3600;
 const FIRE_HOTSPOTS_CACHE_VERSION = "firms-v3";
@@ -1194,7 +1205,7 @@ const OPEN_METEO_TIMEOUT_MS = 8500;
 const DONKI_TIMEOUT_MS = 9000;
 const FIRE_CONTEXT_TIMEOUT_MS = 9000;
 const OPEN_METEO_BATCH_SIZE = 75;
-const LAND_OPEN_METEO_CONCURRENCY = 4;
+const LAND_OPEN_METEO_CONCURRENCY = 2;
 const WEATHER_FALLBACK_USER_AGENT = "omniwx-worker/1.0 (weather fallback; contact: omniwx)";
 const MS_TO_KTS = 1.94384;
 const MARINE_EXTREMES_TTL_SECONDS = 15 * 60;
@@ -1608,8 +1619,8 @@ async function fetchNwsCurrentPayload(lat: number, lon: number, units: Units): P
     dewPoint: tempForUnits(dewPointC, units),
     humidityPct: roundWeatherValue(nwsValueUnit(props.relativeHumidity)),
     cloudCoverPct: null,
-    wind: windForUnits(nwsValueUnit(props.windSpeed), units),
-    windGust: windForUnits(nwsValueUnit(props.windGust), units),
+    wind: windForUnits(nwsWindMps(props.windSpeed), units),
+    windGust: windForUnits(nwsWindMps(props.windGust), units),
     windDir: roundWeatherValue(nwsValueUnit(props.windDirection), 0),
     pressureMb: pressurePa == null ? null : roundWeatherValue(pressurePa / 100),
     weatherCode: null,
@@ -2028,9 +2039,6 @@ function toOpenMeteoMarineUrl(lat: number, lon: number) {
     "wave_direction",
     "wave_period",
     "sea_surface_temperature",
-    "wind_speed_10m",
-    "wind_gusts_10m",
-    "wind_direction_10m",
     "ocean_current_velocity",
     "ocean_current_direction",
     "sea_level_height_msl",
@@ -2042,7 +2050,7 @@ function toOpenMeteoMarineUrl(lat: number, lon: number) {
     `&hourly=${encodeURIComponent(hourly)}` +
     `&forecast_days=1` +
     `&wind_speed_unit=ms` +
-    `&timezone=auto`
+    `&timezone=GMT`
   );
 }
 
@@ -2055,7 +2063,7 @@ function toOpenMeteoMarineWindFallbackUrl(lat: number, lon: number) {
     `&hourly=${encodeURIComponent(hourly)}` +
     `&forecast_days=1` +
     `&wind_speed_unit=ms` +
-    `&timezone=auto`
+    `&timezone=GMT`
   );
 }
 
@@ -2097,7 +2105,7 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
   let windGustMs = get(hourly.wind_gusts_10m);
   let windDirectionDeg = get(hourly.wind_direction_10m);
   const seaSurfaceTempC = get(hourly.sea_surface_temperature);
-  const oceanCurrentKph = get(hourly.ocean_current_velocity);
+  const oceanCurrentMs = get(hourly.ocean_current_velocity);
   const oceanCurrentDirectionDeg = get(hourly.ocean_current_direction);
   const seaLevelHeightMslM = get(hourly.sea_level_height_msl);
 
@@ -2108,7 +2116,7 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
       });
       const windHourly = windJson?.hourly ?? {};
       const windTimes = Array.isArray(windHourly?.time) ? windHourly.time : [];
-      const windIdx = pickClosestMarineHourlyIndex(windTimes);
+      const windIdx = windTimes.indexOf(times[idx]);
       const getWind = (arr: unknown): number | null => {
         if (!Array.isArray(arr) || windIdx < 0 || windIdx >= arr.length) return null;
         if (arr[windIdx] == null) return null;
@@ -2131,7 +2139,7 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
     windGustMs != null ||
     windDirectionDeg != null ||
     seaSurfaceTempC != null ||
-    oceanCurrentKph != null ||
+    oceanCurrentMs != null ||
     oceanCurrentDirectionDeg != null ||
     seaLevelHeightMslM != null;
 
@@ -2146,15 +2154,15 @@ async function buildMarineConditionsPayload(lat: number, lon: number): Promise<M
           // Keep swell unavailable until the upstream request supplies its own
           // `swell_wave_*` component fields.
           primarySwellHeightM: null,
-          primarySwellPeriodS: wavePeriodS,
-          primarySwellDirectionDeg: waveDirectionDeg,
+          primarySwellPeriodS: null,
+          primarySwellDirectionDeg: null,
           windSpeedKts: windSpeedMs != null ? windSpeedMs * MS_TO_KTS : null,
           windGustKts: windGustMs != null ? windGustMs * MS_TO_KTS : null,
           windDirectionDeg,
           seaSurfaceTempC,
           visibilityNm: null,
           pressureHpa: null,
-          oceanCurrentKts: oceanCurrentKph != null ? oceanCurrentKph / 1.852 : null,
+          oceanCurrentKts: oceanCurrentMs != null ? oceanCurrentMs * MS_TO_KTS : null,
           oceanCurrentDirectionDeg,
           seaLevelHeightMslM,
           validAt,
@@ -3618,10 +3626,7 @@ function pct01Sky(p: number | null | undefined) {
   return clamp01(p / 100);
 }
 
-function safeNum(v: unknown): number | null {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-}
+function safeNum(v: unknown): number | null { return finiteNumber(v); }
 
 function cToF(v: number | null) {
   return v == null ? null : (v * 9) / 5 + 32;
@@ -4357,6 +4362,7 @@ async function fetchSpaceWeatherSummaryResponse() {
       solarWindTemp: plasma.temperature,
       windHistory: plasma.history,
       kp: kp.kp,
+      kpObservedAt: kp.observedAt,
       kpForecast,
       noaaScales: scales ? { dateStamp: scales.dateStamp, timeStamp: scales.timeStamp, G: scales.G, R: scales.R, S: scales.S } : undefined,
       noaaScalesUpdatedAt: scales?.observedAt ?? undefined,
@@ -4699,13 +4705,13 @@ async function fetchOpenMeteoCurrentBatch(
 
   const lats = points.map((p) => p.lat);
   const lons = points.map((p) => p.lon);
-  const url = toOpenMeteoUrlBatch(lats, lons, unit);
+  const url = toOpenMeteoUrlBatch(lats, lons, "C");
 
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), OPEN_METEO_TIMEOUT_MS);
 
   try {
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await fetchOpenMeteoCollection(url, ctrl.signal, LAND_TTL_SECONDS);
     if (!res.ok) return points.map(() => ({ current: null, updatedAtIso: null }));
 
     const json = (await res.json()) as OpenMeteoBatchResponse;
@@ -4714,7 +4720,16 @@ async function fetchOpenMeteoCurrentBatch(
     return points.map((_, i) => {
       const cur: OpenMeteoCurrent | null = (list?.[i]?.current ?? null) as any;
       const updatedAtIso: string | null = cur?.time ? String(cur.time) : null;
-      return { current: cur, updatedAtIso };
+      const convert = (value: unknown, scale: number, offset = 0) => {
+        const n = safeNum(value); return n == null ? null : n * scale + offset;
+      };
+      const current = cur && unit === "F" ? { ...cur,
+        temperature_2m: convert(cur.temperature_2m, 9 / 5, 32),
+        wind_speed_10m: convert(cur.wind_speed_10m, 1 / 1.609344),
+        wind_gusts_10m: convert(cur.wind_gusts_10m, 1 / 1.609344),
+        precipitation: convert(cur.precipitation, 1 / 25.4),
+      } : cur;
+      return { current, updatedAtIso };
     });
   } catch {
     return points.map(() => ({ current: null, updatedAtIso: null }));
@@ -4998,8 +5013,8 @@ function buildOmHourlyCacheKey(reqUrl: URL, lats: string[], lons: string[], unit
 
   if (keyUrl.searchParams.get("lat")) keyUrl.searchParams.delete("lat");
   if (keyUrl.searchParams.get("lon")) keyUrl.searchParams.delete("lon");
-  if (keyUrl.searchParams.get("h")) keyUrl.searchParams.delete("h");
-  if (keyUrl.searchParams.get("tz")) keyUrl.searchParams.delete("tz");
+  if (keyUrl.searchParams.get("h")) { keyUrl.searchParams.set("hourly", keyUrl.searchParams.get("hourly") ?? keyUrl.searchParams.get("h")!); keyUrl.searchParams.delete("h"); }
+  if (keyUrl.searchParams.get("tz")) { keyUrl.searchParams.set("timezone", keyUrl.searchParams.get("timezone") ?? keyUrl.searchParams.get("tz")!); keyUrl.searchParams.delete("tz"); }
 
   return new Request(keyUrl.toString(), { method: "GET" });
 }
@@ -5744,7 +5759,7 @@ function extractMoonPhaseDegrees(props: any): number | null {
 
 function buildAstroLocationCacheKey(reqUrl: URL, lat: number, lon: number) {
   const keyUrl = new URL(reqUrl.toString());
-  keyUrl.pathname = "/__cache__/astro/location/v10";
+  keyUrl.pathname = "/__cache__/astro/location/v11";
   keyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.02)));
   keyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.02)));
   const placeName = reqUrl.searchParams.get("placeName");
@@ -6363,8 +6378,8 @@ function buildNwsForecastCacheKey(reqUrl: URL, lat: number, lon: number) {
   const keyUrl = new URL(reqUrl.toString());
   keyUrl.pathname = "/__cache__/api/nws/forecast";
   keyUrl.search = "";
-  keyUrl.searchParams.set("lat", String(roundCoordKey(lat, 0.05)));
-  keyUrl.searchParams.set("lon", String(roundCoordKey(lon, 0.05)));
+  keyUrl.searchParams.set("lat", lat.toFixed(4));
+  keyUrl.searchParams.set("lon", lon.toFixed(4));
   keyUrl.searchParams.set("v", NWS_FORECAST_CACHE_VERSION);
   return new Request(keyUrl.toString(), { method: "GET" });
 }
@@ -6687,8 +6702,8 @@ async function fetchNwsDeskVerification(
       observed = {
         temperatureF: tempForUnits(nwsValueUnit(obs.temperature), "imperial"),
         dewPointF: tempForUnits(nwsValueUnit(obs.dewpoint), "imperial"),
-        windMph: windForUnits(nwsValueUnit(obs.windSpeed), "imperial"),
-        gustMph: windForUnits(nwsValueUnit(obs.windGust), "imperial"),
+        windMph: windForUnits(nwsWindMps(obs.windSpeed), "imperial"),
+        gustMph: windForUnits(nwsWindMps(obs.windGust), "imperial"),
       };
     } catch {
       station = null;
@@ -8837,6 +8852,8 @@ type SkyImagePoint = {
   windMps: number | null;
   gustMps: number | null;
   humidityPct: number | null;
+  precipitationMm: number | null;
+  weatherCode: number | null;
   aerosolIndex?: number | null;
 
   bortleClass?: number | null;
@@ -8846,7 +8863,7 @@ type SkyImagePoint = {
 };
 
 type SkyScoredPoint = SkyImagePoint & {
-  score: number;
+  score: number | null;
   weather01: number;
   darkness01: number;
   transparency01: number;
@@ -9321,21 +9338,7 @@ function sampleSkyScoreBilinear(
   const q21 = lookup.get(lat1, lon0);
   const q22 = lookup.get(lat1, lon1);
 
-  if (!q11 || !q12 || !q21 || !q22) {
-    const cand = [q11, q12, q21, q22].filter(Boolean) as SkyScoredPoint[];
-    if (!cand.length) return 100;
-
-    let best = cand[0].score;
-    let bestD = Number.POSITIVE_INFINITY;
-    for (const c of cand) {
-      const d = Math.abs(c.lat - lat) + Math.abs(c.lon - lon);
-      if (d < bestD) {
-        bestD = d;
-        best = c.score;
-      }
-    }
-    return best;
-  }
+  if (q11?.score == null || q12?.score == null || q21?.score == null || q22?.score == null) return null;
 
   const t = Math.max(0, Math.min(1, (lon - lon0) / stepUsed));
   const u = Math.max(0, Math.min(1, (lat - lat0) / stepUsed));
@@ -9346,7 +9349,7 @@ function sampleSkyScoreBilinear(
 }
 
 function buildSkyScoreGridCacheKey(reqUrl: URL) {
-  const next = new URL(reqUrl.origin + "/__cache__/astro/skyscore-grid/v4");
+  const next = new URL(reqUrl.origin + "/__cache__/astro/skyscore-grid/v5");
   const keys = [
     "west",
     "south",
@@ -9370,7 +9373,7 @@ function buildSkyScoreGridCacheKey(reqUrl: URL) {
 }
 
 function buildAstroInspectCacheKey(reqUrl: URL, lat: number, lon: number, hourOffset: number) {
-  const next = new URL(reqUrl.origin + "/__cache__/astro/inspect/v2");
+  const next = new URL(reqUrl.origin + "/__cache__/astro/inspect/v3");
   next.searchParams.set("lat", String(Math.round(lat * 1000) / 1000));
   next.searchParams.set("lon", String(Math.round(lon * 1000) / 1000));
   next.searchParams.set("hour", String(clampInt(hourOffset, 0, 47)));
@@ -9465,9 +9468,14 @@ async function fetchSkyImageGridPointsPass(args: {
     "wind_speed_10m",
     "wind_gusts_10m",
     "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
   ].join(",");
 
-  const { startHourIso, endHourIso } = buildUtcHourWindow(args.hourOffset, 2);
+  const { startHourIso } = buildUtcHourWindow(args.hourOffset, 2);
+  // One UTC day of atmospheric inputs supports all selected hours that day.
+  // Ten variables still cost one weighted call/location; selected-hour scoring is unchanged.
+  const day = startHourIso.slice(0, 10);
 
   for (const block of chunks) {
     const lats = block.map((p) => p.lat.toFixed(4)).join(",");
@@ -9480,17 +9488,14 @@ async function fetchSkyImageGridPointsPass(args: {
       `&hourly=${encodeURIComponent(hourly)}` +
       `&wind_speed_unit=ms` +
       `&timezone=GMT` +
-      `&start_hour=${encodeURIComponent(startHourIso)}` +
-      `&end_hour=${encodeURIComponent(endHourIso)}`;
+      `&start_hour=${encodeURIComponent(`${day}T00:00`)}` +
+      `&end_hour=${encodeURIComponent(`${day}T23:00`)}`;
 
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), OPEN_METEO_SKYGRID_TIMEOUT_MS);
 
     try {
-      const res = await fetch(upstream, {
-        signal: ctrl.signal,
-        headers: { accept: "application/json" },
-      });
+      const res = await fetchOpenMeteoPointBatch(upstream, ctrl.signal);
 
       if (!res.ok) {
         continue;
@@ -9509,7 +9514,7 @@ async function fetchSkyImageGridPointsPass(args: {
         const times: string[] = Array.isArray(h?.time) ? h.time : [];
 
         let hourIdx = times.findIndex((t: string) => String(t).slice(0, 13) === startHourIso.slice(0, 13));
-        if (hourIdx < 0) hourIdx = 0;
+        // Missing requested hour remains missing; never substitute another forecast period.
 
         const pick = (name: string) => {
           const arr = h?.[name];
@@ -9533,6 +9538,8 @@ async function fetchSkyImageGridPointsPass(args: {
           windMps: pick("wind_speed_10m"),
           gustMps: pick("wind_gusts_10m"),
           humidityPct: pick("relative_humidity_2m"),
+    precipitationMm: pick("precipitation"),
+    weatherCode: pick("weather_code"),
         });
       }
     } catch {
@@ -9670,7 +9677,7 @@ async function buildSkyScoreGridPayload(args: {
     const siteLookup = lookupBortle(p.lat, p.lon);
     const siteScore01 = computeSiteScore01Canonical(p.lat, p.lon);
 
-    const weather01 = clamp01(
+    let weather01 = clamp01(
       transparency01 * 0.40 +
       surfaceStability01 * 0.16 +
       darkness01 * 0.20 +
@@ -9678,8 +9685,9 @@ async function buildSkyScoreGridPayload(args: {
       aerosols01 * 0.12
     );
 
+    if ((p.precipitationMm ?? 0) > 0.05 || (p.weatherCode ?? 0) >= 51 || (p.cloudTotal ?? 0) >= 95) weather01 = Math.min(weather01, 0.08);
     const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
-    const score = Math.round(observer01 * 100);
+    const score = skyMissingInputs(p).length ? null : Math.round(observer01 * 100);
 
     return {
       ...p,
@@ -9700,7 +9708,7 @@ async function buildSkyScoreGridPayload(args: {
   });
 
   const lookup = buildSkyPointLookup(scored, stepUsed);
-  const scores: number[] = [];
+  const scores: Array<number | null> = [];
 
   const lonSpan = args.bounds.east - args.bounds.west;
   const latSpan = args.bounds.north - args.bounds.south;
@@ -9712,7 +9720,8 @@ async function buildSkyScoreGridPayload(args: {
     for (let x = 0; x < args.width; x++) {
       const u = x / Math.max(1, args.width - 1);
       const lon = args.bounds.west + u * lonSpan;
-      scores.push(Math.round(sampleSkyScoreBilinear(lookup, stepUsed, lat, lon)));
+      const score = sampleSkyScoreBilinear(lookup, stepUsed, lat, lon);
+      scores.push(score == null ? null : Math.round(score));
     }
   }
 
@@ -9729,6 +9738,7 @@ async function buildSkyScoreGridPayload(args: {
     width: args.width,
     height: args.height,
     scores,
+    integrityVersion: 1,
     points: args.includePoints
       ? scored.map((p) => ({
           lat: p.lat,
@@ -9783,6 +9793,8 @@ async function buildAstroInspectPayload(args: {
     "wind_speed_10m",
     "wind_gusts_10m",
     "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
   ].join(",");
 
   const { startHourIso, endHourIso } = buildUtcHourWindow(hourOffset, 2);
@@ -9821,7 +9833,7 @@ async function buildAstroInspectPayload(args: {
   const h = row?.hourly ?? {};
   const times: string[] = Array.isArray(h?.time) ? h.time : [];
   let hourIdx = times.findIndex((t: string) => String(t).slice(0, 13) === startHourIso.slice(0, 13));
-  if (hourIdx < 0) hourIdx = 0;
+  // Missing requested hour remains missing; never substitute another forecast period.
 
   const pick = (name: string) => {
     const arr = h?.[name];
@@ -9840,6 +9852,8 @@ async function buildAstroInspectPayload(args: {
     windMps: pick("wind_speed_10m"),
     gustMps: pick("wind_gusts_10m"),
     humidityPct: pick("relative_humidity_2m"),
+          precipitationMm: pick("precipitation"),
+          weatherCode: pick("weather_code"),
   };
 
   const aerosolSnapshot = await fetchAerosolSnapshot(lat, lon, "auto");
@@ -9879,7 +9893,7 @@ async function buildAstroInspectPayload(args: {
   const site = lookupBortle(lat, lon);
   const siteScore01 = computeSiteScore01Canonical(lat, lon);
 
-  const weather01 = clamp01(
+  let weather01 = clamp01(
     transparency01 * 0.40 +
     surfaceStability01 * 0.16 +
     darkness01 * 0.20 +
@@ -9887,8 +9901,9 @@ async function buildAstroInspectPayload(args: {
     aerosols01 * 0.12
   );
 
+  if ((point.precipitationMm ?? 0) > 0.05 || (point.weatherCode ?? 0) >= 51 || (point.cloudTotal ?? 0) >= 95) weather01 = Math.min(weather01, 0.08);
   const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
-  const skyScore = Math.round(observer01 * 100);
+  const skyScore = skyMissingInputs(point).length ? null : Math.round(observer01 * 100);
 
   return {
     ok: true,
@@ -9896,6 +9911,9 @@ async function buildAstroInspectPayload(args: {
     lon,
     hourOffset,
     skyScore,
+    integrityVersion: 1,
+    scoreDomain: "0-100",
+    quality: { status: skyScore == null ? "insufficient" : "complete", missing: skyMissingInputs(point) },
     weather01,
     darkness01,
     transparency01,
@@ -9905,6 +9923,8 @@ async function buildAstroInspectPayload(args: {
     aerosols01,
     siteScore01,
     humidityPct: point.humidityPct,
+    precipitationMm: point.precipitationMm,
+    weatherCode: point.weatherCode,
     cloudTotal: point.cloudTotal,
     cloudLow: point.cloudLow,
     cloudMid: point.cloudMid,
@@ -14157,6 +14177,27 @@ async function handleWorkerRequest(
       });
     }
 
+    if (url.pathname === "/api/openmeteo/car" || url.pathname === "/api/openmeteo/day-context") {
+      if (request.method !== 'GET') return new Response(null, {status:405,headers:withCors({allow:'GET'})});
+      const lat=url.searchParams.get('lat'),lon=url.searchParams.get('lon');
+      const history=url.pathname.endsWith('day-context');
+      const upstream=new URL(history?'https://archive-api.open-meteo.com/v1/archive':'https://api.open-meteo.com/v1/forecast');
+      upstream.search=new URLSearchParams({latitude:lat??'',longitude:lon??'',temperature_unit:'fahrenheit',wind_speed_unit:'mph',timezone:'auto'}).toString();
+      if(history){
+        const date=url.searchParams.get('date')??'';
+        upstream.searchParams.set('start_date',date);upstream.searchParams.set('end_date',date);
+        upstream.searchParams.set('hourly','temperature_2m,cloudcover,windspeed_10m,wind_gusts_10m,precipitation');
+      } else {
+        upstream.searchParams.set('forecast_days','5');
+        upstream.searchParams.set('current','temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,visibility');
+        upstream.searchParams.set('hourly','temperature_2m,weather_code,precipitation_probability,wind_speed_10m');
+        upstream.searchParams.set('daily','weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max');
+      }
+      if(lat?.includes(',') || lon?.includes(',')) return new Response(null,{status:400,headers:withCors({})});
+      const response=await fetchOpenMeteo(upstream,env,{signal:request.signal,cache:caches.default,waitUntil:p=>ctx.waitUntil(p)});
+      return new Response(response.body,{status:response.status,headers:withCors(Object.fromEntries(response.headers))});
+    }
+
     if (url.pathname === "/api/openmeteo/hourly" || url.pathname === "/v1/openmeteo/hourly") {
       const built = buildOmHourlyUpstream(url);
       if (!built.ok) {
@@ -14166,6 +14207,9 @@ async function handleWorkerRequest(
         });
       }
 
+      try { validateOpenMeteoRequest(built.upstreamUrl); } catch {
+        return new Response(JSON.stringify({ok:false,error:'invalid-openmeteo-request'}),{status:400,headers:withCors({'content-type':'application/json'})});
+      }
       const cacheKey = buildOmHourlyCacheKey(url, built.lats, built.lons, built.units);
 
       return swrFetchJson(request, ctx, {
@@ -14443,10 +14487,13 @@ async function handleWorkerRequest(
         cacheKey,
         ttlSeconds: ASTRO_TTL_SECONDS,
         staleSeconds: ASTRO_STALE_SECONDS,
+        allowExpiredFallback: false,
         fetchUpstream: async () => {
           const hourly = [
             "temperature_2m",
             "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
             "cloud_cover",
             "cloud_cover_low",
             "cloud_cover_mid",
@@ -14642,6 +14689,7 @@ async function handleWorkerRequest(
         cacheKey,
         ttlSeconds: ASTRO_TTL_SECONDS,
         staleSeconds: ASTRO_STALE_SECONDS,
+        allowExpiredFallback: false,
         fetchUpstream: async () => {
           const payload = await buildAstroInspectPayload({ lat, lon, hourOffset });
           return new Response(JSON.stringify(payload), {
@@ -14676,10 +14724,11 @@ async function handleWorkerRequest(
 
       const cacheKey = buildSkyScoreGridCacheKey(url);
 
-      return swrFetchJson(request, ctx, {
+      const response = await swrFetchJson(request, ctx, {
         cacheKey,
         ttlSeconds: ASTRO_TTL_SECONDS,
         staleSeconds: ASTRO_STALE_SECONDS,
+        allowExpiredFallback: false,
         fetchUpstream: async () => {
           const payload = await buildSkyScoreGridPayload({
             bounds: { west, south, east, north },
@@ -14700,6 +14749,7 @@ async function handleWorkerRequest(
           });
         },
       });
+      return protectLegacySkyGrid(response, url.searchParams.get('integrity') === '1');
     }
 
     if (url.pathname.startsWith("/v1/radar/rainviewer/tiles/")) {
@@ -15042,8 +15092,8 @@ async function handleWorkerRequest(
     }
 
     if (url.pathname === "/api/marine/forecast" || url.pathname === "/v1/marine/forecast") {
-      const lat = Number(url.searchParams.get("lat"));
-      const lon = Number(url.searchParams.get("lon"));
+      const lat = Number(url.searchParams.get("lat")?.trim() || NaN);
+      const lon = Number(url.searchParams.get("lon")?.trim() || NaN);
       if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
         return new Response(JSON.stringify({ ok: false, error: "lat and lon must be valid coordinates" }), {
           status: 400,
@@ -15091,7 +15141,7 @@ async function handleWorkerRequest(
             ok: true,
             provider,
             requestedPoint: { lat, lon },
-            fetchedAt: new Date().toISOString(),
+            fetchedAt: response.headers.get("x-omni-fetched-at"),
             sourceUpdatedAt: null,
             payload,
           }), { headers: { "content-type": "application/json; charset=utf-8" } });
@@ -15274,6 +15324,7 @@ async function handleWorkerRequest(
 
   const cacheKeyUrl = new URL(request.url);
   cacheKeyUrl.pathname = "/__cache__/api/current";
+  cacheKeyUrl.searchParams.set("integrity", "1");
   cacheKeyUrl.searchParams.set("lat", String(latKey));
   cacheKeyUrl.searchParams.set("lon", String(lonKey));
   cacheKeyUrl.searchParams.set("units", units);
@@ -15317,6 +15368,7 @@ async function handleWorkerRequest(
   const cacheKeyUrl = new URL(request.url);
   cacheKeyUrl.pathname = "/__cache__/api/current/batch";
   cacheKeyUrl.search = "";
+  cacheKeyUrl.searchParams.set("integrity", "1");
   cacheKeyUrl.searchParams.set("lat", parsedPoints.map((point) => String(roundCoordKey(point.lat, 0.05))).join(","));
   cacheKeyUrl.searchParams.set("lon", parsedPoints.map((point) => String(roundCoordKey(point.lon, 0.05))).join(","));
   cacheKeyUrl.searchParams.set("units", units);
@@ -15524,6 +15576,8 @@ async function handleWorkerRequest(
           "apparent_temperature",
           "dew_point_2m",
           "relative_humidity_2m",
+    "precipitation",
+    "weather_code",
           "cloud_cover",
           "precipitation_probability",
           "visibility",
@@ -15645,6 +15699,7 @@ async function handleWorkerRequest(
 
       const cacheKeyUrl = new URL(request.url);
       cacheKeyUrl.pathname = "/__cache__/land-extremes";
+      cacheKeyUrl.search = ""; // Unknown client parameters must not fragment the fixed dataset.
       cacheKeyUrl.searchParams.set("unit", unit);
       cacheKeyUrl.searchParams.set("v", LAND_EXTREMES_POINTS_VERSION);
       const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
@@ -16492,7 +16547,8 @@ async function handleWorkerRequest(
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const requestContext = createRequestContext(request);
-    return withErrorBoundary(requestContext, () => handleWorkerRequest(request, env, ctx, requestContext));
+    return withOpenMeteoContext({env,localDevelopment:['localhost','127.0.0.1','[::1]'].includes(new URL(request.url).hostname),cache:caches.default,waitUntil:task=>ctx.waitUntil(task)},
+      () => withErrorBoundary(requestContext, () => handleWorkerRequest(request, env, ctx, requestContext)));
   },
   async scheduled(_controller: ScheduledController, env: Env, _ctx: ExecutionContext): Promise<void> {
     await ingestNationalRadarManifest(env);

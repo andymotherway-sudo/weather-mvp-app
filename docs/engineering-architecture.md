@@ -157,3 +157,14 @@ Style reference: https://www.maptiler.com/maps/streets/ . Street detail emerges 
 ### Dual-pol extension — candidate 1.1.372 / 10390
 
 The dedicated WeatherPower Level III allowlist now includes N0C and N0X in source. N0C requires empty provider wire units and displays unitless; N0X requires dB. Client and Worker reject cross-product identities and mismatched units. Both reuse the existing bounded histories, caches, coalescing, deadlines and freshness checks. IEM automatic fallback is limited to compatible reflectivity/base velocity; CC/ZDR have explicit unavailable states. Manual IEM selection resets a dual-pol selection to reflectivity. Known dual-pol legends remain available during loading, while imagery attribution and exported quantity follow the actual selected source. Production activation and authenticated parity are pending approval; the deployed adapter still supports N0B/N0G only.
+
+### Phase 2C — centralized Open-Meteo access (local, not activated)
+
+All Open-Meteo builders in the legacy Worker now use a lexical provider transport backed by request-local AsyncLocalStorage. The reusable `services/openMeteoProvider.ts` maps only known HTTPS endpoints, authenticates with a Worker header, validates bounded requests and caches credential-free identities. Pending requests share buffered data rather than request-owned response streams. Per-isolate admission/coalescing/backoff is explicitly not a global quota guarantee. No infrastructure binding was provisioned.
+
+Android Auto and historical day context migrate to fixed Worker routes; existing forecast/model/astro/AQ/current/widget routes retain contracts. Seven-day marine uses UTC marine+atmospheric responses with distinct grid provenance. Production configuration remains unchanged; coordinated Worker acceptance must precede a new app release. See [Phase 2C provider report](openmeteo-commercial-readiness.md) for the complete inventory, controls, model and acceptance gates.
+
+
+### Phase2D.1 collection reuse
+
+Open-Meteo fixed Extremes batches now use one metric source and900s raw retention, with unit conversion at presentation and canonical fixed-dataset response identities. Astronomy exact-coordinate inputs use120s point caches retaining full UTC-day fields; selection/scoring still uses exact valid hour, existing sampling resolution and missing-data guards. Per-point retention is bounded by the raw response's original remaining TTL. Overlapping batches fetch only missing points. Background astronomy and nonselected Land collection are suppressed. These are POP-local/isolate-local savings; there is no global coordinator or account-wide semaphore. No new infrastructure/binding was added. See the provider report for CPU/bytes tradeoffs and the separately scoped shared-collection proposal.

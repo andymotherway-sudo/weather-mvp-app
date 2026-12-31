@@ -56,7 +56,7 @@ function formatSiteSource(forecast: LocationAstroForecast) {
 function heroSubtitle(forecast: LocationAstroForecast) {
   const bortle = forecast.site?.bortleClass;
 
-  if (bortle != null && bortle <= 2 && forecast.peakScore >= 70) {
+  if (bortle != null && bortle <= 2 && (forecast.peakScore ?? -1) >= 70) {
     return 'Dark-site observing potential tonight.';
   }
   if (bortle != null && bortle >= 7) {
@@ -88,7 +88,7 @@ export function AstroHeroCard({ forecast, onLearnSkyScore }: Props) {
 
       <View style={styles.heroRow}>
         <View style={styles.scoreWrap}>
-          <Text style={styles.score}>{forecast.peakScore}</Text>
+          <Text style={styles.score}>{forecast.peakScore ?? '—'}</Text>
           <Text style={styles.scoreLabel}>Sky Score</Text>
         </View>
 

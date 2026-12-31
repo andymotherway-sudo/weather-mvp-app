@@ -9,7 +9,8 @@ type Props = {
   title?: string;
 };
 
-function scoreTone(score: number) {
+function scoreTone(score: number | null) {
+  if (score == null) return '#94A3B8';
   if (score >= 85) return '#22C55E';
   if (score >= 70) return '#84CC16';
   if (score >= 55) return '#FACC15';
@@ -145,7 +146,7 @@ export function AstroHourlyStrip({
 
               <View style={styles.heroRow}>
                 <View style={[styles.scoreBadge, { borderColor: tone }]}>
-                  <Text style={[styles.scoreText, { color: tone }]}>{hour.score}</Text>
+                  <Text style={[styles.scoreText, { color: tone }]}>{hour.score ?? '—'}</Text>
                 </View>
 
                 <View style={styles.heroMeta}>

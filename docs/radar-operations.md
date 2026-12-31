@@ -1,5 +1,28 @@
 # Radar Operations
 
+## Phase 2B capacity and diagnostics
+
+December 30, 2026: [capacity and commercial analysis](weatherpower-capacity-and-cost.md) completed locally under PEI-2.4. Production has **not** received these changes. Phase 1/2A release/device gates remain open. The earlier deployment record below is historical; read-only deployment verification was unavailable in this session.
+
+Local changes reduce persistent LRU touches to once/minute/tile (exact expiry unchanged), return a controlled 503/Retry-After 15 on uncaught gateway storage/runtime failures, and add bounded process-lifetime aggregates to the existing authenticated gateway-stats endpoint. Counters include request/completion counts, summed/max gateway latency, exception count and fixed product/kind/frame-age dimensions. No precise locations, sites, tile URLs, credentials or personal identifiers are recorded. Process counters reset on reconstruction; persisted counters have a different lifetime. Do not divide mismatched reporting windows to estimate hit rate.
+
+Existing provider limits are unchanged: eight concurrent cold jobs, 16 HTTP hops/s, 128 pending jobs, three-second admission wait, ten-second total deadline. Shared tile cache remains 512 MiB or 20,000 rows, 24-hour TTL. Warm hits do not consume upstream pacing. Repeated immutable tiles can refetch after eviction/expiry; edge caches are not globally shared. Two-hop cold delivery yields at most eight resources/s before other constraints; this is a configured ceiling, not provider permission or a benchmark.
+
+Read-only current telemetry attempt at `2026-12-30T22:20:58.992Z`: existing Cloudflare session returned 401 on aggregates and subsequent management reads returned 429; diagnostic token unavailable. These are management API results, not new WeatherPower failures. Actual current cost, cache effectiveness, CPU/SQL usage and post-protection upstream relief remain unknown. Historical traffic audit remains dated evidence only.
+
+Reproduce without live load:
+
+```text
+node scripts/weatherpower-capacity.mjs docs/data/weatherpower-capacity
+node --test scripts/*.test.mjs
+```
+
+Worker validation uses the documented isolated WSL workspace and `vitest --run`, not native Windows Worker tooling. Latest Phase 2B: app 138/138; Worker 144/144; separate unit command 17/17 (included in 144); both type checks and app lint pass. Real gateway tests include 1,000 duplicate requests → one mocked fetch, 32 cold tiles +8,000 warm requests →32 mocked fetches, deadline, persisted cooldown, expiry, storage failure and invalid PNG signature. Logical distributed simulations are not real provider throughput tests. PNG signature validation does not prove full decode/CRC correctness or visible echoes.
+
+For a future authorized telemetry session, `scripts/weatherpower-usage-readonly.mjs <output-json-path>` uses the existing WSL Wrangler session for aggregate-only reads and, only if the diagnostic token already exists in the runtime, the cache-only stats endpoint. Do not paste tokens into commands/files. No auth refresh, deployment or provider fetch is performed by that script. Establish a baseline and comparable elapsed window, recording deployment version, restarts, edge hits, DO hits/coalescing, HTTP-hop attempts, 429/5xx/cooldown, cache bytes/entries, and billed CPU/SQL. Request/frame uniqueness and pure provider/device latency remain separate measurement gaps.
+
+Public-release gates: authenticated ordinary-cohort metrics; verified account pricing/allowances; provider sustained/burst/concurrency and immutable-retention agreement; isolated mocked geography/POP/refresh bursts; exact-build native playback/pan/zoom/background/export/unavailable acceptance. Expected modeled 10,000/100,000-MAU bursts exceed current cold-work limits. Do not “solve” that by multiplying independent gateway budgets, prewarming the whole country, or blindly raising limits. Keep RainViewer/quantity-correct IEM fallback, attribution, CC/ZDR gating and owned-ingestion pause unchanged.
+
 December 30 protection activation: approved Worker `6237b500-17e2-482d-a9dc-d35704b343a1` is deployed with the shared SQLite gateway. An initial native-fetch receiver failure was corrected and bounded national/local timeline, PNG and edge-cache smoke checks passed. See [deployment evidence and remaining validation](weatherpower-provider-protection.md#production-activation-and-recovery). CC/ZDR stays disabled; ingestion remains paused. Live authenticated gateway metrics and nationwide capacity remain open.
 
 ## WeatherPower MRMS activation
@@ -302,3 +325,8 @@ before pacing cold upstream work. CC/ZDR remains off. No new production deployme
 or change to owned ingestion has occurred.
 
 The user reopened the provider-load/scalability review before CC/ZDR activation. Production host-level analytics for the preceding 24 hours reports about 12,570 WeatherPower renderer requests, including 2,912 HTTP 429 and 3,359 HTTP 503; the current deployed version also had 174 HTTP 429. The busiest minute had about 1,738 renderer requests. These are adaptive estimates, not origin-render counts. Prioritize shared provider backpressure, retry/cooldown handling, tile request coordination, stricter miss admission and upstream telemetry before further product/cohort expansion. See [traffic audit and implementation sequence](weatherpower-traffic-audit.md). No Worker deployment or paid activation occurred.
+
+
+### Phase2D.1 telemetry reconciliation
+
+Read-only Cloudflare access recovered December30; production remains `6237b500-17e2-482d-a9dc-d35704b343a1`. Current-version sample is six renderer200 responses, no basis for capacity certification. Prior429/503 traffic belongs to older deployments. Production lacks `WEATHERPOWER_PROBE_TOKEN` although development has that binding; no token was replaced or added. Phase2B local diagnostics are not deployed measurements. Billing access403 and SQL metrics remain gates. See [current capacity evidence](weatherpower-capacity-and-cost.md#phase2d1-read-only-telemetry-update). No radar flags/products/camera/fallback or owned-ingestion state changed.

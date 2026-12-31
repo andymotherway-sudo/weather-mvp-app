@@ -134,12 +134,12 @@ export const LEARN_TOPICS: LearnTopic[] = [
     id: 'activity-scores',
     title: 'Activity Scores',
     summary:
-      'Activity scores are simple fit ratings for specific plans like running, hiking, camping, boating, flying, fishing, and stargazing. Higher scores mean the weather lines up better for that activity.',
+      'Activity scores are 0–100 planning ratings for running, hiking, camping, fishing and stargazing. Missing required inputs withhold a score; unavailable never means favorable.',
     bullets: [
       'Running and hiking weigh comfort, air quality, UV, wind, and rain.',
       'Camping weighs overnight comfort, wind, rain, fire weather, and nearby restrictions when available.',
-      'Fishing and boating lean heavily on wind, gusts, rain, and sky conditions.',
-      'Flying emphasizes visibility, wind, gusts, and precipitation risk.',
+      'Fishing summarizes land-weather comfort; consult Nautical for seas, tides and marine planning.',
+      'Flying and boating direct you to Aviation and Nautical. General land weather cannot establish flight suitability or favorable seas.',
       'Stargazing uses Sky Score, cloud layers, aerosols, and moonlight.',
     ],
     body:
@@ -1180,12 +1180,12 @@ export const LEARN_TOPICS: LearnTopic[] = [
       { label: 'Aerosol context', value: 'Optical depth / haze / smoke loading' },
     ],
     bullets: [
-      'A higher Sky Score means the sky is more usable for observing, not just darker on paper.',
+      'A higher usable Sky Score indicates better modeled observing conditions. Missing required cloud, visibility, humidity, wind/gust or precipitation context withholds the score.',
       'Bortle class sets the local darkness ceiling while cloud layers set the largest weather penalty.',
       'Moonlight, haze, humidity, and wind can all reduce the score even on an otherwise clear night.',
     ],
     body:
-      'Sky Score is designed to answer a practical question: “Is tonight actually worth going out for?” It is not a formal astronomy standard. OMNIwx uses it as a forecast convenience metric that starts with local site darkness and cloud structure, then adjusts for transparency, moonlight, and stability.',
+      'Sky Score is designed to answer a practical question: “Is tonight actually worth going out for?” It is not a validated astronomical seeing forecast. Missing scores are excluded from observing rankings and shown as unavailable. OMNIwx uses it as a forecast convenience metric that starts with local site darkness and cloud structure, then adjusts for transparency, moonlight, and stability.',
     insight:
       'A true-dark time alone can still be disappointing. Sky Score is meant to catch the difference between dark and usable.',
   },

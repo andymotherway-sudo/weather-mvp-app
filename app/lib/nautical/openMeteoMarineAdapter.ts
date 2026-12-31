@@ -8,6 +8,7 @@ import type {
 type NumericArray = (number | null | undefined)[];
 
 export type OpenMeteoMarinePayload = {
+  omni_sources?: MarineForecastContract["sourceGrids"];
   latitude?: number;
   longitude?: number;
   timezone?: string;
@@ -46,7 +47,10 @@ function numberAt(values: NumericArray | undefined, index: number) {
 }
 
 function isoTime(value: string | number | null | undefined, utcOffsetSeconds = 0) {
-  if (typeof value === 'number') return new Date(value * 1000).toISOString();
+  if (typeof value === 'number') {
+    const date = new Date(value * 1000);
+    return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+  }
   if (typeof value !== 'string') return null;
   if (value.endsWith('Z') || /[+-]\d\d:\d\d$/.test(value)) {
     const parsed = Date.parse(value);
@@ -61,10 +65,11 @@ function isoTime(value: string | number | null | undefined, utcOffsetSeconds = 0
 }
 
 function knots(value: number | null, unit: string | undefined) {
-  if (value == null) return null;
+  if (value == null || value < 0) return null;
   if (unit === 'm/s') return value * MS_TO_KTS;
   if (unit === 'km/h') return value * KPH_TO_KTS;
   if (unit === 'kn') return value;
+  if (unit === 'mph') return value * 0.868976;
   return null;
 }
 
@@ -94,18 +99,14 @@ function gridDistanceKm(requested: { lat: number; lon: number }, grid: { lat: nu
 }
 
 function missingFields(hours: MarineForecastHour[]) {
-  const first = hours[0];
-  if (!first) return ['forecast'];
-  const fields: [string, unknown][] = [
-    ['total wave', first.totalWave.heightM],
-    ['wind waves', first.windWave.heightM],
-    ['primary swell', first.primarySwell.heightM],
-    ['wind', first.wind.speedKts],
-    ['sea-surface temperature', first.seaSurfaceTempC],
+  if (!hours.length) return ['forecast'];
+  const fields: [string, (h: MarineForecastHour) => unknown][] = [
+    ['total wave', h=>h.totalWave.heightM], ['wind waves', h=>h.windWave.heightM],
+    ['primary swell', h=>h.primarySwell.heightM], ['wind', h=>h.wind.speedKts],
+    ['sea-surface temperature', h=>h.seaSurfaceTempC], ['secondary swell', h=>h.secondarySwell?.heightM],
+    ['ocean current', h=>h.oceanCurrent?.speedKts],
   ];
-  if (!first.secondarySwell) fields.push(['secondary swell', null]);
-  if (!first.oceanCurrent) fields.push(['ocean current', null]);
-  return fields.filter(([, value]) => value == null).map(([name]) => name);
+  return fields.filter(([,get])=>hours.some(h=>get(h)==null)).map(([name])=>name);
 }
 
 export function adaptOpenMeteoMarineForecast({
@@ -122,30 +123,42 @@ export function adaptOpenMeteoMarineForecast({
   const hourly = payload.hourly ?? {};
   const units = payload.hourly_units ?? {};
   const times = hourly.time ?? [];
+  const valueAt = (field: keyof typeof hourly, index: number) => {
+    const value = numberAt(hourly[field] as NumericArray | undefined, index);
+    if (value == null) return null;
+    const unit = units[field];
+    if ((field.endsWith('_height') || field.endsWith('_period')) && value < 0) return null;
+    if ((field.endsWith('_direction') || field === 'wind_direction_10m') && (value < 0 || value > 360)) return null;
+    if (field.endsWith('_height')) return (unit === 'm' || unit === undefined) ? value : unit === 'ft' ? value * 0.3048 : null;
+    if (field.endsWith('_period')) return (unit === 's' || unit === undefined) ? value : null;
+    if (field.endsWith('_direction') || field === 'wind_direction_10m') return (unit === '\u00b0' || unit === undefined) ? value : null;
+    if (field === 'sea_surface_temperature') return (unit === '\u00b0C' || unit === undefined) ? value : unit === '\u00b0F' ? (value-32)*5/9 : null;
+    return value;
+  };
   const gridPoint = Number.isFinite(payload.latitude) && Number.isFinite(payload.longitude)
     ? { lat: payload.latitude as number, lon: payload.longitude as number }
     : null;
   const hours = times.reduce((items: MarineForecastHour[], time, index) => {
     const validAt = isoTime(time, payload.utc_offset_seconds ?? 0);
     if (!validAt) return items;
-    const secondaryHeight = numberAt(hourly.secondary_swell_wave_height, index);
-    const currentSpeedKts = knots(numberAt(hourly.ocean_current_velocity, index), units.ocean_current_velocity);
+    const secondaryHeight = valueAt('secondary_swell_wave_height', index);
+    const currentSpeedKts = knots(valueAt('ocean_current_velocity', index), units.ocean_current_velocity);
     items.push({
       validAt,
-      totalWave: wave(numberAt(hourly.wave_height, index), numberAt(hourly.wave_period, index), numberAt(hourly.wave_direction, index)),
-      windWave: wave(numberAt(hourly.wind_wave_height, index), numberAt(hourly.wind_wave_period, index), numberAt(hourly.wind_wave_direction, index)),
-      primarySwell: wave(numberAt(hourly.swell_wave_height, index), numberAt(hourly.swell_wave_period, index), numberAt(hourly.swell_wave_direction, index)),
-      secondarySwell: secondaryHeight == null ? null : wave(secondaryHeight, numberAt(hourly.secondary_swell_wave_period, index), numberAt(hourly.secondary_swell_wave_direction, index)),
-      wind: vector(knots(numberAt(hourly.wind_speed_10m, index), units.wind_speed_10m), numberAt(hourly.wind_direction_10m, index), 'from_true_north'),
-      windGustKts: knots(numberAt(hourly.wind_gusts_10m, index), units.wind_gusts_10m),
-      oceanCurrent: currentSpeedKts == null ? null : vector(currentSpeedKts, numberAt(hourly.ocean_current_direction, index), 'toward_true_north'),
-      seaSurfaceTempC: numberAt(hourly.sea_surface_temperature, index),
+      totalWave: wave(valueAt('wave_height', index), valueAt('wave_period', index), valueAt('wave_direction', index)),
+      windWave: wave(valueAt('wind_wave_height', index), valueAt('wind_wave_period', index), valueAt('wind_wave_direction', index)),
+      primarySwell: wave(valueAt('swell_wave_height', index), valueAt('swell_wave_period', index), valueAt('swell_wave_direction', index)),
+      secondarySwell: secondaryHeight == null ? null : wave(secondaryHeight, valueAt('secondary_swell_wave_period', index), valueAt('secondary_swell_wave_direction', index)),
+      wind: vector(knots(valueAt('wind_speed_10m', index), units.wind_speed_10m), valueAt('wind_direction_10m', index), 'from_true_north'),
+      windGustKts: knots(valueAt('wind_gusts_10m', index), units.wind_gusts_10m),
+      oceanCurrent: currentSpeedKts == null ? null : vector(currentSpeedKts, valueAt('ocean_current_direction', index), 'toward_true_north'),
+      seaSurfaceTempC: valueAt('sea_surface_temperature', index),
     });
     return items;
   }, []);
   const missing = missingFields(hours);
   const displacement = gridDistanceKm(requestedPoint, gridPoint);
-  const availability = hours.length === 0 ? 'out_of_coverage' : missing.length ? 'partial' : 'available';
+  const availability = !hours.some(h=>h.totalWave.heightM!=null || h.windWave.heightM!=null || h.primarySwell.heightM!=null || h.seaSurfaceTempC!=null || h.oceanCurrent!=null) ? 'out_of_coverage' : missing.length ? 'partial' : 'available';
   const notices = [
     ...(displacement != null && displacement > 10 ? [`Returned marine grid is ${displacement.toFixed(1)} km from the requested point.`] : []),
     ...(hours.some((hour) => hour.oceanCurrent) ? ['Model currents are not suitable for coastal navigation.'] : []),
@@ -156,6 +169,7 @@ export function adaptOpenMeteoMarineForecast({
     availability,
     requestedPoint,
     gridPoint,
+    sourceGrids: payload.omni_sources,
     timezone: payload.timezone ?? null,
     generatedAt: fetchedAt,
     fetchedAt,
