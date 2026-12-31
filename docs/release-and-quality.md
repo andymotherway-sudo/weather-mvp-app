@@ -1,31 +1,38 @@
 # Release And Quality
 
-## Current Release Candidate — 1.1.374 / 10392
+## Current Release Candidate — 1.1.375 / 10393
 
-December 30, 2026. The Windows production runner created a fresh signed
-Android App Bundle from the reviewed tree. The development Worker remains the
-only Open-Meteo activation; the production Worker was not changed by this app
-build.
+December 31, 2026. This candidate adds the corrected WeatherPower rotation
+history request and deploys it to the production Worker before the Android
+package is built. The final artifact facts are recorded below after the
+canonical Windows build completes.
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.374` |
-| Android version code | `10392` |
+| App version | `1.1.375` |
+| Android version code | `10393` |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.374-10392.aab` |
-| Built | `2026-12-30 19:47:14 America/Phoenix` |
-| Size | `171,812,730` bytes |
-| SHA-256 | `3F3E75F9EE9B586BB0F061220E2717D0DAC80D6CBD1DB8E8855137F8B24D7D55` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.375-10393.aab` |
+| Built | `2026-12-31 07:41:05 America/Phoenix` |
+| Size | `171,813,054` bytes |
+| SHA-256 | `809EAA9E48253A05D20C09AE539FEEC5C422D7A4471E1734793CC0252213336B` |
+
+### WeatherPower rotation Worker activation — December 31, 2026
+
+The approved production deployment for the corrected low-level and mid-level
+rotation history integration is `37385811-52cc-4ef0-90ec-a786c48f2c19` from the
+reviewed source. The Worker now requests the provider's explicit 30-minute
+rotation window, validates the corrected `RotationTrack30min_` and
+`RotationTrackML30min_` identities, and preserves the existing WeatherPower
+attribution. Live production timeline checks returned 15 frames for each
+rotation product over a 60-minute request. A PNG tile check was unavailable on
+the sampled frame and remains a device/provider-delivery acceptance item.
 
 The canonical and handoff copies have identical size, timestamp and SHA-256.
 `jarsigner -verify` returned exit 0; the existing self-signed certificate-chain
-warnings remain expected. Local validation passed 154 application tests,
-application TypeScript, lint, and 168 Worker tests across 17 files. Remote CI,
-physical-device acceptance, Play upload and production Worker rollout remain
-separate gates.
-GitHub Actions CI run `52889263920` for commit `abd9727` passed both the app
-and Worker jobs. GitHub reported only the repository's existing Node.js 20
-action deprecation annotations.
+and ZIP-order warnings remain expected. Local validation for this candidate
+passed application TypeScript, lint, 9 focused app tests, and 36 Worker unit
+tests. Remote CI, physical-device acceptance and Play upload remain pending.
 
 December 30 provider-protection release: 1.1.373 / 10391. See
 [delivery design and validation limits](weatherpower-provider-protection.md).

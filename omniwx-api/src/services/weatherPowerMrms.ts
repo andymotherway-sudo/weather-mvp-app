@@ -103,7 +103,7 @@ async function requestWeatherPowerMrmsHistory(env: WeatherPowerMrmsEnv, product:
   const url = new URL(`${WEATHERPOWER_RENDER_BASE_URL}/v1/mrms/history`);
   url.searchParams.set("product", product);
   // Hail defaults to a 24-hour maximum upstream; pin the advertised 30-minute product.
-  if (product === "hail") url.searchParams.set("window", "30");
+  if (product === "hail" || product === "rotation" || product === "rotation_mid") url.searchParams.set("window", "30");
   if (product === "rain") url.searchParams.set("window", accumulationWindow!);
   const historyMinutes = [60, 120, 180].includes(minutes) ? minutes : 60;
   url.searchParams.set("minutes", String(historyMinutes));

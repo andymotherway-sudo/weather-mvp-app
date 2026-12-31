@@ -54,6 +54,7 @@ describe("WeatherPower MRMS service", () => {
   ])('accepts corrected %s frame identities', async (product, frame) => {
     const fetchSpy = vi.fn(async () => new Response(JSON.stringify({ frames: [{ key: frame, valid: '2026-12-30T02:10:00Z' }] })));
     const result = await fetchWeatherPowerMrmsHistory({ WEATHERPOWER_API_KEY: 'test-only' }, product, fetchSpy as typeof fetch, 60);
+    expect(new URL(String(fetchSpy.mock.calls[0][0])).searchParams.get('window')).toBe('30');
     expect(result).toMatchObject({ ok: true, frames: [{ key: frame }] });
   });
 

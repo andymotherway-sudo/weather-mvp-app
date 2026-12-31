@@ -256,7 +256,7 @@ All seven wrong-window tile probes returned 400. An unsupported 5-hour accumulat
 
 ### Rotation readiness — December 31, 2026
 
-Joshua corrected the WeatherPower rotation mapping. The six bounded public-history probes now return `RotationTrack30min_` for low-level `rotation` and `RotationTrackML30min_` for mid-level `rotation_mid`, with 15/30/45 frames at 60/120/180 minutes. Worker and Android integration is prepared locally with explicit frame-prefix validation and s⁻¹ legends; authenticated Worker parity, deployment and device acceptance remain pending. See [reproducible evidence and rotation validation](weatherpower-rotation-validation.md).
+Joshua corrected the WeatherPower rotation mapping. The six bounded public-history probes return `RotationTrack30min_` for low-level `rotation` and `RotationTrackML30min_` for mid-level `rotation_mid`, with 15/30/45 frames at 60/120/180 minutes. Production Worker version `37385811-52cc-4ef0-90ec-a786c48f2c19` now requests the required `window=30` parameter and live 60-minute checks returned 15 frames for both products. Android integration is included in candidate 1.1.375 / 10393 with explicit frame-prefix validation and s⁻¹ legends. PNG delivery and physical-device acceptance remain pending. See [reproducible evidence and rotation validation](weatherpower-rotation-validation.md).
 
 
 ### Single-site Level III delivery — December 30, 2026 (deployed with approval)
