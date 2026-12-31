@@ -11,7 +11,7 @@ type MarineForecastWorkerEnvelope = {
   payload: OpenMeteoMarinePayload;
 };
 
-/** Dormant bridge for the existing Marine Outlook until commercial approval. */
+/** Fetch the approved live model outlook through the Worker. */
 export async function fetchSevenDayMarineForecast(point: { lat: number; lon: number }): Promise<MarineForecastContract> {
   const params = new URLSearchParams({ lat: String(point.lat), lon: String(point.lon) });
   const response = await fetch(apiUrl(`/api/marine/forecast?${params.toString()}`));

@@ -95,12 +95,14 @@ test('cache policy distinguishes fresh, stale, expired and exact planning estima
   assert.equal(estimateMarineForecastCalls({ mau: 10_000, cacheHitRate: 0.92, weightedRequestMultiplier: 2 }).weightedCalls, 12_800);
 });
 
-test('dormant Marine Outlook client consumes the normalized contract without importing the live Nautical screen', async () => {
+test('live Marine Outlook screen consumes the normalized Worker contract', async () => {
   const [bridge, nautical] = await Promise.all([
     readFile(bridgeUrl, 'utf8'),
     readFile(new URL('../app/(tabs)/nautical.tsx', import.meta.url), 'utf8'),
   ]);
   assert.match(bridge, /adaptOpenMeteoMarineForecast/);
   assert.match(bridge, /\/api\/marine\/forecast/);
-  assert.doesNotMatch(nautical, /fetchSevenDayMarineForecast/);
+  assert.match(nautical, /useLiveMarineForecast/);
+  assert.match(nautical, /MarineForecastSeriesChart/);
+  assert.match(nautical, /Selected point/);
 });

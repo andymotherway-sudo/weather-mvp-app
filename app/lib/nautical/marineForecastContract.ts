@@ -1,7 +1,7 @@
 /**
  * Provider-neutral contract for the approved seven-day Marine Outlook spike.
- * This is deliberately not wired into the live Nautical screen until a
- * commercial provider, coverage policy, and device acceptance are approved.
+ * The contract is populated by the approved commercial Worker route and
+ * remains separate from observations and official NWS bulletin text.
  */
 
 export type MarineDataAvailability = 'available' | 'partial' | 'out_of_coverage' | 'stale' | 'unavailable';

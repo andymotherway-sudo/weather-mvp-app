@@ -46,6 +46,9 @@ import {
 } from '../lib/nautical/areas';
 import { useNauticalSummary } from '../lib/nautical/hooks';
 import { useMarineForecast } from '../lib/nautical/marineForecast';
+import { useLiveMarineForecast } from '../lib/nautical/liveMarineForecast';
+import type { MarineForecastContract } from '../lib/nautical/marineForecastContract';
+import { MarineForecastSeriesChart } from '../../components/nautical/MarineForecastSeriesChart';
 import {
   DEFAULT_NAUTICAL_STATION,
   NAUTICAL_STATIONS,
@@ -208,6 +211,10 @@ function areaContains(area: MarineArea, lat: number, lon: number) {
     lon >= area.bounds.minLon &&
     lon <= area.bounds.maxLon
   );
+}
+
+function marinePointLabel(forecast: MarineForecastContract) {
+  return `${forecast.requestedPoint.lat.toFixed(3)}°, ${forecast.requestedPoint.lon.toFixed(3)}°`;
 }
 
 function normalizeCountry(value?: string) {
@@ -778,6 +785,18 @@ export default function NauticalScreen() {
 
   const { forecast, loading: forecastLoading, error: forecastError, status: forecastStatus } =
     useMarineForecast(forecastZoneId, isZoneMode ? wfo : undefined);
+
+  const modelPoint = useMemo(() => {
+    if (isZoneMode && hasZoneCoordinates) return { lat: zoneLat, lon: zoneLon };
+    if (active && Number.isFinite(active.lat) && Number.isFinite(active.lon)) {
+      return { lat: active.lat, lon: active.lon };
+    }
+    const center = areaCenter(area);
+    return { lat: center.lat, lon: center.lon };
+  }, [active, area, hasZoneCoordinates, isZoneMode, zoneLat, zoneLon]);
+
+  const { forecast: modelForecast, loading: modelForecastLoading, error: modelForecastError } =
+    useLiveMarineForecast(modelPoint);
 
   const activeBuoy =
     allBuoys.find(
@@ -1672,6 +1691,64 @@ export default function NauticalScreen() {
               Retrieved {new Date(data.generatedAt).toLocaleString()}
             </Text>
           </Card>
+        )}
+
+        {/* LIVE MODEL OUTLOOK — independent from buoy observations and NWS wording */}
+        {modelForecast && modelForecast.hours.length > 0 && (
+          <Card style={styles.mainCard}>
+            <View style={styles.forecastHeaderRow}>
+              <Text style={styles.sectionLabel}>Seven-day model outlook</Text>
+              <Text style={styles.forecastBadge}>{modelForecast.source.provider}</Text>
+            </View>
+            <Text style={styles.simpleMeta}>
+              Selected point {marinePointLabel(modelForecast)} · {modelForecast.hours.length} hourly values
+            </Text>
+            {modelForecast.availability === 'partial' && (
+              <Text style={styles.simpleMeta}>Some model fields are unavailable for this point.</Text>
+            )}
+            <View style={styles.forecastRow}>
+              <Text style={styles.forecastPeriod}>Next valid hour</Text>
+              <Text style={styles.forecastText}>
+                {new Date(modelForecast.hours[0].validAt).toLocaleString()} · {' '}
+                {modelForecast.hours[0].totalWave.heightM != null
+                  ? `${(modelForecast.hours[0].totalWave.heightM * 3.28084).toFixed(1)} ft total waves`
+                  : 'total waves unavailable'}
+              </Text>
+            </View>
+            <View style={styles.forecastRow}>
+              <Text style={styles.forecastPeriod}>Wind</Text>
+              <Text style={styles.forecastText}>
+                {modelForecast.hours[0].wind.speedKts != null
+                  ? `${modelForecast.hours[0].wind.speedKts.toFixed(1)} kt ${degToCompass(modelForecast.hours[0].wind.directionDeg)}`
+                  : 'Unavailable'}
+                {modelForecast.hours[0].windGustKts != null ? ` · gusts ${modelForecast.hours[0].windGustKts.toFixed(1)} kt` : ''}
+              </Text>
+            </View>
+            <View style={styles.forecastRow}>
+              <Text style={styles.forecastPeriod}>Swell</Text>
+              <Text style={styles.forecastText}>
+                {modelForecast.hours[0].primarySwell.heightM != null
+                  ? `${(modelForecast.hours[0].primarySwell.heightM * 3.28084).toFixed(1)} ft · ${modelForecast.hours[0].primarySwell.periodS ?? '-'} s · ${degToCompass(modelForecast.hours[0].primarySwell.directionDeg)}`
+                  : 'Unavailable'}
+              </Text>
+            </View>
+            <MarineForecastSeriesChart
+              title="Significant wave height"
+              unit="ft"
+              points={modelForecast.hours.map((hour) => ({ validAt: hour.validAt, value: hour.totalWave.heightM == null ? null : hour.totalWave.heightM * 3.28084 }))}
+            />
+            <Text style={styles.simpleMeta}>
+              Forecast valid through {new Date(modelForecast.hours.at(-1)!.validAt).toLocaleString()} · {modelForecast.source.attribution}
+            </Text>
+          </Card>
+        )}
+
+        {!modelForecast && modelForecastLoading && (
+          <OmniStatusCard compact tone="loading" title="Loading marine model outlook" message="Loading the forecast for the selected point." />
+        )}
+
+        {!modelForecast && !modelForecastLoading && modelForecastError && (
+          <OmniStatusCard compact tone="unavailable" title="Marine model outlook unavailable" message={modelForecastError} />
         )}
 
         {/* COASTAL & OFFSHORE FORECAST */}

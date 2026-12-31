@@ -574,3 +574,9 @@ regressions pass (154 and 168 respectively). Remote CI, exact-build phone,
 widget, parked Android Auto and export acceptance, Play upload, and any
 production Worker activation remain release gates.
 GitHub Actions CI run `52889263920` for commit `abd9727` passed both jobs.
+
+### Phase 2D.3 — Live Nautical forecast integration
+
+PEI-5.1 moved from Partially implemented to Implemented — acceptance pending. The existing Open-Meteo Professional marine bridge is now connected to the customer Nautical screen through `useLiveMarineForecast`; selected zone coordinates, active-place coordinates, or the selected marine-area center are sent to the Worker without substituting a buoy location. A ten-minute point-keyed app cache prevents chart/hour navigation from refetching the dataset, and cancelled requests cannot overwrite a later location.
+
+The UI now keeps three sources separate: NOAA buoy observations, official NWS marine bulletin wording, and the seven-day Open-Meteo model outlook. The model card reports the requested point, actual hourly horizon, partial-field state, separate wave/swell values, wind, and source attribution. No production fixture is rendered as a live forecast. Regression evidence: focused marine suite 10/10, TypeScript no diagnostics, and lint 0 errors (repository warnings remain). Remaining acceptance is exact-build physical-device validation across PZZ655, Puget Sound, Seattle, Newport, offshore Pacific/Atlantic, Great Lakes and inland Arizona, including location switching and cache reuse.

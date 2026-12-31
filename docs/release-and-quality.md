@@ -1,21 +1,32 @@
 # Release And Quality
 
-## Current Release Candidate — 1.1.376 / 10394
+## Current Release Candidate — 1.1.377 / 10395
 
-December 31, 2026. This candidate preserves valid NOAA marine-zone bulletins
-when NWS omits optional per-period validity timestamps. The production Worker
-already has live Open-Meteo routing; this binary keeps the existing endpoint
-contract and adds the client-side parsing correction.
+December 31, 2026. This candidate connects the existing Open-Meteo Professional
+marine bridge to Nautical, while preserving independent NOAA buoy observations
+and official NWS marine bulletins. It also includes the PZZ655 parser fix for
+bulletins that omit optional per-period validity timestamps.
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.376` |
-| Android version code | `10394` |
+| App version | `1.1.377` |
+| Android version code | `10395` |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.376-10394.aab` |
-| Built | `2026-12-31 13:27:29 America/Phoenix` |
-| Size | `171,813,105` bytes |
-| SHA-256 | `35CCB3BED91A570D3AAC67B8C3E6865AE0B5B58848BF1B5D67D77CA20BFAC2BB` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.377-10395.aab` |
+| Built | `2026-12-31 15:41:41 America/Phoenix` |
+| Size | `171,815,075` bytes |
+| SHA-256 | `BAAA57E1ADBB875BE9B549A99D5C540777298055EFF50C054537481B0A9D480F` |
+
+### Live Nautical model outlook — December 31, 2026
+
+`useLiveMarineForecast` now requests the selected zone coordinates, active
+place, or marine-area center through the production Worker. A point-keyed
+ten-minute cache means changing chart variables or forecast hours reuses the
+same response. The screen shows the actual returned hourly horizon, separate
+wave and swell components, wind and source attribution, with explicit partial
+and unavailable states. Model guidance remains separate from buoy observations
+and NWS wording. Physical-device acceptance across representative coastal,
+offshore, Great Lakes and inland points is still required.
 
 ### NOAA marine bulletin parsing fix — December 31, 2026
 
