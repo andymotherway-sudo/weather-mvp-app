@@ -176,6 +176,20 @@ function stationForArea(area: MarineArea): NauticalStation {
   );
 }
 
+function stationNearestToPoint(lat: number, lon: number): NauticalStation {
+  return NAUTICAL_STATIONS
+    .filter((station) => Number.isFinite(station.latitude) && Number.isFinite(station.longitude))
+    .sort((a, b) => {
+      const distance = (station: NauticalStation) => {
+        const dLat = (station.latitude! - lat) * Math.PI / 180;
+        const dLon = (station.longitude! - lon) * Math.PI / 180;
+        const meanLat = (station.latitude! + lat) * Math.PI / 360;
+        return dLat * dLat + (dLon * Math.cos(meanLat)) ** 2;
+      };
+      return distance(a) - distance(b);
+    })[0] ?? DEFAULT_NAUTICAL_STATION;
+}
+
 function areaCenter(area: MarineArea) {
   return {
     lat: (area.bounds.minLat + area.bounds.maxLat) / 2,
@@ -640,11 +654,16 @@ export default function NauticalScreen() {
     zoneName?: string; // used in the tab
     name?: string; // used from polygon click
     wfo?: string;
+    lat?: string;
+    lon?: string;
   }>();
 
   const areaId = asString(params.areaId);
   const zoneId = asString(params.zoneId);
   const wfo = asString(params.wfo);
+  const zoneLat = Number(asString(params.lat));
+  const zoneLon = Number(asString(params.lon));
+  const hasZoneCoordinates = Number.isFinite(zoneLat) && Number.isFinite(zoneLon);
 
   // accept either `zoneName` or `name`
   const zoneName = asString(params.zoneName) ?? asString(params.name);
@@ -684,10 +703,17 @@ export default function NauticalScreen() {
   const supportsTides = isZoneMode ? false : area.supportsTides !== false;
 
   const initialStation: NauticalStation =
-    NAUTICAL_STATIONS.find((s) => s.id === area.tideStationId) ??
-    DEFAULT_NAUTICAL_STATION;
+    isZoneMode && hasZoneCoordinates
+      ? stationNearestToPoint(zoneLat, zoneLon)
+      : NAUTICAL_STATIONS.find((s) => s.id === area.tideStationId) ?? DEFAULT_NAUTICAL_STATION;
 
   const [station, setStation] = useState<NauticalStation>(initialStation);
+
+  useEffect(() => {
+    if (isZoneMode && hasZoneCoordinates) {
+      setStation(stationNearestToPoint(zoneLat, zoneLon));
+    }
+  }, [hasZoneCoordinates, isZoneMode, zoneLat, zoneLon]);
 
   useEffect(() => {
     syncNativeMarineTideStation({
