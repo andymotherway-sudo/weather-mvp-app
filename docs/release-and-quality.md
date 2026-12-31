@@ -1,21 +1,31 @@
 # Release And Quality
 
-## Current Release Candidate — 1.1.375 / 10393
+## Current Release Candidate — 1.1.376 / 10394
 
-December 31, 2026. This candidate adds the corrected WeatherPower rotation
-history request and deploys it to the production Worker before the Android
-package is built. The final artifact facts are recorded below after the
-canonical Windows build completes.
+December 31, 2026. This candidate preserves valid NOAA marine-zone bulletins
+when NWS omits optional per-period validity timestamps. The production Worker
+already has live Open-Meteo routing; this binary keeps the existing endpoint
+contract and adds the client-side parsing correction.
 
 | Field | Value |
 | --- | --- |
-| App version | `1.1.375` |
-| Android version code | `10393` |
+| App version | `1.1.376` |
+| Android version code | `10394` |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.375-10393.aab` |
-| Built | `2026-12-31 07:41:05 America/Phoenix` |
-| Size | `171,813,054` bytes |
-| SHA-256 | `809EAA9E48253A05D20C09AE539FEEC5C422D7A4471E1734793CC0252213336B` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.376-10394.aab` |
+| Built | `2026-12-31 13:27:29 America/Phoenix` |
+| Size | `171,813,105` bytes |
+| SHA-256 | `35CCB3BED91A570D3AAC67B8C3E6865AE0B5B58848BF1B5D67D77CA20BFAC2BB` |
+
+### NOAA marine bulletin parsing fix — December 31, 2026
+
+NWS marine-zone responses such as `PZZ655` include a valid `updated` issue
+time and official forecast wording but commonly omit `startTime` and
+`endTime` on individual periods. The previous client treated that optional
+metadata omission as “no bulletin,” which produced the empty zone screen shown
+in device testing. The parser now preserves the official periods, retains the
+issue timestamp, and leaves the validity window explicitly unknown when NWS
+does not supply it. The fix is in `app/lib/nautical/marineForecast.ts`.
 
 ### WeatherPower rotation Worker activation — December 31, 2026
 
