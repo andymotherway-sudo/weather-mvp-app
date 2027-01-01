@@ -141,9 +141,9 @@ test('Great Lakes zone navigation carries the selected polygon centroid into mod
   assert.match(zoneRoute, /lon:\s*Number\.isFinite/);
 });
 
-test('precise UK shipping polygons suppress only coarse METAREA context on the map', async () => {
+test('precise regional polygons suppress only coarse METAREA context on the map', async () => {
   const mapLayer = await readFile(new URL('../app/lib/maps/useMarineMapLayer.ts', import.meta.url), 'utf8');
-  assert.match(mapLayer, /hasPreciseUkAreas/);
-  assert.match(mapLayer, /area\.boundarySource === 'official-metoffice'/);
+  assert.match(mapLayer, /hasPreciseOfficialAreas/);
+  assert.match(mapLayer, /area\.boundarySource\?\.startsWith\('official-'\)/);
   assert.match(mapLayer, /area\.boundarySource === 'metarea-context'/);
 });

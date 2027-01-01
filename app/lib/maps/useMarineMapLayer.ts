@@ -458,16 +458,17 @@ export function useMarineMapLayer(args: {
   const { zones: marineZones } = useMarineZonesByBbox(marineBbox);
   const { areas: globalMarineAreas } = useGlobalMarineManifest(globalMarineViewport);
   const mergedGlobalMarineAreas = useMemo(() => {
-    // Met Office shipping polygons are the precise UK coastal/sea-area
-    // boundaries. The Worker also returns METAREA context rectangles for
-    // bulletin coverage; drawing both obscures the useful shipping areas.
-    // Keep context in the response for source/bulletin lookup, but omit it
-    // from the map whenever precise UK polygons are present in this viewport.
-    const hasPreciseUkAreas = globalMarineAreas.some(
-      (area) => area.boundarySource === 'official-metoffice' && area.precision === 'official',
+    // Official regional polygons (Met Office, BOM, ECCC, or NWS) are the
+    // precise coastal/sea-area boundaries. The Worker also returns METAREA
+    // context rectangles for bulletin coverage; drawing both obscures the
+    // useful regional areas. Keep context in the response for source/bulletin
+    // lookup, but omit it from the map when a precise official boundary is
+    // present in this viewport.
+    const hasPreciseOfficialAreas = globalMarineAreas.some(
+      (area) => area.boundarySource?.startsWith('official-') && area.precision === 'official',
     );
     const areas = globalMarineAreas.filter(
-      (area) => !(hasPreciseUkAreas && area.boundarySource === 'metarea-context'),
+      (area) => !(hasPreciseOfficialAreas && area.boundarySource === 'metarea-context'),
     );
     const names = new Set(areas.map((area) => area.name.trim().toLowerCase()));
     for (const area of CURATED_MARINE_AREAS.filter((candidate) => marineAreaIntersectsViewport(candidate, globalMarineViewport))) {
