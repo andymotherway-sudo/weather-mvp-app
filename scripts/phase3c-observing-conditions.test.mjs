@@ -61,3 +61,34 @@ test('observing outlook only emits supported findings', () => {
   assert.ok(messages.some((message) => /Dew risk increases/.test(message)));
   assert.ok(messages.some((message) => /wind/i.test(message)));
 });
+
+test('selected calm session is separated from later overnight gusts and dew', () => {
+  const hours = [
+    row('2026-01-01T19:00', { temperatureC: 12, dewPointC: 5, windMps: 2, gustMps: 3 }),
+    row('2026-01-01T20:00', { temperatureC: 11, dewPointC: 4, windMps: 2, gustMps: 3 }),
+    row('2026-01-01T21:00', { temperatureC: 10, dewPointC: 3, windMps: 2, gustMps: 3 }),
+    row('2026-01-02T04:00', { temperatureC: 7, dewPointC: 6.5, humidityPct: 94, windMps: 8, gustMps: 18 }),
+  ];
+  const forecast = { tonightHours: hours, bestStartTime: '2026-01-01T19:00', bestEndTime: '2026-01-01T21:00' };
+  const model = conditions.buildObservingConditions(forecast, { start: hours[0].time, end: '2026-01-01T22:00', durationHours: 3, reason: 'fixture' });
+  assert.equal(model.session.wind.condition, 'favorable');
+  assert.equal(model.overnight.wind.gustMps, 18);
+  assert.equal(model.session.dew.level, 'low');
+  assert.equal(model.overnight.dew.level, 'very-high');
+  assert.equal(model.session.temperature.changeC, -2);
+});
+
+test('explicit null selected window never falls back to generic practical window', () => {
+  const hours = [row('2026-01-01T19:00'), row('2026-01-01T20:00')];
+  const model = conditions.buildObservingConditions({ tonightHours: hours }, null);
+  assert.equal(model.practicalWindow?.durationHours, 2);
+  assert.equal(model.selectedWindow, null);
+  assert.equal(model.session.hours.length, 0);
+  assert.equal(model.session.wind.condition, 'insufficient');
+});
+
+test('temperature deltas use the preferred unit and preserve direction', () => {
+  assert.equal(conditions.formatTemperatureDelta(-8, 'imperial'), 'Falls 14°F');
+  assert.equal(conditions.formatTemperatureDelta(-8, 'metric'), 'Falls 8°C');
+  assert.equal(conditions.formatTemperatureDelta(null, 'imperial'), 'Insufficient data');
+});
