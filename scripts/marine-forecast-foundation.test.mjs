@@ -137,13 +137,16 @@ test('Great Lakes zone navigation carries the selected polygon centroid into mod
   const zoneRoute = mapSource.slice(mapSource.indexOf("pathname: '/nautical/zone/[zoneId]'"));
   assert.match(zoneRoute, /selectedMarineZone\.centroid\?\.latitude/);
   assert.match(zoneRoute, /selectedMarineZone\.centroid\?\.longitude/);
+  assert.match(zoneRoute, /selectedMarineFeature\?\.lat/);
+  assert.match(zoneRoute, /selectedMarineFeature\?\.lon/);
   assert.match(zoneRoute, /lat:\s*Number\.isFinite/);
   assert.match(zoneRoute, /lon:\s*Number\.isFinite/);
 });
 
 test('precise regional polygons suppress only coarse METAREA context on the map', async () => {
   const mapLayer = await readFile(new URL('../app/lib/maps/useMarineMapLayer.ts', import.meta.url), 'utf8');
-  assert.match(mapLayer, /hasPreciseOfficialAreas/);
+  assert.match(mapLayer, /preciseOfficialAreas/);
+  assert.match(mapLayer, /marineAreaBoundsOverlap/);
   assert.match(mapLayer, /area\.boundarySource\?\.startsWith\('official-'\)/);
-  assert.match(mapLayer, /area\.boundarySource === 'metarea-context'/);
+  assert.match(mapLayer, /area\.boundarySource !== 'metarea-context'/);
 });

@@ -14,9 +14,9 @@ import { bboxWithinAreaBudget, mapProductEnabled, marineViewportForRegion, regio
 import { getMarineLayerBudget } from './layerBudgets';
 
 export type SelectedMarineFeature =
-  | { kind: 'buoy'; id: string }
-  | { kind: 'zone'; id: string }
-  | { kind: 'globalArea'; id: string }
+  | { kind: 'buoy'; id: string; lat?: number; lon?: number }
+  | { kind: 'zone'; id: string; lat?: number; lon?: number }
+  | { kind: 'globalArea'; id: string; lat?: number; lon?: number }
   | null;
 
 export type SelectedWaterStation = {
@@ -255,6 +255,16 @@ function marineAreaIntersectsViewport(area: GlobalMarineAreaSummary, viewport: {
   );
 }
 
+function marineAreaBoundsOverlap(a: GlobalMarineAreaSummary, b: GlobalMarineAreaSummary) {
+  if (!a.bounds || !b.bounds) return false;
+  return !(
+    a.bounds.north < b.bounds.south ||
+    a.bounds.south > b.bounds.north ||
+    a.bounds.east < b.bounds.west ||
+    a.bounds.west > b.bounds.east
+  );
+}
+
 function marineBuoySeverity(waveM?: number | null, windKts?: number | null) {
   const waveFt = waveM != null ? waveM * 3.28084 : null;
   const wind = windKts ?? 0;
@@ -464,11 +474,13 @@ export function useMarineMapLayer(args: {
     // useful regional areas. Keep context in the response for source/bulletin
     // lookup, but omit it from the map when a precise official boundary is
     // present in this viewport.
-    const hasPreciseOfficialAreas = globalMarineAreas.some(
+    const preciseOfficialAreas = globalMarineAreas.filter(
       (area) => area.boundarySource?.startsWith('official-') && area.precision === 'official',
     );
     const areas = globalMarineAreas.filter(
-      (area) => !(hasPreciseOfficialAreas && area.boundarySource === 'metarea-context'),
+      (area) =>
+        area.boundarySource !== 'metarea-context' ||
+        !preciseOfficialAreas.some((official) => marineAreaBoundsOverlap(area, official)),
     );
     const names = new Set(areas.map((area) => area.name.trim().toLowerCase()));
     for (const area of CURATED_MARINE_AREAS.filter((candidate) => marineAreaIntersectsViewport(candidate, globalMarineViewport))) {

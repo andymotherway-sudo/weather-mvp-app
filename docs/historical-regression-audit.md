@@ -91,3 +91,13 @@ Every feature restoration or replacement must record the last known good commit,
 ## Phase 2 priorities
 
 First complete the Nautical coverage/device matrix and provider-backed point forecast acceptance. Next close the Sky Score and aurora integrity gaps, then perform a cross-surface release audit for widgets, Android Auto, exports, and background lifecycle. New radar products, Briefing/Discovery, billing, and terrain work should remain outside this restoration phase.
+
+## Nautical coverage follow-up — January 1, 2027
+
+The additional history review covered `28c2cd9`, `a13aa82`, `86cfc6c`, and `d91e319`. Earlier New Zealand coverage is METAREA-scale geometry (especially METAREA XIV) and global model-area context; no deleted New Zealand coastal polygon dataset or machine-readable coastal-zone asset was found in reachable history. `a13aa82` adds generated Australian BOM polygons, while `86cfc6c` adds generated UK Shipping Forecast polygons. `d91e319` removed the older catalog from the app and introduced the Worker manifest migration; it did not remove a detailed New Zealand coastal dataset.
+
+MetService publicly documents 18 large New Zealand coastal forecast areas and offers a secured commercial Marine API. Maritime New Zealand's Radio Handbook publishes coordinate descriptions for five oceanic bulletin areas, not a redistributable coastal GIS dataset. LINZ publishes maritime boundaries under its own data licensing, which are legal limits rather than MetService forecast areas. No authoritative, reusable New Zealand coastal forecast polygon feed was identified in this pass; no geometry has been fabricated.
+
+The map now suppresses a coarse METAREA context area only when its own bounds overlap a precise official regional area in the current response. This keeps New Zealand and unrelated Pacific context when detailed Australian, UK, NWS, or ECCC coverage is elsewhere in a mixed viewport.
+
+The latest local corrections are `f4d58b9` (selected marine-zone coordinates reach the model forecast) and `5ae5628` (coarse context hidden over precise official polygons). This follow-up adds exact map-tap coordinates to polygon navigation and records the geographic limitation above; no Worker or release change is included.

@@ -636,3 +636,11 @@ NASA 404 for the current upstream path and remains a provider compatibility
 follow-up rather than a fabricated empty result. No credential values are
 stored in the repository or app bundle. Physical-device acceptance, CI, exact
 artifact verification and any Worker deployment remain release gates.
+
+### Nautical geographic coverage completion — local follow-up
+
+PEI-5.1 remains **Implemented — acceptance pending**. Historical review of `28c2cd9`, `a13aa82`, `86cfc6c`, and `d91e319` found that New Zealand's prior coverage was METAREA-scale context, not a deleted detailed coastal polygon dataset. Official Australian BOM and UK Met Office generated polygons remain available. MetService documents 18 large coastal areas and a secured commercial Marine API; Maritime NZ publishes oceanic bulletin coordinates; neither supplied a reusable, authoritative coastal GIS feed suitable for local integration in this pass. No new service was purchased and no geometry was invented.
+
+The map context filter is now geographically scoped: coarse METAREA context is removed only when its bounds overlap a precise official regional area, so a detailed Australian or UK viewport cannot suppress unrelated New Zealand or Pacific context. Polygon taps now carry their map coordinates into Nautical, with the official zone centroid as a verified fallback. The production Worker returned 168-hour model responses for all five Great Lakes and representative UK, North Sea, Mediterranean, Australian, Tasman, and New Zealand points; partial wave fields remain explicitly unavailable where the model provides no marine wave values.
+
+Changed files: `app/(tabs)/maps.tsx`, `components/maps/MarineMapLayers.tsx`, `app/lib/maps/useMarineMapLayer.ts`, `scripts/marine-forecast-foundation.test.mjs`, `docs/historical-regression-audit.md`, and this roadmap. Local commits are `f4d58b9`, `5ae5628`, plus the current coordinate-preservation follow-up. Full application regression, TypeScript, lint, and live-provider matrix evidence remain required before another release; no Worker deploy or Android build is authorized in this phase.

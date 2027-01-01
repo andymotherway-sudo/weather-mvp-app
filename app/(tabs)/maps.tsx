@@ -7207,10 +7207,14 @@ export default function MapsScreen() {
                             zoneId: selectedMarineZone.id,
                             name: selectedMarineZone.name,
                             wfo: selectedMarineZone.wfo ?? '',
-                            lat: Number.isFinite(selectedMarineZone.centroid?.latitude)
+                            lat: Number.isFinite(selectedMarineFeature?.lat)
+                              ? String(selectedMarineFeature?.lat)
+                              : Number.isFinite(selectedMarineZone.centroid?.latitude)
                               ? String(selectedMarineZone.centroid.latitude)
                               : undefined,
-                            lon: Number.isFinite(selectedMarineZone.centroid?.longitude)
+                            lon: Number.isFinite(selectedMarineFeature?.lon)
+                              ? String(selectedMarineFeature?.lon)
+                              : Number.isFinite(selectedMarineZone.centroid?.longitude)
                               ? String(selectedMarineZone.centroid.longitude)
                               : undefined,
                           },
