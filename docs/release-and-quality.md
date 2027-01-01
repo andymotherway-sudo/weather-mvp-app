@@ -59,8 +59,8 @@ Character count: `259/400`.
 | App lint | 0 errors; existing repository warnings remain |
 | Android production bundle | Passed; canonical and handoff AABs match |
 | Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
-| GitHub Actions CI | Pending release branch and pull request |
-| Worker deployment | Pending post-CI review; NASA secret replacement does not require redeployment by itself |
+| GitHub Actions CI | PR #10 and post-merge main run `53173420946` passed both jobs |
+| Worker deployment | Production workflow `53173754830` passed type-check, deploy and health/radar smoke |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -74,8 +74,10 @@ The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
 `49c38e6c-1733-4f92-9a64-c17786106ac6`; this release deployed Worker version
-`dbf9b491-b662-493e-83cb-9ea1f5740340` through workflow `53085038629`.
-The workflow's health and radar checks returned success; the deployment kept
+`c27c2d06-5da1-4cf7-946d-13bd499878c9` through workflow `53173754830`.
+The workflow's health and radar checks returned success; bounded post-deploy
+smoke requests also returned HTTP 200 for astronomy, Open-Meteo hourly, marine
+forecast and CME DONKI, with radar timeline delivery intact. The deployment kept
 the existing production variables and limiters.
 
 Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
@@ -85,6 +87,11 @@ rows and site-local time zones for Mesa (`America/Phoenix`), Payson
 (`Australia/Sydney`). Responses included dew point, apparent temperature and
 wind direction fields. Elevation remains an application-side lookup and is
 allowed to be null when the provider does not return it.
+
+NASA DONKI live verification accepted the replacement credential for CME, SEP,
+GST and IPS. FLR returned a sanitized 502 wrapping NASA's current 404 response
+for that category path; it is recorded as provider compatibility follow-up and
+was not represented as an empty successful result.
 
 WeatherPower radar delivery and attribution remain unchanged. Self-hosted MRMS
 and Level III ingestion remain paused. No new provider, product, billing or
