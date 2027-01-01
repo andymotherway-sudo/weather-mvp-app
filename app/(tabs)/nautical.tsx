@@ -173,6 +173,17 @@ function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): nu
 }
 
 function stationForArea(area: MarineArea): NauticalStation {
+  if (area.supportsTides === false || !area.tideStationId) {
+    const center = areaCenter(area);
+    return {
+      id: `model-${area.id}`,
+      name: area.name,
+      buoyId: area.primaryBuoyId,
+      latitude: center.lat,
+      longitude: center.lon,
+    };
+  }
+
   return (
     NAUTICAL_STATIONS.find((s) => s.id === area.tideStationId) ??
     DEFAULT_NAUTICAL_STATION

@@ -7,6 +7,7 @@ import ts from 'typescript';
 const adapterUrl = new URL('../app/lib/nautical/openMeteoMarineAdapter.ts', import.meta.url);
 const cachePolicyUrl = new URL('../app/lib/nautical/marineForecastCachePolicy.ts', import.meta.url);
 const bridgeUrl = new URL('../app/lib/nautical/sevenDayMarineForecast.ts', import.meta.url);
+const areasUrl = new URL('../app/lib/nautical/areas.ts', import.meta.url);
 
 async function loadModule(url) {
   const source = await readFile(url, 'utf8');
@@ -105,4 +106,14 @@ test('live Marine Outlook screen consumes the normalized Worker contract', async
   assert.match(nautical, /useLiveMarineForecast/);
   assert.match(nautical, /MarineForecastSeriesChart/);
   assert.match(nautical, /Selected point/);
+});
+
+test('Nautical retains global marine area coverage', async () => {
+  const { MARINE_AREAS } = await loadModule(areasUrl);
+  const ids = new Set(MARINE_AREAS.map((area) => area.id));
+  assert.ok(ids.has('GL_LAKES'));
+  assert.ok(ids.has('NORTH_SEA'));
+  assert.ok(ids.has('CORAL_TASMAN_SEAS'));
+  assert.ok(ids.has('INDIAN_OCEAN'));
+  assert.equal(MARINE_AREAS.find((area) => area.id === 'NORTH_SEA').supportsTides, false);
 });
