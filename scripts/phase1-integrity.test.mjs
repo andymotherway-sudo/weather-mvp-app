@@ -44,10 +44,10 @@ test('NWS observation wind follows declared units; missing or unsupported units 
 test('Phase 0 synthetic 7→73 probe now withholds missing-cloud recommendation', () => {
   const overcast = sky.computeSkyScorePoint({ input, darknessScore: 1, moonIsUp: false });
   const missing = sky.computeSkyScorePoint({ input: { ...input, cloudTotal: null, cloudLow: null, cloudMid: null, cloudHigh: null }, darknessScore: 1, moonIsUp: false });
-  assert.equal(overcast.score, 7); assert.equal(missing.score, null);
+  assert.equal(overcast.score, 0); assert.equal(missing.score, null);
   assert.equal(missing.quality.status, 'insufficient');
   assert.match(sky.skyScoreSummary({ score: missing.score, dataQuality: missing.quality }), /Score withheld/);
-  console.log('Synthetic probe: baseline overcast=7, missing=73; corrected overcast=7, missing=null (precipitation explicitly known).');
+  console.log('Synthetic probe: baseline overcast=7, missing=73; revised overcast=0, missing=null (precipitation explicitly known).');
 });
 
 test('each essential Sky Score input is required, invalid values cannot become clear or calm', () => {

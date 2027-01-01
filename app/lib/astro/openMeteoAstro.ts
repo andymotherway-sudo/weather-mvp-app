@@ -166,8 +166,9 @@ export async function fetchAstroInputsGrid(args: {
       precipitationMm: pick('precipitation'),
       weatherCode: pick('weather_code'),
 
-      // Ready for future enrichments:
-      elevationM: null,
+      // Open-Meteo returns model-grid terrain elevation per location.
+      // Preserve null when unavailable; never substitute sea level.
+      elevationM: finiteNumber(r?.elevation),
       aerosolIndex: null,
       bortleClass: null,
     });

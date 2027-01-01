@@ -16,6 +16,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useIsFocused } from '@react-navigation/native';
 
 import { AstroForecastTimeline } from '../../components/astro/AstroForecastTimeline';
+import { ObservingConditionsCard } from '../../components/astro/ObservingConditionsCard';
 import { MoonDarknessCard } from '../../components/astro/MoonDarknessCard';
 import { AnimatedPageBackground } from '../../components/backgrounds/AnimatedPageBackground';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
@@ -494,6 +495,9 @@ export default function SolarScreen() {
     const skyGlow = astro?.site?.bortleClass != null
       ? `Bortle ${astro.site.bortleClass}`
       : astro?.site?.bortleLabel ?? '--';
+    const elevation = astro?.site?.elevationM != null && Number.isFinite(astro.site.elevationM)
+      ? `${Math.round(astro.site.elevationM)} m`
+      : '--';
     const aerosols = astro?.aerosols?.label ?? (astro?.aerosols?.index != null ? astro.aerosols.index.toFixed(2) : '--');
     const moon = cloudHour?.moonIsUp
       ? `${cloudHour.moonIlluminationPct == null ? 'Up' : `${Math.round(cloudHour.moonIlluminationPct)}% up`}`
@@ -558,6 +562,7 @@ export default function SolarScreen() {
           <OmniMetricTile compact label="Wind" value={formatWind(cloudHour?.windMps)} hint={cloudHour?.gustMps != null ? `Gusts ${formatWind(cloudHour.gustMps)}` : 'At best window'} tone="#7DD3FC" style={styles.spaceDashboardMetric} />
           <OmniMetricTile compact label="Temperature" value={formatTemperature(cloudHour?.temperatureC)} hint={cloudHour?.humidityPct != null ? `${Math.round(cloudHour.humidityPct)}% humidity` : 'At best window'} tone="#FB923C" style={styles.spaceDashboardMetric} />
           <OmniMetricTile compact label="Sky glow" value={skyGlow} hint={astro?.site?.bortleLabel ?? 'Site context'} tone="#C4B5FD" style={styles.spaceDashboardMetric} />
+          <OmniMetricTile compact label="Elevation" value={elevation} hint={astro?.site?.elevationSource ?? 'Terrain unavailable'} tone="#A7F3D0" style={styles.spaceDashboardMetric} />
           <OmniMetricTile compact label="Moon" value={moon} hint={astro?.moonPhaseLabel ?? 'Moonlight'} tone="#E2E8F0" style={styles.spaceDashboardMetric} />
           <OmniMetricTile
             label="Kp"
@@ -1489,6 +1494,7 @@ export default function SolarScreen() {
               })
             }
           />
+          <ObservingConditionsCard forecast={astro} />
           <MoonDarknessCard
             forecast={astro}
             onLearnTopic={(topicId) => {
@@ -2894,4 +2900,3 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
 });
-

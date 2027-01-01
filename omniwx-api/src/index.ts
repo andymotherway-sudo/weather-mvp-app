@@ -730,6 +730,8 @@ type AstroLocationPayload = {
   hourly: {
     time: string[];
     temperatureC: Array<number | null>;
+    dewPointC: Array<number | null>;
+    apparentTemperatureC: Array<number | null>;
     humidityPct: Array<number | null>;
     cloudTotal: Array<number | null>;
     cloudLow: Array<number | null>;
@@ -738,6 +740,7 @@ type AstroLocationPayload = {
     visibilityM: Array<number | null>;
     windMps: Array<number | null>;
     gustMps: Array<number | null>;
+    windDirectionDeg: Array<number | null>;
     precipitationMm: Array<number | null>;
     weatherCode: Array<number | null>;
   };
@@ -749,6 +752,7 @@ type AstroLocationPayload = {
   };
   site: {
     elevationM?: number | null;
+    elevationSource?: string | null;
     bortleClass?: number | null;
     bortleLabel?: string | null;
     skyBrightness?: number | null;
@@ -757,6 +761,8 @@ type AstroLocationPayload = {
     index?: number | null;
     label?: string | null;
     source?: string | null;
+    basis?: string | null;
+    observedAt?: string | null;
     airQualityIndex?: number | null;
     airQualityLabel?: string | null;
   };
@@ -852,6 +858,7 @@ type AstroInspectPayload = {
   gustMps: number | null;
   site: {
     elevationM?: number | null;
+    elevationSource?: string | null;
     bortleClass?: number | null;
     bortleLabel?: string | null;
     skyBrightness?: number | null;
@@ -3658,11 +3665,13 @@ type AerosolSnapshot = {
   index: number | null;
   label: string | null;
   source: string | null;
+  basis?: string | null;
+  observedAt?: string | null;
   airQualityIndex?: number | null;
   airQualityLabel?: string | null;
 };
 
-function normalizeAerosolIndex(args: {
+export function normalizeAerosolIndex(args: {
   aerosolOpticalDepth?: number | null;
   pm25?: number | null;
   pm10?: number | null;
@@ -3676,17 +3685,12 @@ function normalizeAerosolIndex(args: {
   const dust01 = args.dust == null ? null : clamp01(args.dust / 120);
   const aqi01 = args.usAqi == null ? null : clamp01((args.usAqi - 20) / 130);
 
-  const weighted =
-    (aod01 ?? 0) * 0.5 +
-    (pm2501 ?? 0) * 0.2 +
-    (pm1001 ?? 0) * 0.08 +
-    (dust01 ?? 0) * 0.12 +
-    (aqi01 ?? 0) * 0.1;
-
-  const sources = [aod01, pm2501, pm1001, dust01, aqi01].filter((v) => v != null);
-  if (!sources.length) return null;
-
-  return clamp01(weighted / (sources.length >= 3 ? 1 : 0.8));
+  const components = [[aod01, 0.5], [pm2501, 0.2], [pm1001, 0.08], [dust01, 0.12], [aqi01, 0.1]] as Array<[number | null, number]>;
+  if (!components.some(([value]) => value != null)) return null;
+  // Fixed source weights preserve the meaning of the composite when a sensor
+  // component is absent. An unknown partial component is conservatively treated
+  // as maximum loading; it can never improve a recommendation by disappearing.
+  return clamp01(components.reduce((sum, [value, weight]) => sum + (value ?? 1) * weight, 0));
 }
 
 function aerosolLabelForIndex(index: number | null) {
@@ -3741,6 +3745,8 @@ async function fetchAirNowCurrentAqi(lat: number, lon: number, apiKey: string): 
       index: normalizeAerosolIndex({ usAqi }),
       label: airQualityLabelForUsAqi(usAqi),
       source: "AirNow current observations",
+      basis: "surface AQI proxy; not a column aerosol measurement",
+      observedAt: null,
       airQualityIndex: usAqi,
       airQualityLabel:
         typeof best?.Category?.Name === "string" && best.Category.Name.trim()
@@ -3779,7 +3785,7 @@ async function fetchAerosolSnapshot(lat: number, lon: number, timezone: string, 
       currentTime == null &&
       !times.length
     ) {
-      return { index: null, label: null, source: "Open-Meteo air quality", airQualityIndex: null, airQualityLabel: null };
+      return { index: null, label: null, source: "Open-Meteo air quality", basis: "AOD plus surface PM/dust/AQI proxy", observedAt: currentTime, airQualityIndex: null, airQualityLabel: null };
     }
 
     let bestIdx = currentTime != null ? times.indexOf(currentTime) : -1;
@@ -3810,11 +3816,13 @@ async function fetchAerosolSnapshot(lat: number, lon: number, timezone: string, 
       index,
       label: aerosolLabelForIndex(index),
       source: "Open-Meteo air quality",
+      basis: "AOD plus surface PM/dust/AQI proxy",
+      observedAt: currentTime,
       airQualityIndex: usAqi,
       airQualityLabel: airQualityLabelForUsAqi(usAqi),
     };
   } catch {
-    return { index: null, label: null, source: "Open-Meteo air quality", airQualityIndex: null, airQualityLabel: null };
+    return { index: null, label: null, source: "Open-Meteo air quality", basis: "AOD plus surface PM/dust/AQI proxy", observedAt: null, airQualityIndex: null, airQualityLabel: null };
   }
 }
 
@@ -9068,8 +9076,6 @@ function computeCloudPenaltyCanonical(p: SkyImagePoint) {
 }
 
 function computeTransparency01Canonical(p: SkyImagePoint) {
-  const cloudPenalty = computeCloudPenaltyCanonical(p);
-
   const visKm = p.visibilityM != null ? p.visibilityM / 1000 : null;
   const visibilityPenalty =
     visKm == null
@@ -9082,22 +9088,8 @@ function computeTransparency01Canonical(p: SkyImagePoint) {
       ? 0.05
       : clamp01((humidity - 68) / 32) * 0.24;
 
-  let transparency01 = clamp01(1 - (cloudPenalty * 1.02 + visibilityPenalty + humidityPenalty));
-
-  const cloudTotalPct = p.cloudTotal ?? null;
-  if (cloudTotalPct != null) {
-    if (cloudTotalPct >= 100) transparency01 = Math.min(transparency01, 0.02);
-    else if (cloudTotalPct >= 98) transparency01 = Math.min(transparency01, 0.04);
-    else if (cloudTotalPct >= 95) transparency01 = Math.min(transparency01, 0.07);
-    else if (cloudTotalPct >= 90) transparency01 = Math.min(transparency01, 0.12);
-    else if (cloudTotalPct >= 85) transparency01 = Math.min(transparency01, 0.18);
-  }
-
-  if (cloudPenalty >= 0.95) transparency01 = Math.min(transparency01, 0.06);
-  else if (cloudPenalty >= 0.90) transparency01 = Math.min(transparency01, 0.12);
-  else if (cloudPenalty >= 0.85) transparency01 = Math.min(transparency01, 0.18);
-
-  return transparency01;
+  // Cloud obstruction is applied once as the final clear-fraction gate.
+  return clamp01(1 - (visibilityPenalty + humidityPenalty));
 }
 
 function computeSurfaceStability01Canonical(p: SkyImagePoint) {
@@ -9538,8 +9530,9 @@ async function fetchSkyImageGridPointsPass(args: {
           windMps: pick("wind_speed_10m"),
           gustMps: pick("wind_gusts_10m"),
           humidityPct: pick("relative_humidity_2m"),
-    precipitationMm: pick("precipitation"),
-    weatherCode: pick("weather_code"),
+          precipitationMm: pick("precipitation"),
+          weatherCode: pick("weather_code"),
+          elevationM: safeNum(r?.elevation),
         });
       }
     } catch {
@@ -9675,7 +9668,8 @@ async function buildSkyScoreGridPayload(args: {
 
     const aerosols01 = computeAerosolScore01Canonical(p);
     const siteLookup = lookupBortle(p.lat, p.lon);
-    const siteScore01 = computeSiteScore01Canonical(p.lat, p.lon);
+    const terrainElevation = safeNum((p as any).elevationM);
+    const siteScore01 = clamp01(bortleToScore01Canonical(siteLookup?.bortleClass ?? null) + elevationBonus01Canonical(terrainElevation));
 
     let weather01 = clamp01(
       transparency01 * 0.40 +
@@ -9685,7 +9679,8 @@ async function buildSkyScoreGridPayload(args: {
       aerosols01 * 0.12
     );
 
-    if ((p.precipitationMm ?? 0) > 0.05 || (p.weatherCode ?? 0) >= 51 || (p.cloudTotal ?? 0) >= 95) weather01 = Math.min(weather01, 0.08);
+    weather01 *= clamp01(1 - computeCloudPenaltyCanonical(p));
+    if ((p.precipitationMm ?? 0) > 0.05 || (p.weatherCode ?? 0) >= 51) weather01 = Math.min(weather01, 0.08);
     const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
     const score = skyMissingInputs(p).length ? null : Math.round(observer01 * 100);
 
@@ -9702,7 +9697,7 @@ async function buildSkyScoreGridPayload(args: {
       siteScore01,
       bortleClass: siteLookup?.bortleClass ?? null,
       bortleLabel: siteLookup?.bortleLabel ?? null,
-      elevationM: siteLookup?.elevationM ?? null,
+      elevationM: terrainElevation,
       skyBrightness: siteLookup?.skyBrightness ?? null,
     };
   });
@@ -9853,7 +9848,8 @@ async function buildAstroInspectPayload(args: {
     gustMps: pick("wind_gusts_10m"),
     humidityPct: pick("relative_humidity_2m"),
           precipitationMm: pick("precipitation"),
-          weatherCode: pick("weather_code"),
+    weatherCode: pick("weather_code"),
+    elevationM: safeNum(row?.elevation),
   };
 
   const aerosolSnapshot = await fetchAerosolSnapshot(lat, lon, "auto");
@@ -9901,7 +9897,8 @@ async function buildAstroInspectPayload(args: {
     aerosols01 * 0.12
   );
 
-  if ((point.precipitationMm ?? 0) > 0.05 || (point.weatherCode ?? 0) >= 51 || (point.cloudTotal ?? 0) >= 95) weather01 = Math.min(weather01, 0.08);
+  weather01 *= clamp01(1 - computeCloudPenaltyCanonical(point));
+  if ((point.precipitationMm ?? 0) > 0.05 || (point.weatherCode ?? 0) >= 51) weather01 = Math.min(weather01, 0.08);
   const observer01 = clamp01(weather01 * (0.35 + 0.65 * siteScore01));
   const skyScore = skyMissingInputs(point).length ? null : Math.round(observer01 * 100);
 
@@ -9933,7 +9930,8 @@ async function buildAstroInspectPayload(args: {
     windMps: point.windMps,
     gustMps: point.gustMps,
     site: {
-      elevationM: site?.elevationM ?? null,
+      elevationM: point.elevationM ?? null,
+      elevationSource: point.elevationM != null ? "Open-Meteo forecast model grid elevation" : null,
       bortleClass: site?.bortleClass ?? null,
       bortleLabel: site?.bortleLabel ?? null,
       skyBrightness: site?.skyBrightness ?? null,
@@ -14493,6 +14491,8 @@ async function handleWorkerRequest(
         fetchUpstream: async () => {
           const hourly = [
             "temperature_2m",
+            "dew_point_2m",
+            "apparent_temperature",
             "relative_humidity_2m",
     "precipitation",
     "weather_code",
@@ -14503,6 +14503,7 @@ async function handleWorkerRequest(
             "visibility",
             "wind_speed_10m",
             "wind_gusts_10m",
+            "wind_direction_10m",
             "precipitation",
             "weather_code",
           ].join(",");
@@ -14628,6 +14629,8 @@ async function handleWorkerRequest(
             hourly: {
               time: Array.isArray(hourlyData.time) ? hourlyData.time : [],
               temperatureC: Array.isArray(hourlyData.temperature_2m) ? hourlyData.temperature_2m : [],
+              dewPointC: Array.isArray(hourlyData.dew_point_2m) ? hourlyData.dew_point_2m : [],
+              apparentTemperatureC: Array.isArray(hourlyData.apparent_temperature) ? hourlyData.apparent_temperature : [],
               humidityPct: Array.isArray(hourlyData.relative_humidity_2m) ? hourlyData.relative_humidity_2m : [],
               cloudTotal: Array.isArray(hourlyData.cloud_cover) ? hourlyData.cloud_cover : [],
               cloudLow: Array.isArray(hourlyData.cloud_cover_low) ? hourlyData.cloud_cover_low : [],
@@ -14636,6 +14639,7 @@ async function handleWorkerRequest(
               visibilityM: Array.isArray(hourlyData.visibility) ? hourlyData.visibility : [],
               windMps: Array.isArray(hourlyData.wind_speed_10m) ? hourlyData.wind_speed_10m : [],
               gustMps: Array.isArray(hourlyData.wind_gusts_10m) ? hourlyData.wind_gusts_10m : [],
+              windDirectionDeg: Array.isArray(hourlyData.wind_direction_10m) ? hourlyData.wind_direction_10m : [],
               precipitationMm: Array.isArray(hourlyData.precipitation) ? hourlyData.precipitation : [],
               weatherCode: Array.isArray(hourlyData.weather_code) ? hourlyData.weather_code : [],
             },
@@ -14646,7 +14650,8 @@ async function handleWorkerRequest(
               weatherCode: typeof forecastJson?.current?.weather_code === "number" ? forecastJson.current.weather_code : null,
             },
             site: {
-              elevationM: siteLookup.elevationM,
+              elevationM: Number.isFinite(Number(forecastJson?.elevation)) ? Number(forecastJson.elevation) : null,
+              elevationSource: Number.isFinite(Number(forecastJson?.elevation)) ? "Open-Meteo forecast model grid elevation" : null,
               bortleClass: siteLookup.bortleClass,
               bortleLabel: siteLookup.bortleLabel,
               skyBrightness: siteLookup.skyBrightness,
@@ -14655,6 +14660,8 @@ async function handleWorkerRequest(
               index: aerosolSnapshot.index,
               label: aerosolSnapshot.label,
               source: aerosolSnapshot.source,
+              basis: aerosolSnapshot.basis ?? null,
+              observedAt: aerosolSnapshot.observedAt ?? null,
               airQualityIndex: aerosolSnapshot.airQualityIndex ?? null,
               airQualityLabel: aerosolSnapshot.airQualityLabel ?? null,
             },
