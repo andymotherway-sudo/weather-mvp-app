@@ -4,6 +4,8 @@
 
 This revision consolidates the former overlapping roadmap sections. PEI-1 through PEI-9 and all previously allocated PEI sub-IDs retain their subjects. [Radar operations](radar-operations.md), [release and quality](release-and-quality.md), [architecture](engineering-architecture.md) and [commercial/privacy](commercial-and-privacy.md) remain evidence/runbooks, not competing enhancement backlogs. Historical statements there must be read with their dates, not assumed current.
 
+The historical preservation register is maintained in [Historical Feature Preservation and Regression Audit](historical-regression-audit.md). It is the supporting evidence for feature continuity, geographic Nautical coverage, intentional replacements, and release acceptance; it does not create a competing backlog.
+
 Phase 0 changed only this roadmap. The user subsequently accepted Phase 0 and authorized Phase 1 source implementation; see the implementation record below. The working tree was clean at assessment start. Remote references and the two requested branches were inspected without checkout or merge. During Phase 0 no application functionality, release artifact, production configuration, subscription or infrastructure was changed, and no credentials were retrieved. The following assessment findings describe the Phase 0 baseline.
 
 ## Mandate and operating principles

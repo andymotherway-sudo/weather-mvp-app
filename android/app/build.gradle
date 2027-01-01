@@ -62,7 +62,6 @@ react {
     /* Autolinking */
     autolinkLibrariesWithApp()
 }
-
 /**
  * Set this to true in release builds to optimize the app using [R8](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization).
  */
@@ -125,8 +124,8 @@ android {
         applicationId 'com.anonymous.weatherapp'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 10395
-        versionName "1.1.377"
+        versionCode 10396
+        versionName "1.1.378"
 
         buildConfigField "String", "REACT_NATIVE_RELEASE_LEVEL", "\"${findProperty('reactNativeReleaseLevel') ?: 'stable'}\""
         buildConfigField "String", "MAPTILER_API_KEY", "\"${escapedMapTilerApiKey}\""

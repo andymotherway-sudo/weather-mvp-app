@@ -5,21 +5,25 @@ roadmap remains the authoritative product backlog. Historical candidates are
 summarized here only when they explain the current release or an outstanding
 acceptance gate.
 
+For the complete feature-preservation register, historical regression evidence,
+and geographic Nautical acceptance matrix, see [Historical Feature Preservation
+and Regression Audit](historical-regression-audit.md).
+
 ## Current release candidate
 
-**Version 1.1.377 · Android code 10395 · commit `d82b30e`**
+**Version 1.1.378 · Android code 10396 · Nautical restoration release**
 
-Built December 31, 2026 at 15:41:41 America/Phoenix with the documented
-Windows production bundle workflow. The candidate connects the live
-Open-Meteo Professional marine outlook to Nautical, preserves independent buoy
-observations and NWS bulletins, and includes the PZZ655 bulletin parser fix.
+Built December 31, 2026 with the documented Windows production bundle workflow.
+This release restores global Nautical areas and Great Lakes map coverage while
+preserving the live Open-Meteo Professional marine outlook, independent buoy
+observations and NWS bulletins.
 
 | Artifact | Value |
 | --- | --- |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.377-10395.aab` |
-| Size | 171,815,075 bytes |
-| SHA-256 | `BAAA57E1ADBB875BE9B549A99D5C540777298055EFF50C054537481B0A9D480F` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.378-10396.aab` |
+| Size | 171,816,733 bytes |
+| SHA-256 | `8A6C0DD5F8DE1CDF78BF999031F38239C5169F94093C3ADE113C67D4A26043F1` |
 | Build result | `BUILD SUCCESSFUL` |
 | Signature | Release signing task completed; physical install remains pending |
 
@@ -39,22 +43,29 @@ candidate, not a Play publication.
   remain separate sources.
 - NWS marine bulletins remain usable when optional per-period timestamps are
   absent; issue time and official wording are preserved.
+- Global marine areas, including all five Great Lakes and international
+  Australia, UK, Mediterranean, Indian Ocean and Tasman selections, are
+  restored. Curated polygons remain a map fallback when official zones omit
+  them; they are not represented as government forecast zones.
 
 ## Store release notes (400-character limit)
 
-> Live marine forecasts are now available in Nautical. Open-Meteo Professional guidance now follows your selected location with wind, waves, swell, currents and sea temperature. NOAA buoy observations and official marine bulletins remain separate. Improved location switching and forecast caching.
+> Restored global Nautical coverage, including all five Great Lakes and international marine areas. Live forecasts follow the selected point with wind, waves, swell and sea temperature. NOAA buoy observations and official bulletins remain separate.
 
-Character count: `295/400`.
+Character count: `246/400`.
 
 ## Validation evidence
 
 | Check | Result |
 | --- | --- |
-| Focused marine regression suite | 10/10 passed |
+| Full application contract suite | 156/156 passed |
+| Focused marine regression suite | 7/7 passed |
+| Full Worker suite (WSL) | 170/170 passed |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
-| Android production bundle | Passed in 34m 42s |
-| GitHub Actions CI | Run `53050416271` passed app and Worker jobs |
+| Android production bundle | `BUILD SUCCESSFUL`; signed AAB freshly written |
+| Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
+| GitHub Actions CI | Pending after push |
 | Worker deployment | No Worker change or deployment in this candidate |
 
 The focused suite covers adapter field separation, timezone conversion,
@@ -80,9 +91,10 @@ Install this exact AAB and record the phone model, Android version, installed
 version/code, network, time zone and test time. Do not treat screenshots from an
 older build as acceptance of this candidate.
 
-1. Open Nautical for PZZ655, Puget Sound, Seattle waterfront, Newport,
-   Pacific offshore, Atlantic offshore, Great Lakes and an inland Arizona
-   location.
+1. Open Nautical for all five Great Lakes, English Channel, North Sea,
+   Scottish coast, Mediterranean, Australian east/west coasts, Tasman Sea,
+   Indian Ocean, New Zealand, Puget Sound and Southern California, plus an
+   inland Arizona location.
 2. Confirm the selected coordinates are shown in the model outlook and that a
    distant buoy is labeled as an observation with its station, age and distance.
 3. Confirm a missing buoy or missing NWS bulletin does not hide the model
@@ -109,7 +121,7 @@ Run from the Windows checkout:
 Set-Location C:\Users\andym_au640pp\weather-app
 npm run build:android:prod
 Get-FileHash -Algorithm SHA256 .\android\app\build\outputs\bundle\release\app-release.aab
-Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.377-10395.aab
+Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.378-10396.aab
 ```
 
 Use WSL for Worker tests and Wrangler. Never run native Windows ARM64 Wrangler,
@@ -121,7 +133,8 @@ both CI jobs, then perform the exact-build device checklist above.
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| 1.1.377 / 10395 | Live Nautical model outlook and PZZ655 parser fix | Current candidate; device acceptance pending |
+| 1.1.378 / 10396 | Global Nautical and Great Lakes restoration | Current candidate; device acceptance pending |
+| 1.1.377 / 10395 | Live Nautical model outlook and PZZ655 parser fix | Superseded by current candidate |
 | 1.1.376 / 10394 | NWS marine bulletin parsing correction | Superseded by current candidate |
 | 1.1.374 / 10392 | Open-Meteo routing preparation | Superseded |
 | 1.1.373 / 10391 | WeatherPower protection and request coordination | Superseded |

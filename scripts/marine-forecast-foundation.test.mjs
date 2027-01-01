@@ -111,10 +111,17 @@ test('live Marine Outlook screen consumes the normalized Worker contract', async
 test('Nautical retains global marine area coverage', async () => {
   const { MARINE_AREAS } = await loadModule(areasUrl);
   const ids = new Set(MARINE_AREAS.map((area) => area.id));
-  assert.ok(ids.has('GL_LAKES'));
-  assert.ok(ids.has('NORTH_SEA'));
-  assert.ok(ids.has('CORAL_TASMAN_SEAS'));
-  assert.ok(ids.has('INDIAN_OCEAN'));
+  for (const id of [
+    'GL_LAKES', 'GL_LAKE_SUPERIOR', 'GL_LAKE_MICHIGAN', 'GL_LAKE_HURON',
+    'GL_LAKE_ERIE', 'GL_LAKE_ONTARIO', 'NORTH_SEA', 'CORAL_TASMAN_SEAS',
+    'INDIAN_OCEAN', 'MEDITERRANEAN', 'SATL_SOUTH', 'SPAC_SOUTH_WEST',
+  ]) assert.ok(ids.has(id), `expected restored area ${id}`);
+  for (const id of ['NORTH_SEA', 'MEDITERRANEAN', 'CORAL_TASMAN_SEAS', 'INDIAN_OCEAN']) {
+    const area = MARINE_AREAS.find((candidate) => candidate.id === id);
+    assert.ok(area);
+    assert.ok(Number.isFinite((area.bounds.minLat + area.bounds.maxLat) / 2));
+    assert.ok(Number.isFinite((area.bounds.minLon + area.bounds.maxLon) / 2));
+  }
   assert.equal(MARINE_AREAS.find((area) => area.id === 'NORTH_SEA').supportsTides, false);
 });
 
