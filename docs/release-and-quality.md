@@ -57,8 +57,8 @@ Character count: `259/400`.
 | App lint | 0 errors; existing repository warnings remain |
 | Android production bundle | Passed; canonical and handoff AABs match |
 | Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
-| GitHub Actions CI | Pending after push |
-| Worker deployment | No Worker change or deployment in this candidate |
+| GitHub Actions CI | PR #9 passed; post-merge main run `53084787260` passed both jobs |
+| Worker deployment | Production workflow `53085038629` passed type-check, deploy and health/radar smoke |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -70,9 +70,19 @@ not available on this Windows ARM64 host.
 
 The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
 Open-Meteo Professional routing is active there with credentials held only in
-Worker secrets. The approved production deployment is
-`49c38e6c-1733-4f92-9a64-c17786106ac6`; bounded Hourly and marine smoke checks
-returned HTTP 200. This app release does not alter Worker configuration.
+Worker secrets. The prior known-good deployment was
+`49c38e6c-1733-4f92-9a64-c17786106ac6`; this release deployed Worker version
+`dbf9b491-b662-493e-83cb-9ea1f5740340` through workflow `53085038629`.
+The workflow's health and radar checks returned success; the deployment kept
+the existing production variables and limiters.
+
+Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
+rows and site-local time zones for Mesa (`America/Phoenix`), Payson
+(`America/Phoenix`), Flagstaff (`America/Phoenix`), Seattle
+(`America/Los_Angeles`), Edinburgh (`Europe/London`) and Sydney
+(`Australia/Sydney`). Responses included dew point, apparent temperature and
+wind direction fields. Elevation remains an application-side lookup and is
+allowed to be null when the provider does not return it.
 
 WeatherPower radar delivery and attribution remain unchanged. Self-hosted MRMS
 and Level III ingestion remain paused. No new provider, product, billing or
