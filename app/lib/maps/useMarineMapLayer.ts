@@ -14,9 +14,9 @@ import { bboxWithinAreaBudget, mapProductEnabled, marineViewportForRegion, regio
 import { getMarineLayerBudget } from './layerBudgets';
 
 export type SelectedMarineFeature =
-  | { kind: 'buoy'; id: string }
-  | { kind: 'zone'; id: string }
-  | { kind: 'globalArea'; id: string }
+  | { kind: 'buoy'; id: string; lat?: number; lon?: number }
+  | { kind: 'zone'; id: string; lat?: number; lon?: number }
+  | { kind: 'globalArea'; id: string; lat?: number; lon?: number }
   | null;
 
 export type SelectedWaterStation = {
@@ -255,6 +255,27 @@ function marineAreaIntersectsViewport(area: GlobalMarineAreaSummary, viewport: {
   );
 }
 
+function marineAreaBoundsOverlap(a: GlobalMarineAreaSummary, b: GlobalMarineAreaSummary) {
+  if (!a.bounds || !b.bounds) return false;
+  return !(
+    a.bounds.north < b.bounds.south ||
+    a.bounds.south > b.bounds.north ||
+    a.bounds.east < b.bounds.west ||
+    a.bounds.west > b.bounds.east
+  );
+}
+
+function marineAreaCoversPoint(area: GlobalMarineAreaSummary, lat: number, lon: number) {
+  if (area.geometry && geometryContainsPoint(area.geometry, lat, lon)) return true;
+  return Boolean(
+    area.bounds &&
+      lat >= area.bounds.south &&
+      lat <= area.bounds.north &&
+      lon >= area.bounds.west &&
+      lon <= area.bounds.east,
+  );
+}
+
 function marineBuoySeverity(waveM?: number | null, windKts?: number | null) {
   const waveFt = waveM != null ? waveM * 3.28084 : null;
   const wind = windKts ?? 0;
@@ -458,7 +479,31 @@ export function useMarineMapLayer(args: {
   const { zones: marineZones } = useMarineZonesByBbox(marineBbox);
   const { areas: globalMarineAreas } = useGlobalMarineManifest(globalMarineViewport);
   const mergedGlobalMarineAreas = useMemo(() => {
-    const areas = [...globalMarineAreas];
+    // Official regional polygons (Met Office, BOM, ECCC, or NWS) are the
+    // precise coastal/sea-area boundaries. The Worker also returns METAREA
+    // context rectangles for bulletin coverage; drawing both obscures the
+    // useful regional areas. Keep context in the response for source/bulletin
+    // lookup, but omit it from the map when a precise official boundary is
+    // present in this viewport.
+    const preciseOfficialAreas = globalMarineAreas.filter(
+      (area) => area.boundarySource?.startsWith('official-') && area.precision === 'official',
+    );
+    const viewportCenter = globalMarineViewport
+      ? {
+          lat: (globalMarineViewport.south + globalMarineViewport.north) / 2,
+          lon: (globalMarineViewport.west + globalMarineViewport.east) / 2,
+        }
+      : null;
+    const areas = globalMarineAreas.filter(
+      (area) =>
+        area.boundarySource !== 'metarea-context' ||
+        !viewportCenter ||
+        !preciseOfficialAreas.some(
+          (official) =>
+            marineAreaBoundsOverlap(area, official) &&
+            marineAreaCoversPoint(official, viewportCenter.lat, viewportCenter.lon),
+        ),
+    );
     const names = new Set(areas.map((area) => area.name.trim().toLowerCase()));
     for (const area of CURATED_MARINE_AREAS.filter((candidate) => marineAreaIntersectsViewport(candidate, globalMarineViewport))) {
       if (names.has(area.name.trim().toLowerCase())) continue;

@@ -11,9 +11,10 @@ and Regression Audit](historical-regression-audit.md).
 
 ## Current release candidate
 
-**Version 1.1.380 · Android code 10398 · Consolidated Astronomy & Space release candidate**
+**Version 1.1.381 · Android code 10399 · Consolidated Astronomy & Space release candidate**
 
-This candidate consolidates Sky Score 2.0 Phases 3A–3D: terrain-aware scoring,
+This candidate consolidates Sky Score 2.0 Phases 3A–3D and the final Space Wx
+presentation corrections: terrain-aware scoring,
 corrected cloud/aerosol handling, observing field conditions and local astronomy
 profiles. It also preserves the existing Nautical, radar, marine and provider
 contracts. Build and deployment evidence will be recorded after validation.
@@ -21,11 +22,11 @@ contracts. Build and deployment evidence will be recorded after validation.
 | Artifact | Value |
 | --- | --- |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.380-10398.aab` |
-| Size | 171,826,149 bytes (canonical and handoff identical) |
-| SHA-256 | `32AE4453C13CDC79494E950665B02CFA2B429B8B26FCD795B80614A939225086` |
-| Build result | `npm run build:android:prod` succeeded; fresh bundle timestamp `2027-01-01T17:24:22Z` |
-| Signature | `jarsigner -verify` exit 0; physical install remains pending |
+| Handoff AAB | `builds/omniwx-alpha-1.1.381-10399.aab` |
+| Size | Pending fresh build |
+| SHA-256 | Pending fresh build |
+| Build result | Pending fresh `npm run build:android:prod` |
+| Signature | Pending fresh artifact verification; physical install remains pending |
 
 This is an internal release candidate, not a Play publication.
 
@@ -41,10 +42,12 @@ This is an internal release candidate, not a Play publication.
   contracts from 1.1.378.
 - Added the six-section Astronomy & Space information architecture, compact
   profile controls, sanitized NASA event failures, and consistent local units.
+- Corrected Space Wx aurora hero sizing and separated compact headlines from
+  detailed local factors and OMNIwx geomagnetic assessments.
 
 ## Store release notes (400-character limit)
 
-> Sky Score 2.0 adds terrain-aware scoring, practical observing windows, profile-aware astronomy guidance, and a clearer Astronomy & Space experience. Missing data stays explicit, local preferences persist, and existing radar, marine, and Nautical coverage are preserved.
+> Sky Score 2.0 adds terrain-aware scoring, practical observing windows, profile-aware astronomy guidance, and clearer Space Wx and Solar views. Missing data stays explicit, local preferences persist, and existing radar, marine, and Nautical coverage are preserved.
 
 Character count: `259/400`.
 
@@ -52,15 +55,15 @@ Character count: `259/400`.
 
 | Check | Result |
 | --- | --- |
-| Full application contract suite | 188/188 passed |
+| Full application contract suite | 201/201 passed |
 | Phase 3A–3D focused suites | Passed |
 | Worker unit suite | 36/36 passed |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
-| Android production bundle | Passed; canonical and handoff AABs match |
-| Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
-| GitHub Actions CI | PR #10 and post-merge main run `53173420946` passed both jobs |
-| Worker deployment | Production workflow `53173754830` passed type-check, deploy and health/radar smoke |
+| Android production bundle | Pending fresh 1.1.381 build |
+| Signature and artifact hashes | Pending fresh artifact verification |
+| GitHub Actions CI | Pending release branch workflow |
+| Worker deployment | No 1.1.381 deployment yet |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -73,12 +76,8 @@ not available on this Windows ARM64 host.
 The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
-`49c38e6c-1733-4f92-9a64-c17786106ac6`; this release deployed Worker version
-`c27c2d06-5da1-4cf7-946d-13bd499878c9` through workflow `53173754830`.
-The workflow's health and radar checks returned success; bounded post-deploy
-smoke requests also returned HTTP 200 for astronomy, Open-Meteo hourly, marine
-forecast and CME DONKI, with radar timeline delivery intact. The deployment kept
-the existing production variables and limiters.
+`49c38e6c-1733-4f92-9a64-c17786106ac6`. The 1.1.381 Worker deployment decision
+and identifier remain pending CI and compatibility review.
 
 Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
 rows and site-local time zones for Mesa (`America/Phoenix`), Payson
@@ -133,7 +132,7 @@ Run from the Windows checkout:
 Set-Location C:\Users\andym_au640pp\weather-app
 npm run build:android:prod
 Get-FileHash -Algorithm SHA256 .\android\app\build\outputs\bundle\release\app-release.aab
-Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.380-10398.aab
+Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.381-10399.aab
 ```
 
 Use WSL for Worker tests and Wrangler. Never run native Windows ARM64 Wrangler,
@@ -145,7 +144,8 @@ both CI jobs, then perform the exact-build device checklist above.
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| 1.1.380 / 10398 | Consolidated Astronomy & Space | Current candidate; device acceptance pending |
+| 1.1.381 / 10399 | Consolidated Astronomy & Space and Space Wx corrections | Current candidate; device acceptance pending |
+| 1.1.380 / 10398 | Consolidated Astronomy & Space | Superseded; device acceptance pending |
 | 1.1.379 / 10397 | Sky Score 2.0 internal release candidate | Superseded by current candidate |
 | 1.1.378 / 10396 | Global Nautical and Great Lakes restoration | Superseded |
 | 1.1.377 / 10395 | Live Nautical model outlook and PZZ655 parser fix | Superseded by current candidate |

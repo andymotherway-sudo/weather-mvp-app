@@ -2526,7 +2526,11 @@ useEffect(() => {
         <BottomLauncherSheet
           visible
           collapsed={sheetSnap === 'collapsed'}
-          onCollapsedChange={(collapsed) => setSheetSnap(collapsed ? 'collapsed' : 'full')}
+          snap={sheetSnap}
+          onCollapsedChange={(collapsed) => {
+            if (collapsed) setSheetSnap('collapsed');
+          }}
+          onSnapChange={setSheetSnap}
           bottomOffset={TAB_BAR_HEIGHT + insets.bottom}
           collapsedLabel="SKY DETAILS"
           expandedLabel="COLLAPSE"
@@ -2534,7 +2538,7 @@ useEffect(() => {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Expand sky details"
-              onPress={() => setSheetSnap('full')}
+              onPress={() => setSheetSnap('half')}
               style={{
                 minHeight: 72,
                 paddingHorizontal: 8,
@@ -2578,8 +2582,14 @@ useEffect(() => {
               </View>
 
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <MetricPill label="Aurora outlook" value={auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} />
-                <MetricPill label="OVATION index" value={showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'} />
+                {showSkyScore ? (
+                  <MetricPill label="Cloud cover" value={fmtPct(selectedCloudTotal)} />
+                ) : (
+                  <>
+                    <MetricPill label="Aurora outlook" value={auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} />
+                    <MetricPill label="OVATION index" value={showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'} />
+                  </>
+                )}
                 <MetricPill
                   label="Bortle"
                   value={selectedUsingActiveAstro ? fmtBortle(activeAstro?.site) : fmtBortle(inspectDetail?.site)}

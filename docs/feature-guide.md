@@ -263,6 +263,11 @@ The **Astronomy & Space** screen opens on Tonight and provides secondary navigat
   observation.
 - Solar activity and aurora likelihood use their own source freshness and can
   be unavailable independently of local weather.
+- Space Wx keeps the compact current Kp and NOAA G/R/S scales separate from the
+  Local Aurora Outlook, solar-wind/IMF measurements, OMNIwx's descriptive
+  geomagnetic assessment, and official NOAA alerts. Compact aurora cards use a
+  short evidence-bound headline; detailed darkness, cloud, Kp and OVATION
+  factors remain available below or through wxLearn.
 - Astronomy also provides separate dew/frost, equipment-wind, temperature and
   practical-window findings. Six observing interests and eight equipment
   preferences are stored locally; they interpret the same forecast without
@@ -273,7 +278,8 @@ The **Astronomy & Space** screen opens on Tonight and provides secondary navigat
   Darkness keeps the core phase and twilight events visible while scientific
   provenance, elevation, aerosols, darkness windows and detailed brightness
   information are available under its expandable details.
-- Astro Map's inspector has collapsed and expanded sheet states with one shared
+- Astro Map's inspector has collapsed, intermediate and expanded sheet states
+  with one shared
   collapse affordance. Its heatmap requests a bounded viewport margin to reduce
   visible edge boundaries while preserving null coverage outside supported data.
 

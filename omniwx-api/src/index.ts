@@ -4329,10 +4329,10 @@ function classifyIncomingStorm(args: { kp?: number | null; speed?: number | null
   if (hasWatch) score += 2;
   const level = score >= 6 ? "storm-underway" : score >= 4 ? "storm-likely" : score >= 2 ? "watch" : "quiet";
   const label =
-    level === "storm-underway" ? "Storm underway" :
-    level === "storm-likely" ? "Storm likely" :
-    level === "watch" ? "Watch" :
-    "Quiet";
+    level === "storm-underway" ? "Strong geomagnetic indicators" :
+    level === "storm-likely" ? "Elevated geomagnetic indicators" :
+    level === "watch" ? "Increasing geomagnetic activity" :
+    "Limited storm indicators";
   return {
     level,
     label,
@@ -4340,7 +4340,7 @@ function classifyIncomingStorm(args: { kp?: number | null; speed?: number | null
     summary:
       level === "quiet"
         ? "No strong near-term space-weather signal in the current SWPC feeds."
-        : `Elevated signal from Kp ${kp.toFixed(1)}, solar wind ${Math.round(speed)} km/s, and Bz ${bz.toFixed(1)} nT.`,
+        : `Observed signals: Kp ${kp.toFixed(1)}, solar wind ${Math.round(speed)} km/s, and Bz ${bz.toFixed(1)} nT. This is an OMNIwx assessment, not an official NOAA watch or warning.`,
   };
 }
 

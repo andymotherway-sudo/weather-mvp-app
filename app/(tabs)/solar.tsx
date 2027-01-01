@@ -1,4 +1,5 @@
 import { auroraFactors, currentAuroraHour } from '../lib/aurora/assessment';
+import { auroraHeadline } from '../lib/aurora/presentation';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,7 +27,6 @@ import {
   type ExplainPayload,
 } from '../../components/common/NerdyExplainModal';
 import { OmniChip } from '../../components/common/OmniChip';
-import { OmniMetricTile } from '../../components/common/OmniMetricTile';
 import { OmniSectionHeader } from '../../components/common/OmniSectionHeader';
 import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
@@ -76,72 +76,6 @@ function noaaScaleNarrative(kind: 'G' | 'R' | 'S', level: number | null) {
   if (level == null) return `${kind}— · unavailable`;
   const labels = kind === 'G' ? ['No geomagnetic storm', 'Minor geomagnetic storm'] : kind === 'R' ? ['No radio blackout', 'Minor radio blackout'] : ['No solar radiation storm', 'Minor solar radiation storm'];
   return `${kind}${level} · ${labels[Math.min(level, 1)]}`;
-}
-
-
-
-function extractIsoWallClockParts(value: unknown) {
-  if (typeof value !== 'string') return null;
-
-  const s = value.trim();
-  if (!s) return null;
-
-  const m = s.match(
-    /^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?$/
-  );
-  if (!m) return null;
-
-  return {
-    year: Number(m[1]),
-    month: Number(m[2]),
-    day: Number(m[3]),
-    hour: Number(m[4]),
-    minute: Number(m[5]),
-  };
-}
-
-function wallClockToSortableMs(parts: {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-}) {
-  return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute, 0, 0);
-}
-
-function getNowSortableMs(timeZone?: string) {
-  if (timeZone) {
-    const fmt = new Intl.DateTimeFormat('en-CA', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false,
-    });
-
-    const parts = fmt.formatToParts(new Date());
-    const pick = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? '0');
-
-    return wallClockToSortableMs({
-      year: pick('year'),
-      month: pick('month'),
-      day: pick('day'),
-      hour: pick('hour'),
-      minute: pick('minute'),
-    });
-  }
-
-  const now = new Date();
-  return wallClockToSortableMs({
-    year: now.getFullYear(),
-    month: now.getMonth() + 1,
-    day: now.getDate(),
-    hour: now.getHours(),
-    minute: now.getMinutes(),
-  });
 }
 
 function getNoaaScaleLevel(raw: any): number | null {
@@ -392,30 +326,6 @@ export default function SolarScreen() {
   }, [refreshEarthDisk, isFocused]);
 
   const isRefreshing = refreshing || astroRefreshing || marsRefreshing || earthDiskLoading;
-  const chartHours = useMemo(() => {
-    const hours = astro?.hours ?? [];
-    if (!hours.length) return hours;
-
-    const nowSortable = getNowSortableMs(astro?.timezone);
-    let bestIndex = 0;
-    let bestDistance = Number.POSITIVE_INFINITY;
-
-    for (let i = 0; i < hours.length; i++) {
-      const parts = extractIsoWallClockParts(hours[i]?.time);
-      if (!parts) continue;
-
-      const hourSortable = wallClockToSortableMs(parts);
-      const distance = Math.abs(hourSortable - nowSortable);
-
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        bestIndex = i;
-      }
-    }
-
-    return hours.slice(bestIndex, bestIndex + 72);
-  }, [astro]);
-
   const skyScoreTone = (score?: number | null) => {
     if (score == null || !Number.isFinite(score)) return '#BAE6FD';
     if (score >= 85) return '#22C55E';
@@ -423,29 +333,6 @@ export default function SolarScreen() {
     if (score >= 55) return '#FACC15';
     if (score >= 35) return '#FB923C';
     return '#EF4444';
-  };
-
-  const cloudTone = (value?: number | null) => {
-    if (value == null || !Number.isFinite(value)) return '#BAE6FD';
-    if (value <= 20) return '#65F08A';
-    if (value <= 50) return '#FACC15';
-    if (value <= 75) return '#FB923C';
-    return '#EF4444';
-  };
-
-  const formatCloudPct = (value?: number | null) =>
-    value == null || !Number.isFinite(value) ? '--' : `${Math.round(value)}%`;
-
-  const formatTemperature = (value?: number | null) =>
-    value == null || !Number.isFinite(value) ? '--' : `${Math.round((value * 9) / 5 + 32)}°F`;
-
-  const formatWind = (value?: number | null) =>
-    value == null || !Number.isFinite(value) ? '--' : `${Math.round(value * 2.23694)} mph`;
-
-  const formatVisibility = (value?: number | null) => {
-    if (value == null || !Number.isFinite(value)) return '--';
-    const miles = value / 1609.344;
-    return miles >= 10 ? '10+ mi' : `${miles.toFixed(miles < 2 ? 1 : 0)} mi`;
   };
 
   const registerSpaceSection = (mode: SpaceMode) => (event: LayoutChangeEvent) => {
@@ -487,13 +374,6 @@ export default function SolarScreen() {
     const bestWindow = astro?.bestStartTime
       ? `${toLocalLabel(astro.bestStartTime, astro.timezone)}${astro.bestEndTime ? `-${toLocalLabel(astro.bestEndTime, astro.timezone)}` : ''}`
       : 'Pending';
-    const cloudHour =
-      astro?.tonightHours?.find((hour) => hour.score === peakScore) ??
-      chartHours.find((hour) => hour.score === peakScore) ??
-      astro?.tonightHours?.[0] ??
-      chartHours[0];
-    const cloudProfileTime = cloudHour?.timeLabel ? `${cloudHour.timeLabel} forecast` : 'Best-window forecast';
-    const cloudTotal = formatCloudPct(cloudHour?.cloudTotal);
     const precipitationNow = astro
       ? hasPrecipitationSignal({
           precipitationMm: astro.currentPrecipitationMm,
@@ -506,25 +386,12 @@ export default function SolarScreen() {
       : cloudyNow
         ? `Cloudy model estimate now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
         : null;
-    const kpValue = data?.kp != null && Number.isFinite(data.kp) ? data.kp.toFixed(1) : '--';
-    const auroraValue = localAurora.summary;
-    const skyGlow = astro?.site?.bortleClass != null
-      ? `Bortle ${astro.site.bortleClass}`
-      : astro?.site?.bortleLabel ?? '--';
-    const elevation = astro?.site?.elevationM != null && Number.isFinite(astro.site.elevationM)
-      ? `${Math.round(astro.site.elevationM)} m`
-      : '--';
-    const aerosols = astro?.aerosols?.label ?? (astro?.aerosols?.index != null ? astro.aerosols.index.toFixed(2) : '--');
-    const moon = cloudHour?.moonIsUp
-      ? `${cloudHour.moonIlluminationPct == null ? 'Up' : `${Math.round(cloudHour.moonIlluminationPct)}% up`}`
-      : 'Down';
-
     return (
       <View style={[themedCard, styles.spaceOverviewCard]}>
         <View style={styles.spaceOverviewTop}>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.eyebrow}>OBSERVING DASHBOARD</Text>
-            <Text style={styles.spaceOverviewTitle}>Tonight&apos;s observing outlook</Text>
+            <Text style={styles.eyebrow}>TONIGHT</Text>
+            <Text style={styles.spaceOverviewTitle}>Sky and observing outlook</Text>
           </View>
           <OmniChip
             label="How it works"
@@ -560,43 +427,6 @@ export default function SolarScreen() {
           </View>
         ) : null}
 
-        <View style={styles.spaceCloudPanel}>
-          <View style={styles.spaceCloudHeader}>
-            <Text style={styles.spaceCloudTitle}>Forecast cloud profile</Text>
-            <Text style={styles.spaceCloudMeta}>{cloudProfileTime} · Total {cloudTotal}</Text>
-          </View>
-          <View style={styles.spaceCloudGrid}>
-            <OmniMetricTile label="Low" value={formatCloudPct(cloudHour?.cloudLow)} hint="Horizon" tone={cloudTone(cloudHour?.cloudLow)} style={styles.cloudLayerTile} />
-            <OmniMetricTile label="Mid" value={formatCloudPct(cloudHour?.cloudMid)} hint="Detail" tone={cloudTone(cloudHour?.cloudMid)} style={styles.cloudLayerTile} />
-            <OmniMetricTile label="High" value={formatCloudPct(cloudHour?.cloudHigh)} hint="Transparency" tone={cloudTone(cloudHour?.cloudHigh)} style={styles.cloudLayerTile} />
-          </View>
-        </View>
-
-        <View style={styles.spaceMetricGrid}>
-          <OmniMetricTile compact label="Transparency" value={aerosols} hint="Aerosol context" tone="#67E8F9" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Visibility" value={formatVisibility(cloudHour?.visibilityM)} hint="At best window" tone="#93C5FD" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Wind" value={formatWind(cloudHour?.windMps)} hint={cloudHour?.gustMps != null ? `Gusts ${formatWind(cloudHour.gustMps)}` : 'At best window'} tone="#7DD3FC" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Temperature" value={formatTemperature(cloudHour?.temperatureC)} hint={cloudHour?.humidityPct != null ? `${Math.round(cloudHour.humidityPct)}% humidity` : 'At best window'} tone="#FB923C" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Sky glow" value={skyGlow} hint={astro?.site?.bortleLabel ?? 'Site context'} tone="#C4B5FD" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Elevation" value={elevation} hint={astro?.site?.elevationSource ?? 'Terrain unavailable'} tone="#A7F3D0" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile compact label="Moon" value={moon} hint={astro?.moonPhaseLabel ?? 'Moonlight'} tone="#E2E8F0" style={styles.spaceDashboardMetric} />
-          <OmniMetricTile
-            label="Kp"
-            value={kpValue}
-            hint={data ? kpNarrative(data.kp) : 'Space weather pending'}
-            tone="#FBBF24"
-            style={styles.spaceDashboardMetric}
-            compact
-          />
-          <OmniMetricTile
-            label="Aurora"
-            value={auroraValue}
-            hint={localAurora.darkness + ' · ' + localAurora.clouds}
-            tone="#67E8F9"
-            style={styles.spaceDashboardMetric}
-            compact
-          />
-        </View>
       </View>
     );
   };
@@ -685,8 +515,13 @@ export default function SolarScreen() {
 
   const renderAuroraBar = (_kp: number) => (
     <View style={styles.auroraContainer}>
-      <Text style={styles.smallText}>{localAurora.summary}</Text>
-      <Text style={styles.smallText}>{localAurora.limitation}</Text>
+      <Text style={styles.statusTileBody}>{localAurora.darkness}</Text>
+      <Text style={styles.statusTileBody}>Cloud cover: {localAurora.clouds}</Text>
+      <Text style={styles.statusTileBody}>{localAurora.kp}</Text>
+      <Text style={styles.statusTileBody}>{localAurora.ovation}</Text>
+      <Pressable style={styles.showAllAlertsButton} onPress={() => router.push('/(tabs)/astro-map')}>
+        <Text style={styles.showAllAlertsText}>Open Aurora Map</Text>
+      </Pressable>
     </View>
   );
 
@@ -993,13 +828,9 @@ export default function SolarScreen() {
     () => [styles.card, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }],
     [chrome.border, chrome.cardStrong]
   );
-  const themedErrorCard = useMemo(
-    () => [styles.cardError, { borderColor: chrome.borderStrong }],
-    [chrome.borderStrong]
-  );
-
   const astroReady = !!astro;
   const showAstroLoading = astroLoading && !astro;
+  const astroHasTonightHours = !!astro && astro.tonightHours.length > 0;
   const showSpaceWeatherLoading = loading && !data;
   const activeSolarView = useMemo(
     () => SOLAR_VIEWS.find((view) => view.id === solarViewId) ?? SOLAR_VIEWS[0],
@@ -1081,8 +912,8 @@ export default function SolarScreen() {
           </Pressable>
           <Pressable style={styles.auroraHeroBlock} onPress={() => openLearnTopic('kp')}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraHeroValue}>{localAurora.summary}</Text>
-            <Text style={styles.statusTileBody}>{localAurora.darkness + ' · ' + localAurora.clouds}</Text>
+            <Text style={styles.auroraHeroValue} numberOfLines={2}>{auroraHeadline(localAurora)}</Text>
+            <Text style={styles.statusTileBody} numberOfLines={2}>{localAurora.darkness} · {localAurora.clouds}</Text>
           </Pressable>
         </View>
 
@@ -1142,7 +973,7 @@ export default function SolarScreen() {
     return (
       <View style={themedCard}>
         <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Kp & Aurora Outlook</Text>
+          <Text style={styles.cardTitle}>Local Aurora Outlook</Text>
           <LearnRow
             onPress={() =>
               openExplain({
@@ -1166,8 +997,8 @@ export default function SolarScreen() {
             <Text style={styles.kpValue}>{data.kp.toFixed(1)}</Text>
           </View>
           <View style={styles.auroraBadge}>
-            <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraBadgeValue}>{localAurora.limitation}</Text>
+            <Text style={styles.statusTileLabel}>Assessment</Text>
+            <Text style={styles.auroraBadgeValue} numberOfLines={2}>{auroraHeadline(localAurora)}</Text>
           </View>
         </View>
         {renderKpGauge(data.kp)}
@@ -1486,10 +1317,27 @@ export default function SolarScreen() {
           actionLabel="Try again"
           onAction={refreshAstro}
         />
+      ) : !astroReady ? (
+        <OmniStatusCard
+          tone="loading"
+          compact
+          title="Initializing tonight’s forecast"
+          message="Waiting for the location forecast to initialize."
+        />
+      ) : !astroHasTonightHours ? (
+        <OmniStatusCard
+          tone="unavailable"
+          compact
+          title="Tonight’s forecast has insufficient hourly data"
+          message="The location forecast did not provide enough time-matched hours to build observing conditions."
+          actionLabel="Try again"
+          onAction={refreshAstro}
+        />
       ) : astroReady ? (
         <>
+          <ObservingConditionsCard forecast={astro} units="imperial" />
           <AstroForecastTimeline
-            hours={chartHours}
+            hours={astro.tonightHours}
             latitude={astro.lat}
             timeZone={astro.timezone}
             kpForecast={data?.kpForecast}
@@ -1509,7 +1357,6 @@ export default function SolarScreen() {
               })
             }
           />
-          <ObservingConditionsCard forecast={astro} />
           <MoonDarknessCard
             forecast={astro}
             onLearnTopic={(topicId) => {

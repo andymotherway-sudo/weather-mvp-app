@@ -2,7 +2,7 @@
   "expo": {
     "name": "OMNIwx",
     "slug": "weather-app",
-    "version": "1.1.380",
+    "version": "1.1.381",
     "owner": "andymotherway",
     "orientation": "default",
     "icon": "./assets/brand/icon.png",
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "com.anonymous.weatherapp",
-      "versionCode": 10398,
+      "versionCode": 10399,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "backgroundColor": "#020617",

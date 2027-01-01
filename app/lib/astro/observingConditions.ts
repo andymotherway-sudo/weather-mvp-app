@@ -35,7 +35,7 @@ export type PracticalWindow = {
   start: string;
   end: string;
   durationHours: number;
-  reason: string;
+  reason?: string;
 } | null;
 
 export type PracticalWindowOptions = {
@@ -43,6 +43,19 @@ export type PracticalWindowOptions = {
   maxSustainedMps?: number;
   maxGustMps?: number;
   allowDaylight?: boolean;
+};
+
+export function formatTemperatureDelta(changeC: number | null, units: 'imperial' | 'metric' = 'imperial'): string {
+  if (changeC == null || !Number.isFinite(changeC)) return 'Insufficient data';
+  const magnitude = units === 'imperial' ? Math.abs(changeC) * 9 / 5 : Math.abs(changeC);
+  return `${changeC <= 0 ? 'Falls' : 'Rises'} ${magnitude.toFixed(0)}°${units === 'imperial' ? 'F' : 'C'}`;
+}
+
+export type ObservingPeriod = {
+  hours: AstroHourRow[];
+  dew: DewAssessment;
+  wind: WindAssessment;
+  temperature: TemperatureOutlook;
 };
 
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
@@ -87,6 +100,23 @@ export function assessWindStability(rows: Array<Pick<AstroHourRow, 'windMps' | '
   return { condition, sustainedMps, gustMps, variabilityMps, increasing, guidance: condition === 'significant-concern' ? 'Expect substantial vibration risk for long exposures.' : condition === 'increasing-risk' ? 'Gusts or increasing wind may affect long exposures.' : condition === 'minor-vibration' ? 'Minor vibration potential for sensitive equipment.' : null };
 }
 
+function insufficientDew(): DewAssessment {
+  return { level: 'insufficient', spreadC: null, frostPotential: null, increasesAfter: null, guidance: null };
+}
+
+/** Summarize condensation over the requested period, rather than its first hour. */
+export function summarizeDewRisk(rows: AstroHourRow[]): DewAssessment {
+  if (!rows.length) return insufficientDew();
+  const assessments = rows.map(assessDewRisk);
+  const rank: Record<DewRiskLevel, number> = { insufficient: -1, low: 0, moderate: 1, high: 2, 'very-high': 3 };
+  const worst = assessments.reduce((a, b) => rank[b.level] > rank[a.level] ? b : a, assessments[0]);
+  const firstHigh = assessments.findIndex((d) => d.level === 'high' || d.level === 'very-high');
+  return {
+    ...worst,
+    increasesAfter: firstHigh > 0 ? rows[firstHigh].time : null,
+  };
+}
+
 export function summarizeTemperature(rows: Array<Pick<AstroHourRow, 'temperatureC' | 'time'>>): TemperatureOutlook {
   const values = rows.map((r) => r.temperatureC).filter(finite);
   const first = values[0] ?? null;
@@ -108,6 +138,19 @@ function contiguous(rows: AstroHourRow[]): AstroHourRow[][] {
   return groups;
 }
 
+function endOfHourlyInterval(value: string): string {
+  // Preserve provider wall-clock timestamps without shifting them to UTC.
+  if (!/(?:Z|[+-]\d{2}:\d{2})$/i.test(value)) {
+    const match = value.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+    if (match) {
+      const next = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6] ?? 0)) + 60 * 60 * 1000);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      return `${next.getUTCFullYear()}-${pad(next.getUTCMonth() + 1)}-${pad(next.getUTCDate())}T${pad(next.getUTCHours())}:${pad(next.getUTCMinutes())}`;
+    }
+  }
+  return new Date(Date.parse(value) + 60 * 60 * 1000).toISOString();
+}
+
 export function selectPracticalWindow(hours: AstroHourRow[], options: PracticalWindowOptions = {}): PracticalWindow {
   const minimumHours = options.minimumHours ?? 2;
   const maxSustained = options.maxSustainedMps ?? 12;
@@ -119,15 +162,15 @@ export function selectPracticalWindow(hours: AstroHourRow[], options: PracticalW
   const best = groups.sort((a, b) => b.reduce((s, h) => s + (h.score ?? 0), 0) - a.reduce((s, h) => s + (h.score ?? 0), 0))[0];
   if (!best) return null;
   const final = best.at(-1)!;
-  const next = new Date(Date.parse(final.time) + 60 * 60 * 1000).toISOString();
+  const next = endOfHourlyInterval(final.time);
   return { start: best[0].time, end: next, durationHours: best.length, reason: 'Continuous hours with usable sky, dry conditions, wind and equipment-condensation inputs.' };
 }
 
 export function buildObservingOutlook(hours: AstroHourRow[]): string[] {
   const findings: string[] = [];
   if (!hours.length) return findings;
-  const dew = hours.map(assessDewRisk);
-  const firstHigh = dew.findIndex((d) => d.level === 'high' || d.level === 'very-high');
+  const dew = summarizeDewRisk(hours);
+  const firstHigh = dew.increasesAfter ? hours.findIndex((h) => h.time === dew.increasesAfter) : -1;
   if (firstHigh > 0) findings.push(`Dew risk increases after ${hours[firstHigh].time.slice(11, 16)}.`);
   const wind = assessWindStability(hours);
   if (wind.condition === 'increasing-risk' || wind.condition === 'significant-concern') findings.push('Gusty or increasing wind may affect long exposures.');
@@ -137,8 +180,34 @@ export function buildObservingOutlook(hours: AstroHourRow[]): string[] {
   return findings.slice(0, 3);
 }
 
-export function buildObservingConditions(forecast: LocationAstroForecast) {
+function periodFor(hours: AstroHourRow[]): ObservingPeriod {
+  return { hours, dew: summarizeDewRisk(hours), wind: assessWindStability(hours), temperature: summarizeTemperature(hours) };
+}
+
+/**
+ * Build general and selected-period conditions. `selectedWindow` is intentionally
+ * nullable: null means the profile has no eligible session and must not fall back
+ * to the generic practical window.
+ */
+export function buildObservingConditions(forecast: LocationAstroForecast, selectedWindow?: PracticalWindow) {
   const hours = forecast.tonightHours;
-  const dew = hours.length ? assessDewRisk(hours[0]) : { level: 'insufficient' as const, spreadC: null, frostPotential: null, increasesAfter: null, guidance: null };
-  return { astronomicalWindow: forecast.bestStartTime && forecast.bestEndTime ? { start: forecast.bestStartTime, end: forecast.bestEndTime } : null, practicalWindow: selectPracticalWindow(hours), dew, wind: assessWindStability(hours), temperature: summarizeTemperature(hours), outlook: buildObservingOutlook(hours) };
+  const practicalWindow = selectPracticalWindow(hours);
+  const selected = selectedWindow === undefined ? practicalWindow : selectedWindow;
+  const inWindow = selected ? hours.filter((hour) => Date.parse(hour.time) >= Date.parse(selected.start) && Date.parse(hour.time) < Date.parse(selected.end)) : [];
+  const outside = selected ? hours.filter((hour) => !inWindow.includes(hour)) : hours;
+  const session = periodFor(inWindow);
+  const overnight = periodFor(outside);
+  return {
+    astronomicalWindow: forecast.bestStartTime && forecast.bestEndTime ? { start: forecast.bestStartTime, end: forecast.bestEndTime } : null,
+    practicalWindow,
+    selectedWindow: selected,
+    session,
+    overnight,
+    // Backward-compatible aliases now refer to the selected session.
+    dew: session.dew,
+    wind: session.wind,
+    temperature: session.temperature,
+    outlook: buildObservingOutlook(inWindow),
+    overnightOutlook: buildObservingOutlook(outside),
+  };
 }

@@ -23,6 +23,16 @@ type Props = {
   layerBudget: MarineLayerBudget;
 };
 
+function pressCoordinates(event: any): { lat?: number; lon?: number } {
+  const coordinates = event?.coordinates;
+  const lat = Number(coordinates?.latitude ?? coordinates?.lat);
+  const lon = Number(coordinates?.longitude ?? coordinates?.lon ?? coordinates?.lng);
+  return {
+    lat: Number.isFinite(lat) ? lat : undefined,
+    lon: Number.isFinite(lon) ? lon : undefined,
+  };
+}
+
 export function MarineMapLayers({
   globalMarineAreasFc,
   marineBuoysFc,
@@ -62,8 +72,9 @@ export function MarineMapLayers({
               const feature = e?.features?.[0];
               const id = String(feature?.properties?.id ?? feature?.id ?? '');
               if (!id) return;
+              const point = pressCoordinates(e);
               setSelectedWaterStationId(null);
-              setSelectedMarineFeature({ kind: 'globalArea', id });
+              setSelectedMarineFeature({ kind: 'globalArea', id, ...point });
             }}
           >
             <MapLibreGL.FillLayer
@@ -132,8 +143,9 @@ export function MarineMapLayers({
               const feature = e?.features?.[0];
               const id = String(feature?.properties?.id ?? feature?.id ?? '');
               if (!id) return;
+              const point = pressCoordinates(e);
               setSelectedWaterStationId(null);
-              setSelectedMarineFeature({ kind: 'zone', id });
+              setSelectedMarineFeature({ kind: 'zone', id, ...point });
             }}
           >
             <MapLibreGL.FillLayer
