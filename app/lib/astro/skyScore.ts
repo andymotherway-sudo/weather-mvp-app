@@ -72,7 +72,7 @@ export function hasPrecipitationSignal(input: Pick<AstroInputs, 'precipitationMm
   return (input.precipitationMm ?? 0) > 0.05 || (input.weatherCode != null && input.weatherCode >= 51);
 }
 
-function computeCloudPenalty(input: AstroInputs) {
+export function computeCloudPenalty(input: AstroInputs) {
   const hasCloudInput =
     input.cloudTotal != null ||
     input.cloudLow != null ||
@@ -92,9 +92,7 @@ function computeCloudPenalty(input: AstroInputs) {
   };
 }
 
-function computeTransparency01(input: AstroInputs) {
-  const { cloudPenalty } = computeCloudPenalty(input);
-
+export function computeTransparency01(input: AstroInputs) {
   const visKm = input.visibilityM != null ? input.visibilityM / 1000 : null;
   const visibilityPenalty =
     visKm == null
@@ -107,33 +105,9 @@ function computeTransparency01(input: AstroInputs) {
       ? 0.05
       : clamp((humidity - 68) / 32, 0, 1) * 0.24;
 
-  let transparency01 = clamp(1 - (cloudPenalty * 1.02 + visibilityPenalty + humidityPenalty), 0, 1);
-
-  const cloudTotalPct = input.cloudTotal ?? null;
-
-  if (cloudTotalPct != null) {
-    if (cloudTotalPct >= 100) {
-      transparency01 = Math.min(transparency01, 0.02);
-    } else if (cloudTotalPct >= 98) {
-      transparency01 = Math.min(transparency01, 0.04);
-    } else if (cloudTotalPct >= 95) {
-      transparency01 = Math.min(transparency01, 0.07);
-    } else if (cloudTotalPct >= 90) {
-      transparency01 = Math.min(transparency01, 0.12);
-    } else if (cloudTotalPct >= 85) {
-      transparency01 = Math.min(transparency01, 0.18);
-    }
-  }
-
-  if (cloudPenalty >= 0.95) {
-    transparency01 = Math.min(transparency01, 0.06);
-  } else if (cloudPenalty >= 0.9) {
-    transparency01 = Math.min(transparency01, 0.12);
-  } else if (cloudPenalty >= 0.85) {
-    transparency01 = Math.min(transparency01, 0.18);
-  }
-
-  return transparency01;
+  // Cloud obstruction is applied once as the final clear-fraction gate. Keep
+  // it out of this atmospheric proxy to avoid double-counting the same input.
+  return clamp(1 - (visibilityPenalty + humidityPenalty), 0, 1);
 }
 
 function computeSurfaceStability01(input: AstroInputs) {
@@ -200,7 +174,7 @@ function bortleToScore01(bortle: number | null | undefined) {
   return map[Math.round(b)] ?? 0.5;
 }
 
-function elevationBonus01(elevationM: number | null | undefined) {
+export function elevationBonus01(elevationM: number | null | undefined) {
   if (elevationM == null) return 0;
   return clamp((elevationM / 2500) * 0.08, 0, 0.08);
 }
@@ -242,9 +216,14 @@ export function computeSkyScorePoint(args: {
     1
   );
 
+  // Treat the modeled opaque-cloud fraction as a continuous visibility gate;
+  // this avoids the former abrupt 95% cutoff while keeping overcast dominant.
+  const cloudPenalty = computeCloudPenalty(input).cloudPenalty;
+  weather01 *= clamp(1 - cloudPenalty, 0, 1);
+
   // Active precipitation makes observing impractical, regardless of a coarse
   // cloud profile that may otherwise look clear for the same hour.
-  if (hasPrecipitationSignal(input) || (input.cloudTotal ?? 0) >= 95) {
+  if (hasPrecipitationSignal(input)) {
     weather01 = Math.min(weather01, 0.08);
   }
 

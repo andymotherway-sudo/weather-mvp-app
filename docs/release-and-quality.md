@@ -11,67 +11,60 @@ and Regression Audit](historical-regression-audit.md).
 
 ## Current release candidate
 
-**Version 1.1.378 · Android code 10396 · Nautical restoration release**
+**Version 1.1.379 · Android code 10397 · Sky Score 2.0 internal release candidate**
 
-Built December 31, 2026 with the documented Windows production bundle workflow.
-This release restores global Nautical areas and Great Lakes map coverage while
-preserving the live Open-Meteo Professional marine outlook, independent buoy
-observations and NWS bulletins.
+This candidate consolidates Sky Score 2.0 Phases 3A–3D: terrain-aware scoring,
+corrected cloud/aerosol handling, observing field conditions and local astronomy
+profiles. It also preserves the existing Nautical, radar, marine and provider
+contracts. Build and deployment evidence will be recorded after validation.
 
 | Artifact | Value |
 | --- | --- |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.378-10396.aab` |
-| Size | 171,816,733 bytes |
-| SHA-256 | `8A6C0DD5F8DE1CDF78BF999031F38239C5169F94093C3ADE113C67D4A26043F1` |
-| Build result | `BUILD SUCCESSFUL` |
-| Signature | Release signing task completed; physical install remains pending |
+| Handoff AAB | `builds/omniwx-alpha-1.1.379-10397.aab` |
+| Size | 171,823,193 bytes (canonical and handoff identical) |
+| SHA-256 | `96BDE2474AE257DFE99CDB6D99D85523E2311A7259CE636525E494A8B1E12A3B` |
+| Build result | `npm run build:android:prod` succeeded; fresh bundle timestamp `2027-01-01T03:46:47Z` |
+| Signature | `jarsigner -verify` exit 0; physical install remains pending |
 
-The canonical and handoff AABs have the same size and hash. This is a release
-candidate, not a Play publication.
+This is an internal release candidate, not a Play publication.
 
 ## What changed in this candidate
 
-- Nautical now calls the production Worker marine route for the selected zone,
-  active place, or selected marine-area center.
-- Model guidance reports the actual returned hourly horizon, separate wave and
-  swell components, wind, source attribution, and partial/unavailable states.
-- A ten-minute coordinate-keyed app cache prevents chart or hour navigation
-  from refetching the same forecast. Cancelled requests cannot replace a later
-  location selection.
-- NOAA buoy observations, official NWS wording, and Open-Meteo model guidance
-  remain separate sources.
-- NWS marine bulletins remain usable when optional per-period timestamps are
-  absent; issue time and official wording are preserved.
-- Global marine areas, including all five Great Lakes and international
-  Australia, UK, Mediterranean, Indian Ocean and Tasman selections, are
-  restored. Curated polygons remain a map fallback when official zones omit
-  them; they are not represented as government forecast zones.
+- Consolidated Sky Score 2.0 Phases 3A–3D while preserving the general Sky Score
+  meaning and missing-data protections.
+- Added dew/frost, equipment-wind, overnight-temperature and practical-window
+  findings using the existing hourly forecast response.
+- Added six observing interests and eight local equipment preferences with
+  deterministic profile assessments and no additional profile network calls.
+- Preserved Nautical, Great Lakes, radar, marine, attribution and provider
+  contracts from 1.1.378.
 
 ## Store release notes (400-character limit)
 
-> Restored global Nautical coverage, including all five Great Lakes and international marine areas. Live forecasts follow the selected point with wind, waves, swell and sea temperature. NOAA buoy observations and official bulletins remain separate.
+> Sky Score 2.0 adds terrain-aware astronomy scoring, dew and frost risk, equipment-wind guidance, practical observing windows, and local astronomy profiles. General Sky Score remains unchanged, with missing data withheld and profile preferences stored locally.
 
-Character count: `246/400`.
+Character count: `259/400`.
 
 ## Validation evidence
 
 | Check | Result |
 | --- | --- |
-| Full application contract suite | 156/156 passed |
-| Focused marine regression suite | 7/7 passed |
-| Full Worker suite (WSL) | 170/170 passed |
+| Full application contract suite | 179/179 passed before release checks |
+| Phase 3A–3D focused suites | Passed |
+| Worker unit suite | 36/36 passed |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
-| Android production bundle | `BUILD SUCCESSFUL`; signed AAB freshly written |
+| Android production bundle | Passed; canonical and handoff AABs match |
 | Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
 | GitHub Actions CI | Pending after push |
 | Worker deployment | No Worker change or deployment in this candidate |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
-fixture exclusion. The CI app job passed lint, type checking and application
-contracts. The Worker job passed type checking, unit tests and integration tests.
+fixture exclusion. GitHub Actions must repeat the app lint/type/contract checks
+and run the full Worker integration suite because Wrangler's workerd runtime is
+not available on this Windows ARM64 host.
 
 ## Provider and deployment state
 

@@ -263,6 +263,12 @@ Space Wx combines observing conditions with solar activity and Mars context.
   observation.
 - Solar activity and aurora likelihood use their own source freshness and can
   be unavailable independently of local weather.
+- Astronomy also provides separate dew/frost, equipment-wind, temperature and
+  practical-window findings. Six observing interests and eight equipment
+  preferences are stored locally; they interpret the same forecast without
+  changing the general Sky Score or adding provider requests. Missing field
+  inputs withhold practical recommendations, and target visibility is not
+  claimed without the required event-position data.
 
 ### Extremes
 

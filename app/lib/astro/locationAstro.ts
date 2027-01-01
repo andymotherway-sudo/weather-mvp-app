@@ -371,6 +371,50 @@ function pickBestWindow(hours: AstroHourRow[]) {
   };
 }
 
+// Forecast rows use the selected site's wall-clock timezone. Keeping window
+// selection in that wall clock prevents a device in another zone from showing
+// a later forecast night as "tonight".
+function wallMs(iso?: string | null) {
+  const parts = parseWallClockParts(iso);
+  return parts ? wallClockToSortableMs(parts) : NaN;
+}
+
+function siteClock(now: Date, zone: string) {
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now);
+  } catch {
+    parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(now);
+  }
+  const part = (name: string) => parts.find(p => p.type === name)?.value;
+  return wallMs(`${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`);
+}
+
+export function tonightRows(rows: AstroHourRow[], nowMs: number, sun: {
+  todaySunrise?: string | null;
+  todaySunset?: string | null;
+  tomorrowSunrise?: string | null;
+}) {
+  const sunrise = wallMs(sun.todaySunrise);
+  const sunset = wallMs(sun.todaySunset);
+  const tomorrowSunrise = wallMs(sun.tomorrowSunrise);
+  if (![nowMs, sunrise, sunset, tomorrowSunrise].every(Number.isFinite)) return [];
+  const beforeDawn = nowMs < sunrise;
+  const start = beforeDawn ? nowMs : Math.max(nowMs, sunset);
+  const end = beforeDawn ? sunrise : tomorrowSunrise;
+  if (!(end > start)) return [];
+  return rows.filter(row => {
+    const t = wallMs(row.time);
+    return row.isNight && Number.isFinite(t) && t + 3600000 > start && t < end;
+  });
+}
+
 function pickDarkestWindowPrecise(args: {
   trueDarkStartTime?: string;
   trueDarkEndTime?: string;
@@ -448,7 +492,10 @@ export type AstroHourRow = {
   precipitationMm: number | null;
   weatherCode: number | null;
   temperatureC: number | null;
+  dewPointC: number | null;
+  apparentTemperatureC: number | null;
   humidityPct: number | null;
+  windDirectionDeg: number | null;
 
   moonIsUp: boolean;
   moonIlluminationPct: number | null;
@@ -498,6 +545,7 @@ export type LocationAstroForecast = {
 
   site?: {
     elevationM?: number | null;
+    elevationSource?: string | null;
     bortleClass?: number | null;
     bortleLabel?: string | null;
     skyBrightness?: number | null;
@@ -507,6 +555,8 @@ export type LocationAstroForecast = {
     index?: number | null;
     label?: string | null;
     source?: string | null;
+    basis?: string | null;
+    observedAt?: string | null;
     airQualityIndex?: number | null;
     airQualityLabel?: string | null;
   };
@@ -591,6 +641,8 @@ type WorkerAstroPayload = {
   hourly: {
     time: string[];
     temperatureC?: Array<number | null>;
+    dewPointC?: Array<number | null>;
+    apparentTemperatureC?: Array<number | null>;
     humidityPct?: Array<number | null>;
     cloudTotal?: Array<number | null>;
     cloudLow?: Array<number | null>;
@@ -599,6 +651,7 @@ type WorkerAstroPayload = {
     visibilityM?: Array<number | null>;
     windMps?: Array<number | null>;
     gustMps?: Array<number | null>;
+    windDirectionDeg?: Array<number | null>;
     precipitationMm?: Array<number | null>;
     weatherCode?: Array<number | null>;
     [key: string]: unknown;
@@ -611,6 +664,7 @@ type WorkerAstroPayload = {
   };
   site?: {
     elevationM?: number | null;
+    elevationSource?: string | null;
     bortleClass?: number | null;
     bortleLabel?: string | null;
     skyBrightness?: number | null;
@@ -619,6 +673,8 @@ type WorkerAstroPayload = {
     index?: number | null;
     label?: string | null;
     source?: string | null;
+    basis?: string | null;
+    observedAt?: string | null;
     airQualityIndex?: number | null;
     airQualityLabel?: string | null;
   };
@@ -804,6 +860,9 @@ async function fetchLocationAstroForecast(args: {
     const visibilityM = readHourlyNumber(payload.hourly, idx, ['visibilityM', 'visibility', 'visibility_m']);
     const windMps = readHourlyNumber(payload.hourly, idx, ['windMps', 'wind_speed_10m', 'windSpeedMps']);
     const gustMps = readHourlyNumber(payload.hourly, idx, ['gustMps', 'wind_gusts_10m', 'windGustMps']);
+    const windDirectionDeg = readHourlyNumber(payload.hourly, idx, ['windDirectionDeg', 'wind_direction_10m']);
+    const dewPointC = readHourlyNumber(payload.hourly, idx, ['dewPointC', 'dew_point_2m']);
+    const apparentTemperatureC = readHourlyNumber(payload.hourly, idx, ['apparentTemperatureC', 'apparent_temperature']);
     const humidityPct = readHourlyNumber(payload.hourly, idx, ['humidityPct', 'relative_humidity_2m', 'humidity']);
     const precipitationMm = readHourlyNumber(payload.hourly, idx, ['precipitationMm', 'precipitation']);
     const weatherCode = readHourlyNumber(payload.hourly, idx, ['weatherCode', 'weather_code']);
@@ -878,7 +937,10 @@ async function fetchLocationAstroForecast(args: {
       temperatureC: isFiniteNumber(payload.hourly.temperatureC?.[idx])
         ? payload.hourly.temperatureC![idx]!
         : null,
+      dewPointC,
+      apparentTemperatureC,
       humidityPct,
+      windDirectionDeg,
 
       moonIsUp,
       moonIlluminationPct,
@@ -926,7 +988,11 @@ async function fetchLocationAstroForecast(args: {
     }
   }
 
-  const tonightHours = rows.filter((h) => h.isNight);
+  const tonightHours = tonightRows(rows, siteClock(new Date(), payload.timezone || 'UTC'), {
+    todaySunrise: sunDays[0]?.sunrise ?? payload.sun?.todaySunrise,
+    todaySunset: sunDays[0]?.sunset ?? payload.sun?.todaySunset,
+    tomorrowSunrise: sunDays[1]?.sunrise ?? payload.sun?.tomorrowSunrise,
+  });
   const best = pickBestWindow(tonightHours);
 
   const todaySunDay = sunDays[0];
@@ -1004,6 +1070,7 @@ async function fetchLocationAstroForecast(args: {
     site: payload.site
       ? {
           elevationM: payload.site.elevationM ?? null,
+          elevationSource: payload.site.elevationSource ?? null,
           bortleClass: payload.site.bortleClass ?? null,
           bortleLabel: payload.site.bortleLabel ?? null,
           skyBrightness: payload.site.skyBrightness ?? null,
@@ -1015,6 +1082,8 @@ async function fetchLocationAstroForecast(args: {
           index: payload.aerosols.index ?? null,
           label: payload.aerosols.label ?? null,
           source: payload.aerosols.source ?? null,
+          basis: payload.aerosols.basis ?? null,
+          observedAt: payload.aerosols.observedAt ?? null,
           airQualityIndex: payload.aerosols.airQualityIndex ?? null,
           airQualityLabel: payload.aerosols.airQualityLabel ?? null,
         }
