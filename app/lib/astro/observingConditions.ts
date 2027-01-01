@@ -38,6 +38,13 @@ export type PracticalWindow = {
   reason: string;
 } | null;
 
+export type PracticalWindowOptions = {
+  minimumHours?: number;
+  maxSustainedMps?: number;
+  maxGustMps?: number;
+  allowDaylight?: boolean;
+};
+
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
 export function assessDewRisk(row: Pick<AstroHourRow, 'temperatureC' | 'dewPointC' | 'humidityPct' | 'cloudTotal' | 'windMps' | 'gustMps' | 'precipitationMm'>): DewAssessment {
@@ -68,8 +75,15 @@ export function assessWindStability(rows: Array<Pick<AstroHourRow, 'windMps' | '
   const gustMps = gusts.length ? Math.max(...gusts) : null;
   const variabilityMps = winds.length > 1 ? Math.max(...winds) - Math.min(...winds) : null;
   const increasing = winds.length >= 2 ? winds[winds.length - 1] > winds[0] + 1 : null;
-  const peak = Math.max(sustainedMps ?? 0, gustMps ?? 0);
-  const condition: WindStability = peak >= 12 || (gustMps ?? 0) >= 15 ? 'significant-concern' : increasing || peak >= 8 ? 'increasing-risk' : peak >= 5 ? 'minor-vibration' : 'favorable';
+  // Sustained wind and gust thresholds are separate. A 12 m/s gust is not
+  // equivalent to a 12 m/s sustained flow; long-exposure concern begins at
+  // 12 m/s sustained or 15 m/s gust, while lower values are reported as risk.
+  const condition: WindStability = (sustainedMps != null && sustainedMps >= 12) || (gustMps != null && gustMps >= 15)
+    ? 'significant-concern'
+    : increasing || (sustainedMps != null && sustainedMps >= 8) || (gustMps != null && gustMps >= 10)
+      ? 'increasing-risk'
+      : (sustainedMps != null && sustainedMps >= 5) || (gustMps != null && gustMps >= 7)
+        ? 'minor-vibration' : 'favorable';
   return { condition, sustainedMps, gustMps, variabilityMps, increasing, guidance: condition === 'significant-concern' ? 'Expect substantial vibration risk for long exposures.' : condition === 'increasing-risk' ? 'Gusts or increasing wind may affect long exposures.' : condition === 'minor-vibration' ? 'Minor vibration potential for sensitive equipment.' : null };
 }
 
@@ -94,12 +108,19 @@ function contiguous(rows: AstroHourRow[]): AstroHourRow[][] {
   return groups;
 }
 
-export function selectPracticalWindow(hours: AstroHourRow[]): PracticalWindow {
-  const candidates = hours.filter((hour) => hour.score != null && hour.precipitationMm != null && hour.windMps != null && hour.gustMps != null && assessDewRisk(hour).level !== 'very-high' && assessWindStability([hour]).condition !== 'significant-concern');
-  const groups = contiguous(candidates).filter((group) => group.length >= 2);
+export function selectPracticalWindow(hours: AstroHourRow[], options: PracticalWindowOptions = {}): PracticalWindow {
+  const minimumHours = options.minimumHours ?? 2;
+  const maxSustained = options.maxSustainedMps ?? 12;
+  const maxGust = options.maxGustMps ?? 15;
+  const candidates = hours.filter((hour) => hour.score != null && hour.precipitationMm != null && hour.precipitationMm <= 0 && hour.windMps != null && hour.gustMps != null
+    && (options.allowDaylight || hour.isNight !== false) && assessDewRisk(hour).level !== 'very-high'
+    && hour.windMps <= maxSustained && hour.gustMps <= maxGust);
+  const groups = contiguous(candidates).filter((group) => group.length >= minimumHours);
   const best = groups.sort((a, b) => b.reduce((s, h) => s + (h.score ?? 0), 0) - a.reduce((s, h) => s + (h.score ?? 0), 0))[0];
   if (!best) return null;
-  return { start: best[0].time, end: best.at(-1)!.time, durationHours: best.length, reason: 'Continuous hours with usable sky, precipitation, wind and equipment-condensation inputs.' };
+  const final = best.at(-1)!;
+  const next = new Date(Date.parse(final.time) + 60 * 60 * 1000).toISOString();
+  return { start: best[0].time, end: next, durationHours: best.length, reason: 'Continuous hours with usable sky, dry conditions, wind and equipment-condensation inputs.' };
 }
 
 export function buildObservingOutlook(hours: AstroHourRow[]): string[] {

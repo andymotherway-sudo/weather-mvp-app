@@ -51,10 +51,15 @@ function isFiniteNum(x: any): x is number {
 }
 
 function regionBounds(region: Region) {
-  const west = region.longitude - region.longitudeDelta / 2;
-  const east = region.longitude + region.longitudeDelta / 2;
-  const south = region.latitude - region.latitudeDelta / 2;
-  const north = region.latitude + region.latitudeDelta / 2;
+  // Request a small bounded margin so the heatmap does not end exactly at the
+  // visible viewport edge during a pan. This preserves nullable cells and does
+  // not expand into an uncontrolled regional request.
+  const lonPad = Math.min(12, Math.max(0.05, region.longitudeDelta * 0.12));
+  const latPad = Math.min(8, Math.max(0.05, region.latitudeDelta * 0.12));
+  const west = Math.max(-180, region.longitude - region.longitudeDelta / 2 - lonPad);
+  const east = Math.min(180, region.longitude + region.longitudeDelta / 2 + lonPad);
+  const south = Math.max(-85, region.latitude - region.latitudeDelta / 2 - latPad);
+  const north = Math.min(85, region.latitude + region.latitudeDelta / 2 + latPad);
   return { west, east, south, north };
 }
 
@@ -170,6 +175,13 @@ function scoreSentence(score: number | null | undefined, cloudTotal?: number | n
   const aurPart = 'OVATION is regional context, not local viewing odds';
 
   return [label, cloudPart, aurPart].filter(Boolean).join(' · ');
+}
+
+function auroraContextLabel(cloudTotal?: number | null, dark?: boolean | null, auroraIndex?: number | null) {
+  if (cloudTotal != null && cloudTotal >= 70) return 'Cloud cover limits viewing';
+  if (dark === false) return 'Daylight limits viewing';
+  if (auroraIndex == null) return 'Local viewing data unavailable';
+  return 'Darkness and geomagnetic context available; visibility is not guaranteed';
 }
 
 function shortPlaceLabel(name: string | null | undefined) {
@@ -2563,25 +2575,10 @@ useEffect(() => {
                   </Text>
                 </View>
 
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Collapse sky details"
-                  onPress={() => setSheetSnap('collapsed')}
-                  style={{
-                    paddingVertical: 8,
-                    paddingHorizontal: 14,
-                    borderRadius: 999,
-                    borderWidth: 1,
-                    borderColor: 'rgba(255,255,255,0.14)',
-                    backgroundColor: 'rgba(255,255,255,0.04)',
-                  }}
-                >
-                  <Text style={{ color: 'white', fontWeight: '900', fontSize: 13 }}>Collapse</Text>
-                </Pressable>
               </View>
 
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-                <MetricPill label="Aurora viewing" value="Not estimated" />
+                <MetricPill label="Aurora outlook" value={auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} />
                 <MetricPill label="OVATION index" value={showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'} />
                 <MetricPill
                   label="Bortle"
@@ -2614,8 +2611,8 @@ useEffect(() => {
           <Section title="Now">
             <Row label="Sky score" value={inspect?.skyScore != null ? `${inspect.skyScore}` : '—'} />
             <Row label="Quality" value={scoreLabel(inspect?.skyScore)} />
-            <Row label="Aurora viewing" value="Not estimated" />
-            <Row label="NOAA OVATION valid" value={ovationUpdatedAt == null ? 'Unavailable' : new Date(ovationUpdatedAt).toISOString()} />
+            <Row label="Aurora outlook" value={auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} />
+            <Row label="NOAA OVATION valid" value={ovationUpdatedAt == null ? 'Unavailable' : new Date(ovationUpdatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} />
             {showAuroraProb ? <Row label="OVATION index" value={inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb))} /> : null}
             <Row label="Forecast time" value={formatHourLabel(hourOffset)} />
             <Row
