@@ -40,6 +40,12 @@ candidate, not a Play publication.
 - NWS marine bulletins remain usable when optional per-period timestamps are
   absent; issue time and official wording are preserved.
 
+## Store release notes (400-character limit)
+
+> Live marine forecasts are now available in Nautical. Open-Meteo Professional guidance now follows your selected location with wind, waves, swell, currents and sea temperature. NOAA buoy observations and official marine bulletins remain separate. Improved location switching and forecast caching.
+
+Character count: `295/400`.
+
 ## Validation evidence
 
 | Check | Result |
