@@ -265,6 +265,17 @@ function marineAreaBoundsOverlap(a: GlobalMarineAreaSummary, b: GlobalMarineArea
   );
 }
 
+function marineAreaCoversPoint(area: GlobalMarineAreaSummary, lat: number, lon: number) {
+  if (area.geometry && geometryContainsPoint(area.geometry, lat, lon)) return true;
+  return Boolean(
+    area.bounds &&
+      lat >= area.bounds.south &&
+      lat <= area.bounds.north &&
+      lon >= area.bounds.west &&
+      lon <= area.bounds.east,
+  );
+}
+
 function marineBuoySeverity(waveM?: number | null, windKts?: number | null) {
   const waveFt = waveM != null ? waveM * 3.28084 : null;
   const wind = windKts ?? 0;
@@ -477,10 +488,21 @@ export function useMarineMapLayer(args: {
     const preciseOfficialAreas = globalMarineAreas.filter(
       (area) => area.boundarySource?.startsWith('official-') && area.precision === 'official',
     );
+    const viewportCenter = globalMarineViewport
+      ? {
+          lat: (globalMarineViewport.south + globalMarineViewport.north) / 2,
+          lon: (globalMarineViewport.west + globalMarineViewport.east) / 2,
+        }
+      : null;
     const areas = globalMarineAreas.filter(
       (area) =>
         area.boundarySource !== 'metarea-context' ||
-        !preciseOfficialAreas.some((official) => marineAreaBoundsOverlap(area, official)),
+        !viewportCenter ||
+        !preciseOfficialAreas.some(
+          (official) =>
+            marineAreaBoundsOverlap(area, official) &&
+            marineAreaCoversPoint(official, viewportCenter.lat, viewportCenter.lon),
+        ),
     );
     const names = new Set(areas.map((area) => area.name.trim().toLowerCase()));
     for (const area of CURATED_MARINE_AREAS.filter((candidate) => marineAreaIntersectsViewport(candidate, globalMarineViewport))) {

@@ -147,6 +147,7 @@ test('precise regional polygons suppress only coarse METAREA context on the map'
   const mapLayer = await readFile(new URL('../app/lib/maps/useMarineMapLayer.ts', import.meta.url), 'utf8');
   assert.match(mapLayer, /preciseOfficialAreas/);
   assert.match(mapLayer, /marineAreaBoundsOverlap/);
+  assert.match(mapLayer, /marineAreaCoversPoint/);
   assert.match(mapLayer, /area\.boundarySource\?\.startsWith\('official-'\)/);
   assert.match(mapLayer, /area\.boundarySource !== 'metarea-context'/);
 });
