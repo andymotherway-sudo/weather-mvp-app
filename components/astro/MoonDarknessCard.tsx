@@ -321,6 +321,7 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
   const { chrome } = useAppChrome();
   const timeZone = forecast.timezone;
   const [nowMs, setNowMs] = useState(() => getNowSortableMs(forecast.timezone));
+  const [showDetails, setShowDetails] = useState(false);
   useEffect(() => {
     setNowMs(getNowSortableMs(forecast.timezone));
     const id = setInterval(() => setNowMs(getNowSortableMs(forecast.timezone)), 60000);
@@ -359,6 +360,10 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
         ))}
       </View>
 
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showDetails }} onPress={() => setShowDetails((value) => !value)} style={styles.detailsToggle}>
+        <Text style={styles.detailsToggleText}>{showDetails ? 'Hide scientific details' : 'Show scientific details'}</Text>
+      </Pressable>
+
       <View style={styles.phaseBox}>
         <Text style={styles.infoLabel}>MOON PHASE</Text>
         <View style={styles.phaseRow}>
@@ -376,7 +381,7 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
         </View>
       </View>
 
-      <View style={styles.miniGrid}>
+      {showDetails ? <View style={styles.miniGrid}>
         <InfoBox label="BORTLE" value={formatBortle(forecast)} tone="accent" />
         {onLearnTopic ? (
           <Pressable style={styles.infoBoxPressable} onPress={() => onLearnTopic(astroLearnTopicId('baseline-brightness'))}>
@@ -385,9 +390,9 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
         ) : (
           <InfoBox label="BASELINE BRIGHTNESS" value={formatSkyBrightness(forecast)} />
         )}
-      </View>
+      </View> : null}
 
-      <View style={styles.miniGrid}>
+      {showDetails ? <View style={styles.miniGrid}>
         {onLearnTopic ? (
           <Pressable style={styles.infoBoxPressable} onPress={() => onLearnTopic(astroLearnTopicId('estimated-brightness'))}>
             <InfoBox
@@ -410,36 +415,36 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
         ) : (
           <InfoBox label="AEROSOLS" value={formatAerosols(forecast)} />
         )}
-      </View>
+      </View> : null}
 
-      <InfoBox label="ELEVATION" value={formatElevation(forecast)} />
-      <Text style={styles.sourceFinePrint}>Source: {formatSiteSource(forecast)}</Text>
+      {showDetails ? <><InfoBox label="ELEVATION" value={formatElevation(forecast)} />
+      <Text style={styles.sourceFinePrint}>Source: {formatSiteSource(forecast)}</Text></> : null}
 
-      {onLearnTopic ? (
+      {showDetails && (onLearnTopic ? (
         <Pressable onPress={() => onLearnTopic(astroLearnTopicId('night'))}>
           <InfoBox label="NIGHT WINDOW" value={formatWindow(forecast.nightStartTime, forecast.nightEndTime, timeZone)} />
         </Pressable>
       ) : (
         <InfoBox label="NIGHT WINDOW" value={formatWindow(forecast.nightStartTime, forecast.nightEndTime, timeZone)} />
-      )}
+      ))}
 
-      <InfoBox label="NIGHT LENGTH" value={formatDuration(forecast.nightStartTime, forecast.nightEndTime)} />
+      {showDetails ? <InfoBox label="NIGHT LENGTH" value={formatDuration(forecast.nightStartTime, forecast.nightEndTime)} /> : null}
 
-      {onLearnTopic ? (
+      {showDetails && (onLearnTopic ? (
         <Pressable onPress={() => onLearnTopic(astroLearnTopicId('true-dark'))}>
           <InfoBox label="TRUE DARK" value={formatWindow(forecast.trueDarkStartTime, forecast.trueDarkEndTime, timeZone)} />
         </Pressable>
       ) : (
         <InfoBox label="TRUE DARK" value={formatWindow(forecast.trueDarkStartTime, forecast.trueDarkEndTime, timeZone)} />
-      )}
+      ))}
 
-      {onLearnTopic ? (
+      {showDetails && (onLearnTopic ? (
         <Pressable onPress={() => onLearnTopic(astroLearnTopicId('darkest'))}>
           <InfoBox label="DARKEST WINDOW" value={formatWindow(forecast.darkestStartTime, forecast.darkestEndTime, timeZone)} />
         </Pressable>
       ) : (
         <InfoBox label="DARKEST WINDOW" value={formatWindow(forecast.darkestStartTime, forecast.darkestEndTime, timeZone)} />
-      )}
+      ))}
     </View>
   );
 }
@@ -553,6 +558,8 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
+  detailsToggle: { alignSelf: 'flex-start', paddingVertical: 8 },
+  detailsToggleText: { color: '#8CE7FF', fontSize: 12, fontWeight: '800' },
   sourceFinePrint: {
     color: '#9CA3AF',
     fontSize: 10,

@@ -717,8 +717,8 @@ function kpToGScale(maxKp: number | null) {
 async function fetchDonkiJson<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`DONKI ${res.status}: ${text || res.statusText}`);
+    // Keep provider credentials, JSON bodies and gateway details out of the UI.
+    throw new Error(res.status === 401 || res.status === 403 ? 'NASA event catalog unavailable. Try again later.' : 'NASA event catalog temporarily unavailable.');
   }
   return (await res.json()) as T;
 }

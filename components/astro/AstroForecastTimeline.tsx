@@ -286,6 +286,7 @@ export function AstroForecastTimeline({
         nav: String(Date.now()),
       },
     });
+  const openHourly = () => router.push('/(tabs)/hourly');
 
   return (
     <View style={[styles.card, { backgroundColor: chrome.cardStrong, borderColor: chrome.border }]}>
@@ -304,10 +305,13 @@ export function AstroForecastTimeline({
             <Pressable onPress={openAstroMap} style={styles.headerAction} hitSlop={8}>
               <Text style={styles.headerActionText}>Astro Map</Text>
             </Pressable>
+            <Pressable onPress={openHourly} style={styles.headerAction} hitSlop={8}>
+              <Text style={styles.headerActionText}>Full hourly</Text>
+            </Pressable>
           </View>
         </View>
         <Text style={styles.subtitle}>
-          Tap an hour to inspect its cloud layers. The dashboard above carries tonight&apos;s overall verdict.
+          Tap an hour to inspect cloud layers and Sky Score.
         </Text>
       </View>
 

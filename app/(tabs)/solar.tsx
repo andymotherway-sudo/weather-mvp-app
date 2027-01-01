@@ -14,6 +14,7 @@ import {
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
+import { useRouter } from 'expo-router';
 
 import { AstroForecastTimeline } from '../../components/astro/AstroForecastTimeline';
 import { ObservingConditionsCard } from '../../components/astro/ObservingConditionsCard';
@@ -35,6 +36,8 @@ import { typography } from '../../styles/typography';
 import { toLocalLabel, useLocationAstroForecast } from '../lib/astro/locationAstro';
 import { hasPrecipitationSignal } from '../lib/astro/skyScore';
 import { writeSkyScoreWidgetCache } from '../lib/astro/skyScoreCache';
+import { formatBzDirection } from '../lib/spaceweather/bz';
+
 import { OMNI_HEADER_MARK, OMNI_TAB_LOGO_STYLE } from '../lib/brand/assets';
 import {
   fetchLatestTerminatorEarthDisk,
@@ -67,6 +70,12 @@ function kpNarrative(kp?: number) {
   if (kp < 5) return 'Active geomagnetic conditions';
   if (kp < 7) return 'Geomagnetic storm conditions';
   return 'Strong storm – intense geomagnetic activity';
+}
+
+function noaaScaleNarrative(kind: 'G' | 'R' | 'S', level: number | null) {
+  if (level == null) return `${kind}— · unavailable`;
+  const labels = kind === 'G' ? ['No geomagnetic storm', 'Minor geomagnetic storm'] : kind === 'R' ? ['No radio blackout', 'Minor radio blackout'] : ['No solar radiation storm', 'Minor solar radiation storm'];
+  return `${kind}${level} · ${labels[Math.min(level, 1)]}`;
 }
 
 
@@ -192,13 +201,15 @@ type SolarViewOption = {
   topicId: string;
 };
 
-type SpaceMode = 'now' | 'hourly' | 'solar' | 'archive';
+type SpaceMode = 'tonight' | 'hourly' | 'map' | 'space' | 'solar' | 'mars';
 
 const SPACE_MODES: Array<{ id: SpaceMode; label: string }> = [
-  { id: 'now', label: 'Now' },
+  { id: 'tonight', label: 'Tonight' },
   { id: 'hourly', label: 'Hourly' },
-  { id: 'solar', label: 'Solar Activity' },
-  { id: 'archive', label: 'Mars' },
+  { id: 'map', label: 'Astro Map' },
+  { id: 'space', label: 'Space Wx' },
+  { id: 'solar', label: 'Solar' },
+  { id: 'mars', label: 'Mars' },
 ];
 
 const SOLAR_VIEWS: SolarViewOption[] = [
@@ -254,19 +265,21 @@ const SOLAR_VIEWS: SolarViewOption[] = [
 
 export default function SolarScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { chrome } = useAppChrome();
   const isFocused = useIsFocused();
   const { active } = usePlace();
 
-  const { data, loading, error, refreshing, refresh } = useSpaceWeatherSummary(isFocused);
+  const [spaceMode, setSpaceMode] = useState<SpaceMode>('tonight');
+  const { data, loading, error, refreshing, refresh } = useSpaceWeatherSummary(isFocused && (spaceMode === 'tonight' || spaceMode === 'space' || spaceMode === 'solar'));
   const {
     data: mars,
     loading: marsLoading,
     error: marsError,
     refreshing: marsRefreshing,
     refresh: refreshMars,
-  } = useMarsInsightWeather(isFocused);
-  const { events, loading: eventsLoading, error: eventsError } = useSpaceWeatherEvents(7, isFocused);
+  } = useMarsInsightWeather(isFocused && spaceMode === 'mars');
+  const { events, loading: eventsLoading, error: eventsError } = useSpaceWeatherEvents(7, isFocused && (spaceMode === 'tonight' || spaceMode === 'solar'));
 
   const {
     data: astro,
@@ -278,7 +291,7 @@ export default function SolarScreen() {
     lat: active?.lat,
     lon: active?.lon,
     placeName: active?.name,
-    enabled: isFocused && !!active,
+    enabled: isFocused && !!active && (spaceMode === 'tonight' || spaceMode === 'hourly'),
   });
 
   const localHour = currentAuroraHour(astro?.hours ?? [], astro?.timezone);
@@ -289,7 +302,6 @@ export default function SolarScreen() {
   const [explainPayload, setExplainPayload] = useState<ExplainPayload | null>(null);
   const [learnOpen, setLearnOpen] = useState(false);
   const [learnTopicId, setLearnTopicId] = useState<string | undefined>(undefined);
-  const [spaceMode, setSpaceMode] = useState<SpaceMode>('hourly');
   const [solarViewId, setSolarViewId] = useState<string>(SOLAR_VIEWS[0].id);
   const [solarImageState, setSolarImageState] = useState<Record<string, 'idle' | 'loading' | 'loaded' | 'error'>>(
     {}
@@ -441,6 +453,10 @@ export default function SolarScreen() {
   };
 
   const scrollToSpaceMode = (mode: SpaceMode) => {
+    if (mode === 'map') {
+      router.push('/(tabs)/astro-map');
+      return;
+    }
     setSpaceMode(mode);
     requestAnimationFrame(() => {
       const targetY = sectionYRef.current[mode] ?? 0;
@@ -491,7 +507,7 @@ export default function SolarScreen() {
         ? `Cloudy model estimate now (${Math.round(astro?.currentCloudTotal ?? 0)}% cloud cover)`
         : null;
     const kpValue = data?.kp != null && Number.isFinite(data.kp) ? data.kp.toFixed(1) : '--';
-    const auroraValue = 'Local factors';
+    const auroraValue = localAurora.summary;
     const skyGlow = astro?.site?.bortleClass != null
       ? `Bortle ${astro.site.bortleClass}`
       : astro?.site?.bortleLabel ?? '--';
@@ -717,6 +733,9 @@ export default function SolarScreen() {
     const startSpeed = speeds[0];
     const speedDelta = latestSpeed - startSpeed;
     const sampleCount = history.length;
+    const historyDurationMinutes = history.length > 1
+      ? Math.max(1, Math.round((Date.parse(history[history.length - 1].time) - Date.parse(history[0].time)) / 60000))
+      : 0;
     const approxMinutes = Math.max(5, (sampleCount - 1) * 5);
     const yMin = Math.max(250, Math.floor((minSpeed - 20) / 25) * 25);
     const yMax = Math.max(yMin + 75, Math.ceil((maxSpeed + 20) / 25) * 25);
@@ -742,17 +761,12 @@ export default function SolarScreen() {
     const trendLabel =
       Math.abs(speedDelta) < 10 ? 'Steady' : speedDelta > 0 ? 'Rising' : 'Falling';
     const bz = data.imf?.bzGsmNt;
-    const bzLabel =
-      typeof bz === 'number' && Number.isFinite(bz)
-        ? bz < -2
-          ? `Bz south ${bz.toFixed(1)} nT`
-          : `Bz north ${bz.toFixed(1)} nT`
-        : 'Bz unavailable';
+    const bzLabel = formatBzDirection(bz);
 
     return (
       <View style={embedded ? styles.embeddedPanel : themedCard}>
         <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Solar Wind Speed – last few hours</Text>
+          <Text style={styles.cardTitle}>Solar Wind Speed · last {historyDurationMinutes || '—'} min</Text>
           <LearnRow
             onPress={() =>
               openExplain({
@@ -903,11 +917,12 @@ export default function SolarScreen() {
     return (
       <View style={[themedCard, tone]}>
         <View style={styles.cardHeaderRow}>
-          <Text style={styles.cardTitle}>Incoming Storm Signal</Text>
+          <Text style={styles.cardTitle}>OMNIwx Incoming Storm Assessment</Text>
           <Text style={styles.stormScore}>{signal.score}</Text>
         </View>
         <Text style={styles.stormLabel}>{signal.label}</Text>
         <Text style={styles.cardBody}>{signal.summary}</Text>
+        <Text style={styles.smallText}>Derived from current space-weather indicators; not an official NOAA watch or warning.</Text>
       </View>
     );
   };
@@ -1066,7 +1081,7 @@ export default function SolarScreen() {
           </Pressable>
           <Pressable style={styles.auroraHeroBlock} onPress={() => openLearnTopic('kp')}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraHeroValue}>Local factors</Text>
+            <Text style={styles.auroraHeroValue}>{localAurora.summary}</Text>
             <Text style={styles.statusTileBody}>{localAurora.darkness + ' · ' + localAurora.clouds}</Text>
           </Pressable>
         </View>
@@ -1074,15 +1089,15 @@ export default function SolarScreen() {
         <View style={styles.scaleMiniRow}>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>G</Text>
-            <Text style={styles.scaleMiniValue}>{gScale == null ? 'G—' : `G${gScale}`}</Text>
+            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('G', gScale)}</Text>
           </Pressable>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>R</Text>
-            <Text style={styles.scaleMiniValue}>{rScale == null ? 'R—' : `R${rScale}`}</Text>
+            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('R', rScale)}</Text>
           </Pressable>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>S</Text>
-            <Text style={styles.scaleMiniValue}>{sScale == null ? 'S—' : `S${sScale}`}</Text>
+            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('S', sScale)}</Text>
           </Pressable>
         </View>
       </View>
@@ -1152,7 +1167,7 @@ export default function SolarScreen() {
           </View>
           <View style={styles.auroraBadge}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraBadgeValue}>Context</Text>
+            <Text style={styles.auroraBadgeValue}>{localAurora.limitation}</Text>
           </View>
         </View>
         {renderKpGauge(data.kp)}
@@ -1190,15 +1205,15 @@ export default function SolarScreen() {
         <View style={styles.windTopGrid}>
           <Pressable style={styles.instrumentTile} onPress={() => openLearnTopic('solar-wind')}>
             <Text style={styles.label}>Speed</Text>
-            <Text style={styles.cardValue}>{data.solarWindSpeed.toFixed(1)} km/s</Text>
+            <Text style={styles.cardValue} numberOfLines={1}>{data.solarWindSpeed.toFixed(1)} km/s</Text>
           </Pressable>
           <Pressable style={styles.instrumentTile} onPress={() => openLearnTopic('solar-wind')}>
             <Text style={styles.label}>Density</Text>
-            <Text style={styles.cardValue}>{data.solarWindDensity.toFixed(2)} p/cm3</Text>
+            <Text style={styles.cardValue} numberOfLines={1}>{data.solarWindDensity.toFixed(2)} p/cm³</Text>
           </Pressable>
           <Pressable style={styles.instrumentTile} onPress={() => openLearnTopic('imf-bz')}>
             <Text style={styles.label}>Bz</Text>
-            <Text style={styles.cardValue}>{typeof bz === 'number' ? `${bz.toFixed(1)} nT` : '--'}</Text>
+            <Text style={styles.cardValue} numberOfLines={1}>{typeof bz === 'number' ? `${bz.toFixed(1)} nT` : '--'}</Text>
           </Pressable>
         </View>
 
@@ -1523,7 +1538,7 @@ export default function SolarScreen() {
             <View style={styles.brandRow}>
               <Image source={OMNI_HEADER_MARK} style={styles.brandWordmark} resizeMode="contain" />
               <View style={{ flex: 1 }}>
-                <Text style={styles.headerTitle}>Space Wx</Text>
+                <Text style={styles.headerTitle}>Astronomy &amp; Space</Text>
                 <Text style={styles.headerSubline} numberOfLines={2}>
                   {active?.name ? `${active.name} · sky and solar observing forecast` : 'Sky and solar observing conditions, moonlight, aurora context, and space weather'}
                 </Text>
@@ -1541,14 +1556,14 @@ export default function SolarScreen() {
 
           <View>
             {renderSpaceModeRail()}
-            {renderSpaceOverviewCard()}
+            {spaceMode === 'tonight' ? renderSpaceOverviewCard() : null}
           </View>
 
-          <View onLayout={registerSpaceSection('hourly')}>
+          {(spaceMode === 'tonight' || spaceMode === 'hourly') ? <View onLayout={registerSpaceSection('hourly')}>
             {renderNightSkySection()}
-          </View>
+          </View> : null}
 
-          <View onLayout={registerSpaceSection('now')}>
+          {spaceMode === 'space' ? <View onLayout={registerSpaceSection('space')}>
             <>
               <OmniSectionHeader
                 title="Current Space Wx"
@@ -1645,9 +1660,20 @@ export default function SolarScreen() {
             </View>
               )}
             </>
-          </View>
+          </View> : null}
 
-          <View onLayout={registerSpaceSection('archive')}>
+          {spaceMode === 'solar' ? <View onLayout={registerSpaceSection('solar')}>
+            <OmniSectionHeader title="Solar" subtitle="Solar imagery, X-ray activity, recent events and Earth view" />
+            {showSpaceWeatherLoading ? <OmniStatusCard tone="loading" title="Loading solar context" message="Preparing current solar measurements and imagery." /> : null}
+            {data ? <>
+              <View style={styles.dashboardSection}>{renderSolarActivityPanel()}</View>
+              <View style={styles.dashboardSection}>{renderSolarWindPanel()}</View>
+              <View style={styles.dashboardSection}>{renderRecentEvents()}</View>
+              <View style={styles.dashboardSection}>{renderEarthDiskPanel()}</View>
+            </> : null}
+          </View> : null}
+
+          {spaceMode === 'mars' ? <View onLayout={registerSpaceSection('mars')}>
             <OmniSectionHeader
               title="Mars Weather Archive"
               subtitle="Retired InSight observations preserved as a historical Mars weather reference"
@@ -1728,7 +1754,7 @@ export default function SolarScreen() {
               </>
             ) : null}
           </View>
-          </View>
+          </View> : null}
         </ScrollView>
       </SafeAreaView>
 

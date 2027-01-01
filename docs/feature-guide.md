@@ -252,7 +252,7 @@ only, not a regulatory or operational briefing.
 
 ### Space Wx
 
-Space Wx combines observing conditions with solar activity and Mars context.
+The **Astronomy & Space** screen opens on Tonight and provides secondary navigation to Tonight, Hourly, Astro Map, Space Wx, Solar, and Mars. The bottom tab remains labeled Space.
 
 - **Now** and **Hourly** show observing conditions for the active place.
 - Sky Score blends supported cloud layers, darkness/Bortle class, transparency,
@@ -269,6 +269,13 @@ Space Wx combines observing conditions with solar activity and Mars context.
   changing the general Sky Score or adding provider requests. Missing field
   inputs withhold practical recommendations, and target visibility is not
   claimed without the required event-position data.
+- The observing setup uses compact interest and equipment selectors. Moon and
+  Darkness keeps the core phase and twilight events visible while scientific
+  provenance, elevation, aerosols, darkness windows and detailed brightness
+  information are available under its expandable details.
+- Astro Map's inspector has collapsed and expanded sheet states with one shared
+  collapse affordance. Its heatmap requests a bounded viewport margin to reduce
+  visible edge boundaries while preserving null coverage outside supported data.
 
 ### Extremes
 

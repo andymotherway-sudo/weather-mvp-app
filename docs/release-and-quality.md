@@ -11,7 +11,7 @@ and Regression Audit](historical-regression-audit.md).
 
 ## Current release candidate
 
-**Version 1.1.379 · Android code 10397 · Sky Score 2.0 internal release candidate**
+**Version 1.1.380 · Android code 10398 · Consolidated Astronomy & Space release candidate**
 
 This candidate consolidates Sky Score 2.0 Phases 3A–3D: terrain-aware scoring,
 corrected cloud/aerosol handling, observing field conditions and local astronomy
@@ -21,10 +21,10 @@ contracts. Build and deployment evidence will be recorded after validation.
 | Artifact | Value |
 | --- | --- |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.379-10397.aab` |
-| Size | 171,823,193 bytes (canonical and handoff identical) |
-| SHA-256 | `96BDE2474AE257DFE99CDB6D99D85523E2311A7259CE636525E494A8B1E12A3B` |
-| Build result | `npm run build:android:prod` succeeded; fresh bundle timestamp `2027-01-01T03:46:47Z` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.380-10398.aab` |
+| Size | 171,826,149 bytes (canonical and handoff identical) |
+| SHA-256 | `32AE4453C13CDC79494E950665B02CFA2B429B8B26FCD795B80614A939225086` |
+| Build result | `npm run build:android:prod` succeeded; fresh bundle timestamp `2027-01-01T17:24:22Z` |
 | Signature | `jarsigner -verify` exit 0; physical install remains pending |
 
 This is an internal release candidate, not a Play publication.
@@ -39,10 +39,12 @@ This is an internal release candidate, not a Play publication.
   deterministic profile assessments and no additional profile network calls.
 - Preserved Nautical, Great Lakes, radar, marine, attribution and provider
   contracts from 1.1.378.
+- Added the six-section Astronomy & Space information architecture, compact
+  profile controls, sanitized NASA event failures, and consistent local units.
 
 ## Store release notes (400-character limit)
 
-> Sky Score 2.0 adds terrain-aware astronomy scoring, dew and frost risk, equipment-wind guidance, practical observing windows, and local astronomy profiles. General Sky Score remains unchanged, with missing data withheld and profile preferences stored locally.
+> Sky Score 2.0 adds terrain-aware scoring, practical observing windows, profile-aware astronomy guidance, and a clearer Astronomy & Space experience. Missing data stays explicit, local preferences persist, and existing radar, marine, and Nautical coverage are preserved.
 
 Character count: `259/400`.
 
@@ -50,15 +52,15 @@ Character count: `259/400`.
 
 | Check | Result |
 | --- | --- |
-| Full application contract suite | 179/179 passed before release checks |
+| Full application contract suite | 188/188 passed |
 | Phase 3A–3D focused suites | Passed |
 | Worker unit suite | 36/36 passed |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
 | Android production bundle | Passed; canonical and handoff AABs match |
 | Signature and artifact hashes | `jarsigner -verify` exit 0; canonical/handoff hashes identical |
-| GitHub Actions CI | PR #9 passed; post-merge main run `53084787260` passed both jobs |
-| Worker deployment | Production workflow `53085038629` passed type-check, deploy and health/radar smoke |
+| GitHub Actions CI | Pending release branch and pull request |
+| Worker deployment | Pending post-CI review; NASA secret replacement does not require redeployment by itself |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -124,7 +126,7 @@ Run from the Windows checkout:
 Set-Location C:\Users\andym_au640pp\weather-app
 npm run build:android:prod
 Get-FileHash -Algorithm SHA256 .\android\app\build\outputs\bundle\release\app-release.aab
-Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.378-10396.aab
+Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.380-10398.aab
 ```
 
 Use WSL for Worker tests and Wrangler. Never run native Windows ARM64 Wrangler,
@@ -136,7 +138,9 @@ both CI jobs, then perform the exact-build device checklist above.
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| 1.1.378 / 10396 | Global Nautical and Great Lakes restoration | Current candidate; device acceptance pending |
+| 1.1.380 / 10398 | Consolidated Astronomy & Space | Current candidate; device acceptance pending |
+| 1.1.379 / 10397 | Sky Score 2.0 internal release candidate | Superseded by current candidate |
+| 1.1.378 / 10396 | Global Nautical and Great Lakes restoration | Superseded |
 | 1.1.377 / 10395 | Live Nautical model outlook and PZZ655 parser fix | Superseded by current candidate |
 | 1.1.376 / 10394 | NWS marine bulletin parsing correction | Superseded by current candidate |
 | 1.1.374 / 10392 | Open-Meteo routing preparation | Superseded |

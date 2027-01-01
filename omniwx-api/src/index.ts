@@ -16465,15 +16465,16 @@ async function handleWorkerRequest(
           try {
             return await fetchDonkiUpstream(upstream);
           } catch (err: any) {
+            const message = err instanceof Error ? err.message : String(err ?? "unknown error");
+            const authFailure = /401|403|API_KEY|api key|unauthor/i.test(message);
             return new Response(
               JSON.stringify({
                 ok: false,
-                error: "DONKI upstream fetch failed",
-                detail: err instanceof Error ? err.message : String(err ?? "unknown error"),
-                path: donkiPath,
+                error: authFailure ? "DONKI unavailable" : "DONKI temporarily unavailable",
+                retryable: !authFailure,
               }),
               {
-                status: 502,
+                status: authFailure ? 503 : 502,
                 headers: {
                   "content-type": "application/json; charset=utf-8",
                 },

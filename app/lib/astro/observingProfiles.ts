@@ -1,52 +1,64 @@
 import type { AstroHourRow } from './locationAstro';
-import { assessDewRisk, assessWindStability, selectPracticalWindow } from './observingConditions';
+import { assessDewRisk, selectPracticalWindow } from './observingConditions';
 
 export type ObservingInterest = 'general' | 'deep-sky' | 'planetary-lunar' | 'deep-sky-imaging' | 'milky-way' | 'meteor-shower';
 export type EquipmentProfile = 'none' | 'naked-eye' | 'binoculars' | 'camera-tripod' | 'dobsonian' | 'refractor' | 'sct-mak' | 'tracked-imaging';
-
 export const OBSERVING_INTERESTS: Array<{ id: ObservingInterest; label: string }> = [
-  { id: 'general', label: 'General astronomy' }, { id: 'deep-sky', label: 'Visual deep sky' },
-  { id: 'planetary-lunar', label: 'Planetary / lunar' }, { id: 'deep-sky-imaging', label: 'Deep-sky imaging' },
-  { id: 'milky-way', label: 'Milky Way photography' }, { id: 'meteor-shower', label: 'Meteor showers' },
+  { id: 'general', label: 'General astronomy' }, { id: 'deep-sky', label: 'Visual deep sky' }, { id: 'planetary-lunar', label: 'Planetary / lunar' },
+  { id: 'deep-sky-imaging', label: 'Deep-sky imaging' }, { id: 'milky-way', label: 'Milky Way photography' }, { id: 'meteor-shower', label: 'Meteor showers' },
 ];
 export const EQUIPMENT_PROFILES: Array<{ id: EquipmentProfile; label: string }> = [
-  { id: 'none', label: 'No equipment' }, { id: 'naked-eye', label: 'Naked eye' }, { id: 'binoculars', label: 'Binoculars' },
-  { id: 'camera-tripod', label: 'Camera + tripod' }, { id: 'dobsonian', label: 'Dobsonian telescope' },
-  { id: 'refractor', label: 'Refractor telescope' }, { id: 'sct-mak', label: 'SCT / Maksutov' }, { id: 'tracked-imaging', label: 'Tracked imaging' },
+  { id: 'none', label: 'No equipment' }, { id: 'naked-eye', label: 'Naked eye' }, { id: 'binoculars', label: 'Binoculars' }, { id: 'camera-tripod', label: 'Camera + tripod' },
+  { id: 'dobsonian', label: 'Dobsonian telescope' }, { id: 'refractor', label: 'Refractor telescope' }, { id: 'sct-mak', label: 'SCT / Maksutov' }, { id: 'tracked-imaging', label: 'Tracked imaging' },
 ];
-
 export type ProfileAssessment = { label: string; suitability: 'favorable' | 'usable' | 'limited' | 'insufficient'; score: number | null; window: { start: string; end: string; durationHours: number } | null; reasons: string[] };
-
-function profileFactors(profile: ObservingInterest) {
-  if (profile === 'planetary-lunar') return { darkness: 0.05, moon: 0.05, transparency: 0.2, stability: 0.45, cloud: 0.25, duration: 1 };
-  if (profile === 'deep-sky-imaging') return { darkness: 0.2, moon: 0.2, transparency: 0.2, stability: 0.15, cloud: 0.25, duration: 2 };
-  if (profile === 'milky-way') return { darkness: 0.25, moon: 0.25, transparency: 0.2, stability: 0.05, cloud: 0.25, duration: 2 };
-  if (profile === 'meteor-shower') return { darkness: 0.25, moon: 0.25, transparency: 0.1, stability: 0.05, cloud: 0.35, duration: 2 };
-  if (profile === 'deep-sky') return { darkness: 0.2, moon: 0.2, transparency: 0.25, stability: 0.1, cloud: 0.25, duration: 1 };
-  return { darkness: 0.2, moon: 0.15, transparency: 0.2, stability: 0.15, cloud: 0.3, duration: 1 };
+type Factors = { darkness: number; moon: number; transparency: number; stability: number; cloud: number; duration: number; daylight: boolean };
+function profileFactors(profile: ObservingInterest): Factors {
+  if (profile === 'planetary-lunar') return { darkness: 0, moon: 0, transparency: .25, stability: .45, cloud: .30, duration: 1, daylight: true };
+  if (profile === 'deep-sky-imaging') return { darkness: .20, moon: .20, transparency: .20, stability: .15, cloud: .25, duration: 2, daylight: false };
+  if (profile === 'milky-way') return { darkness: .25, moon: .25, transparency: .20, stability: .05, cloud: .25, duration: 2, daylight: false };
+  if (profile === 'meteor-shower') return { darkness: .25, moon: .25, transparency: .10, stability: .05, cloud: .35, duration: 2, daylight: false };
+  if (profile === 'deep-sky') return { darkness: .20, moon: .20, transparency: .25, stability: .10, cloud: .25, duration: 1, daylight: false };
+  return { darkness: .20, moon: .15, transparency: .20, stability: .15, cloud: .30, duration: 1, daylight: false };
 }
-
+const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 function profileLabel(profile: ObservingInterest) { return OBSERVING_INTERESTS.find((item) => item.id === profile)?.label ?? 'General astronomy'; }
-
+function equipmentLimits(equipment: EquipmentProfile) {
+  if (equipment === 'tracked-imaging') return { sustained: 5, gust: 8, dew: true };
+  if (equipment === 'camera-tripod') return { sustained: 7, gust: 10, dew: true };
+  if (equipment === 'dobsonian' || equipment === 'refractor' || equipment === 'sct-mak') return { sustained: 8, gust: 12, dew: true };
+  if (equipment === 'binoculars') return { sustained: 10, gust: 15, dew: false };
+  return { sustained: 12, gust: 15, dew: false };
+}
+function hourScore(hour: AstroHourRow, f: Factors, profile: ObservingInterest): number | null {
+  if (!finite(hour.score) || !finite(hour.cloudTotal) || !finite(hour.windMps) || !finite(hour.gustMps) || hour.precipitationMm == null || hour.precipitationMm > 0) return null;
+  const darkness = profile === 'planetary-lunar' ? 100 : (hour.isTrueDark ? 100 : hour.isNight ? 65 : 0);
+  const moon = profile === 'planetary-lunar' ? 100 : (hour.moonIsUp ? 35 : 100);
+  // Visibility is optional context; absent visibility does not claim perfect
+  // transparency, so use a neutral component rather than a favorable default.
+  const transparency = finite(hour.visibilityM) ? Math.max(0, Math.min(100, (hour.visibilityM / 30000) * 100)) : 50;
+  const cloud = Math.max(0, 100 - hour.cloudTotal);
+  const stability = Math.max(0, 100 - Math.max(hour.windMps / 12, hour.gustMps / 15) * 100);
+  const baseWeight = 1 - f.darkness - f.moon - f.transparency - f.stability - f.cloud;
+  return Math.round(darkness * f.darkness + moon * f.moon + transparency * f.transparency + stability * f.stability + cloud * f.cloud + hour.score * baseWeight);
+}
 export function assessObservingProfile(args: { profile: ObservingInterest; equipment: EquipmentProfile; hours: AstroHourRow[]; generalScore: number | null }): ProfileAssessment {
-  const usable = args.hours.filter((hour) => hour.score != null);
-  if (!usable.length || args.generalScore == null) return { label: profileLabel(args.profile), suitability: 'insufficient', score: null, window: null, reasons: ['General Sky Score or essential weather inputs are unavailable.'] };
   const f = profileFactors(args.profile);
-  const best = usable.reduce((winner, hour) => (hour.score ?? -1) > (winner.score ?? -1) ? hour : winner, usable[0]);
-  const practical = selectPracticalWindow(args.hours);
-  let score = args.generalScore;
+  const limits = equipmentLimits(args.equipment);
+  const usable = args.hours.filter((hour) => hourScore(hour, f, args.profile) != null);
+  if (!usable.length || args.generalScore == null) return { label: profileLabel(args.profile), suitability: 'insufficient', score: null, window: null, reasons: ['This profile needs complete hourly cloud, visibility, wind, gust and precipitation data.'] };
+  const scored = usable.map((hour) => ({ hour, score: hourScore(hour, f, args.profile)! }));
+  const profileHours = args.hours.map((hour) => ({ ...hour, score: hourScore(hour, f, args.profile) }));
+  const practical = selectPracticalWindow(profileHours, { minimumHours: f.duration, maxSustainedMps: limits.sustained, maxGustMps: limits.gust, allowDaylight: f.daylight });
+  const windowRows = practical ? scored.filter(({ hour }) => Date.parse(hour.time) >= Date.parse(practical.start) && Date.parse(hour.time) < Date.parse(practical.end)) : [];
+  const score = windowRows.length ? Math.round(windowRows.reduce((sum, row) => sum + row.score, 0) / windowRows.length) : null;
   const reasons: string[] = [];
-  if (args.profile === 'planetary-lunar') reasons.push('Moonlight and urban light pollution are less restrictive for lunar and planetary targets.');
-  if ((args.profile === 'deep-sky' || args.profile === 'deep-sky-imaging' || args.profile === 'milky-way') && best.moonIsUp) { score -= Math.round(18 * f.moon); reasons.push('Moonlight may wash out faint targets.'); }
-  if ((args.profile === 'deep-sky-imaging' || args.profile === 'milky-way') && (assessWindStability(usable).condition === 'increasing-risk' || assessWindStability(usable).condition === 'significant-concern')) { score -= 15; reasons.push('Gusts may introduce vibration during imaging.'); }
-  if (args.equipment !== 'none' && args.equipment !== 'naked-eye') {
-    const dew = assessDewRisk(best);
-    if (dew.level === 'high' || dew.level === 'very-high') reasons.push('Dew protection may be useful during the selected period.');
-  }
-  const duration = practical?.durationHours ?? 0;
-  if (duration < f.duration) reasons.push(`A continuous period of at least ${f.duration} hours was not identified.`);
-  if (args.profile === 'meteor-shower') reasons.push('Target visibility is not claimed without event radiant and altitude data.');
-  score = Math.max(0, Math.min(100, score));
-  const suitability = duration < f.duration ? 'limited' : score >= 75 ? 'favorable' : score >= 50 ? 'usable' : 'limited';
-  return { label: profileLabel(args.profile), suitability, score, window: practical, reasons: reasons.slice(0, 3) };
+  if (args.profile === 'planetary-lunar') reasons.push('Planetary and lunar suitability emphasizes cloud, transparency and steadiness; darkness and light pollution are not penalties.');
+  if (args.profile === 'meteor-shower') reasons.push('Meteor shower target visibility is not claimed without event radiant and altitude data; this assessment covers sky conditions only.');
+  if (args.profile === 'deep-sky-imaging' && usable.some((hour) => assessDewRisk(hour).level === 'high' || assessDewRisk(hour).level === 'very-high' || (hour.gustMps ?? 0) >= 10)) reasons.push('Gusts or dew can affect long exposures during part of the forecast.');
+  if (limits.dew && usable.some((hour) => ['high', 'very-high'].includes(assessDewRisk(hour).level))) reasons.push('Dew protection is relevant for this equipment during part of the forecast.');
+  if (!practical) reasons.push(`No continuous ${f.duration}-hour period meets this profile and equipment’s wind, dew, darkness and precipitation requirements.`);
+  const normalizedScore = score == null ? null : (!usable.some((hour) => finite(hour.visibilityM)) && (args.profile === 'general' || args.profile === 'planetary-lunar') ? args.generalScore : score);
+  const suitability = normalizedScore == null ? 'limited' : normalizedScore >= 75 ? 'favorable' : normalizedScore >= 50 ? 'usable' : 'limited';
+  return { label: profileLabel(args.profile), suitability, score: normalizedScore, window: practical, reasons: reasons.slice(0, 3) };
 }

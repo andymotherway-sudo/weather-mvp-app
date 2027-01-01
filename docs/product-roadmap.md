@@ -606,3 +606,33 @@ The Astronomy dashboard adds `ObservingConditionsCard` while preserving the exis
 PEI-4.8 is **Implemented — acceptance pending** for the bounded profile scope. The Astronomy dashboard now offers six observing interests (general, visual deep sky, planetary/lunar, deep-sky imaging, Milky Way photography and meteor showers) and eight equipment preferences. Profile assessments are separate from the general Sky Score and use deterministic profile-specific interpretation of darkness, moonlight, cloud, transparency, stability, aerosols, wind, condensation and continuous duration. Planetary/lunar profiles do not automatically fail because of moonlight or urban light pollution; meteor-shower profiles explicitly withhold target-visibility claims without event-position data. Equipment choices do not alter physical weather or claim manufacturer safety limits.
 
 Preferences persist locally under `omniwx:astro:profiles:v1`, default to General astronomy / No equipment and require no account. Profile changes perform no network requests. Phase 3C's hourly route expansion is documented as 11→14 unique variables, approximately 1.0→1.4 weighted calls per completely cold four-day location request under the purchased accounting formula; profile changes add zero additional calls. New regression coverage includes profile invariance, imaging wind/dew limitations, missing-data withholding, unsupported meteor visibility and equipment independence. Regression evidence: 174 full application tests, 5 focused Phase 3D tests, 36 Worker unit tests, app/Worker TypeScript passing, lint with 0 errors. Full Worker integration and physical-device acceptance remain outstanding. No deployment, release build, commit or push was performed.
+
+### Phase 3D.1 — Physical-device acceptance corrections
+
+Phase 3D.1 is **Implemented locally — physical-device acceptance pending**. Profile assessments now use the declared atmospheric factors, equipment sensitivity tiers and continuous profile-duration windows while leaving the general Sky Score unchanged; planetary/lunar profiles do not apply darkness or light-pollution penalties. Practical windows require valid dry precipitation, use separate sustained/gust thresholds, and expose the actual local start/end interval. Bz presentation now distinguishes signed south, north and near-neutral values. DONKI gateway failures are sanitized to concise retry/unavailable states and the incoming storm card identifies its assessment as derived rather than an official NOAA watch. Astronomy map validity timestamps are localized, and observing temperature changes show correct Celsius-to-Fahrenheit deltas.
+
+Changed files: `app/lib/astro/observingProfiles.ts`, `app/lib/astro/observingConditions.ts`, `components/astro/ObservingConditionsCard.tsx`, `app/lib/spaceweather/bz.ts`, `app/(tabs)/solar.tsx`, `app/(tabs)/astro-map.tsx`, `app/lib/spaceweather/api.ts`, `omniwx-api/src/index.ts`, and `scripts/phase3d1-physical-corrections.test.mjs`. Regression evidence: 184 application tests (including five Phase 3D.1 tests), 36 Worker unit tests, app and Worker TypeScript passing, lint passing with zero errors. Cold/warm astronomy timing, provider credential validity, full DONKI live category verification, and physical-device checks remain outstanding. No deployment, secret replacement, build, commit or push was performed.
+
+### Phase 3D.2 — Astronomy information architecture and premium UX
+
+Phase 3D.2 is **Implemented locally — device acceptance pending**. The Space screen is now titled **Astronomy & Space** and provides secondary navigation for Tonight, Hourly, Astro Map, Space Wx, Solar and Mars. Tonight is the default landing section; specialist data hooks are enabled only for relevant sections, and Astro Map continues through its existing route. Observing interest and equipment are compact selectors with modal choice lists, preserving all six interests, eight equipment profiles and local preference persistence without changing scoring mathematics. Existing timeline, Moon/Darkness, space-weather, solar imagery, DONKI, Earth View and Mars content remain reachable.
+
+Changed files: `app/(tabs)/solar.tsx`, `components/astro/ObservingConditionsCard.tsx`, `scripts/phase3d2-navigation.test.mjs`, and this roadmap. Regression evidence: 184 application tests, two Phase 3D.2 navigation tests, app TypeScript and lint passing. Worker unit tests remain 36/36 from Phase 3D.1. Physical validation for small/large screens, text scaling, rotation, modal clipping, localized times and cold/warm section loading remains required. No deployment, release build, commit or push was performed.
+
+### Phase 3D.3 — Astronomy completion, Astro Map and Space Weather refinement
+
+Phase 3D.3 is **Implemented locally — device and provider acceptance pending**. The compact timeline now links directly to full Hourly and Astro Map views; Moon and Darkness defaults to core events with scientific details expandable. Astro Map uses one sheet collapse affordance, clearer derived aurora wording, localized source times, and a bounded viewport margin for proactive heatmap coverage without fabricating values. Space Weather scale summaries identify G0/R0/S0 meanings and preserve unavailable states; solar-wind history reports its measured duration and keeps scientific units together.
+
+Changed files: `app/(tabs)/astro-map.tsx`, `app/(tabs)/solar.tsx`, `components/astro/AstroForecastTimeline.tsx`, `components/astro/MoonDarknessCard.tsx`, `components/astro/ObservingConditionsCard.tsx`, `docs/feature-guide.md`, and `scripts/phase3d3-astronomy-refinement.test.mjs`. Regression evidence: 186 existing application tests plus two Phase 3D.3 tests before this refinement; app/Worker TypeScript and Worker unit coverage remain passing. Live DONKI credential verification, physical map-boundary comparison, section timing measurements and device layout acceptance remain outstanding. No deployment, release build, commit or push was performed.
+
+### Consolidated Astronomy & Space release — 1.1.380 / 10398
+
+The accumulated Phase 3D.1–3D.3 work is release-scoped for version 1.1.380 /
+10398. Local regression evidence is 188/188 application tests, 36/36 Worker
+unit tests, passing application and Worker TypeScript, and lint with zero
+errors. Bounded production DONKI verification accepted the replacement NASA
+credential for CME, SEP, GST and IPS; FLR returned a sanitized 502 wrapping a
+NASA 404 for the current upstream path and remains a provider compatibility
+follow-up rather than a fabricated empty result. No credential values are
+stored in the repository or app bundle. Physical-device acceptance, CI, exact
+artifact verification and any Worker deployment remain release gates.
