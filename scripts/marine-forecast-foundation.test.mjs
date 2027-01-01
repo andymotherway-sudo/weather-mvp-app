@@ -131,3 +131,19 @@ test('map layer keeps curated polygons when official marine zones omit them', as
   assert.match(mapLayer, /marineAreaIntersectsViewport/);
   assert.match(mapLayer, /useAllBuoyDetails\(marineDataEnabled\)/);
 });
+
+test('Great Lakes zone navigation carries the selected polygon centroid into model forecast lookup', async () => {
+  const mapSource = await readFile(new URL('../app/(tabs)/maps.tsx', import.meta.url), 'utf8');
+  const zoneRoute = mapSource.slice(mapSource.indexOf("pathname: '/nautical/zone/[zoneId]'"));
+  assert.match(zoneRoute, /selectedMarineZone\.centroid\?\.latitude/);
+  assert.match(zoneRoute, /selectedMarineZone\.centroid\?\.longitude/);
+  assert.match(zoneRoute, /lat:\s*Number\.isFinite/);
+  assert.match(zoneRoute, /lon:\s*Number\.isFinite/);
+});
+
+test('precise UK shipping polygons suppress only coarse METAREA context on the map', async () => {
+  const mapLayer = await readFile(new URL('../app/lib/maps/useMarineMapLayer.ts', import.meta.url), 'utf8');
+  assert.match(mapLayer, /hasPreciseUkAreas/);
+  assert.match(mapLayer, /area\.boundarySource === 'official-metoffice'/);
+  assert.match(mapLayer, /area\.boundarySource === 'metarea-context'/);
+});
