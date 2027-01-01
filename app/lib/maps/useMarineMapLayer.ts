@@ -5,6 +5,7 @@ import { useAllBuoyDetails } from '../buoys/detailHooks';
 import type { BuoyDetailData } from '../buoys/noaaTypes';
 import type { GlobalMarineAreaSummary } from '../nautical/globalMarineManifest';
 import { useGlobalMarineManifest } from '../nautical/useGlobalMarineManifest';
+import { MARINE_AREAS } from '../nautical/areas';
 import { useMarineZonesByBbox } from '../nautical/useMarineZonesByBbox';
 import type { NauticalZone } from '../nautical/zones';
 import { apiUrl } from '../net/apiBase';
@@ -220,6 +221,40 @@ function globalMarineAreasToFeatureCollection(areas: GlobalMarineAreaSummary[]) 
   };
 }
 
+function curatedMarineAreasToManifest(): GlobalMarineAreaSummary[] {
+  return MARINE_AREAS.map((area) => ({
+    id: `curated-${area.id.toLowerCase()}`,
+    name: area.name,
+    region: area.region,
+    kind: area.kind === 'high-seas' ? 'high-seas' : area.kind,
+    center: {
+      lat: (area.bounds.minLat + area.bounds.maxLat) / 2,
+      lon: (area.bounds.minLon + area.bounds.maxLon) / 2,
+    },
+    bounds: {
+      west: area.bounds.minLon,
+      south: area.bounds.minLat,
+      east: area.bounds.maxLon,
+      north: area.bounds.maxLat,
+    },
+    sourceLabel: 'OMNIwx curated marine model area',
+    boundarySource: 'curated',
+    precision: 'curated',
+  }));
+}
+
+const CURATED_MARINE_AREAS = curatedMarineAreasToManifest();
+
+function marineAreaIntersectsViewport(area: GlobalMarineAreaSummary, viewport: { west: number; south: number; east: number; north: number } | null) {
+  if (!viewport || !area.bounds) return false;
+  return !(
+    area.bounds.north < viewport.south ||
+    area.bounds.south > viewport.north ||
+    area.bounds.east < viewport.west ||
+    area.bounds.west > viewport.east
+  );
+}
+
 function marineBuoySeverity(waveM?: number | null, windKts?: number | null) {
   const waveFt = waveM != null ? waveM * 3.28084 : null;
   const wind = windKts ?? 0;
@@ -422,6 +457,15 @@ export function useMarineMapLayer(args: {
 
   const { zones: marineZones } = useMarineZonesByBbox(marineBbox);
   const { areas: globalMarineAreas } = useGlobalMarineManifest(globalMarineViewport);
+  const mergedGlobalMarineAreas = useMemo(() => {
+    const areas = [...globalMarineAreas];
+    const names = new Set(areas.map((area) => area.name.trim().toLowerCase()));
+    for (const area of CURATED_MARINE_AREAS.filter((candidate) => marineAreaIntersectsViewport(candidate, globalMarineViewport))) {
+      if (names.has(area.name.trim().toLowerCase())) continue;
+      areas.push(area);
+    }
+    return areas;
+  }, [globalMarineAreas, globalMarineViewport]);
   const { data: buoyData } = useAllBuoyDetails(marineDataEnabled);
 
   useEffect(() => {
@@ -485,13 +529,13 @@ export function useMarineMapLayer(args: {
   );
   const marineZonesById = useMemo(() => new Map(visibleMarineZones.map((zone) => [zone.id, zone])), [visibleMarineZones]);
   const globalMarineAreasById = useMemo(
-    () => new Map(globalMarineAreas.map((area) => [area.id, area])),
-    [globalMarineAreas],
+    () => new Map(mergedGlobalMarineAreas.map((area) => [area.id, area])),
+    [mergedGlobalMarineAreas],
   );
   const marineBuoysById = useMemo(() => new Map(marineBuoys.map((buoy) => [buoy.id, buoy])), [marineBuoys]);
   const globalMarineAreasFc = useMemo(
-    () => globalMarineAreasToFeatureCollection(globalMarineAreas),
-    [globalMarineAreas],
+    () => globalMarineAreasToFeatureCollection(mergedGlobalMarineAreas),
+    [mergedGlobalMarineAreas],
   );
   const marineZonesFc = useMemo(() => marineZonesToFeatureCollection(visibleMarineZones), [visibleMarineZones]);
   const marineBuoysFc = useMemo(() => buoysToFeatureCollection(marineBuoys), [marineBuoys]);

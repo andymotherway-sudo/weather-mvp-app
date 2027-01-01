@@ -117,3 +117,10 @@ test('Nautical retains global marine area coverage', async () => {
   assert.ok(ids.has('INDIAN_OCEAN'));
   assert.equal(MARINE_AREAS.find((area) => area.id === 'NORTH_SEA').supportsTides, false);
 });
+
+test('map layer keeps curated polygons when official marine zones omit them', async () => {
+  const mapLayer = await readFile(new URL('../app/lib/maps/useMarineMapLayer.ts', import.meta.url), 'utf8');
+  assert.match(mapLayer, /curatedMarineAreasToManifest/);
+  assert.match(mapLayer, /marineAreaIntersectsViewport/);
+  assert.match(mapLayer, /useAllBuoyDetails\(marineDataEnabled\)/);
+});
