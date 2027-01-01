@@ -644,3 +644,14 @@ PEI-5.1 remains **Implemented — acceptance pending**. Historical review of `28
 The map context filter is now geographically scoped: coarse METAREA context is removed only when its bounds overlap a precise official regional area, so a detailed Australian or UK viewport cannot suppress unrelated New Zealand or Pacific context. Polygon taps now carry their map coordinates into Nautical, with the official zone centroid as a verified fallback. The production Worker returned 168-hour model responses for all five Great Lakes and representative UK, North Sea, Mediterranean, Australian, Tasman, and New Zealand points; partial wave fields remain explicitly unavailable where the model provides no marine wave values.
 
 Changed files: `app/(tabs)/maps.tsx`, `components/maps/MarineMapLayers.tsx`, `app/lib/maps/useMarineMapLayer.ts`, `scripts/marine-forecast-foundation.test.mjs`, `docs/historical-regression-audit.md`, and this roadmap. Local commits are `f4d58b9`, `5ae5628`, plus the current coordinate-preservation follow-up. Full application regression, TypeScript, lint, and live-provider matrix evidence remain required before another release; no Worker deploy or Android build is authorized in this phase.
+
+### Consolidated 1.1.381 release preparation
+
+The accumulated Pass A–D astronomy corrections and Nautical preservation work
+are release-scoped for version **1.1.381 / 10399** on the dedicated
+`codex/release-1.1.381` branch. Current local evidence is 201 application tests,
+36 Worker unit tests, passing application and Worker TypeScript, and lint with
+zero errors. Fresh CI, Android artifact verification, production Worker smoke
+tests, and physical-device acceptance remain release gates. The prior known-good
+Worker deployment remains `49c38e6c-1733-4f92-9a64-c17786106ac6`; no new
+deployment or artifact is claimed until independently verified.
