@@ -63,7 +63,7 @@ Character count: `259/400`.
 | Android production bundle | Fresh signed 1.1.381 AAB built locally |
 | Signature and artifact hashes | Passed; canonical and handoff artifacts are byte-identical |
 | GitHub Actions CI | PR #11 and post-merge main CI passed |
-| Worker deployment | Production deployment `c27c2d06-5da1-4cf7-946d-13bd499878c9`; bounded smoke checks passed except known NASA FLR provider compatibility failure |
+| Worker deployment | Production deployment `0b803d5e-a98b-41da-b964-cb88bd71636c` created `2027-01-02T00:25:45Z`; bounded smoke checks passed; fresh DONKI requests remain upstream-404/sanitized-502 |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -76,9 +76,10 @@ not available on this Windows ARM64 host.
 The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
-`49c38e6c-1733-4f92-9a64-c17786106ac6`. The 1.1.381 deployment is
-`c27c2d06-5da1-4cf7-946d-13bd499878c9`; rollback is available by restoring the
-known-good deployment through Wrangler.
+`49c38e6c-1733-4f92-9a64-c17786106ac6`. The immediate pre-deployment rollback
+version was `c27c2d06-5da1-4cf7-946d-13bd499878c9`. The verified 1.1.381
+deployment is `0b803d5e-a98b-41da-b964-cb88bd71636c`, created at
+`2027-01-02T00:25:45Z`; rollback remains available through Wrangler.
 
 Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
 rows and site-local time zones for Mesa (`America/Phoenix`), Payson
@@ -88,10 +89,19 @@ rows and site-local time zones for Mesa (`America/Phoenix`), Payson
 wind direction fields. Elevation remains an application-side lookup and is
 allowed to be null when the provider does not return it.
 
-NASA DONKI live verification accepted the replacement credential for CME, SEP,
-GST and IPS. FLR returned a sanitized 502 wrapping NASA's current 404 response
-for that category path; it is recorded as provider compatibility follow-up and
-was not represented as an empty successful result.
+Earlier verification accepted the replacement NASA credential for CME, SEP, GST
+and IPS. The current cache-busted production pass receives sanitized 502
+responses for all five DONKI categories because NASA's upstream returns 404 for
+the uncached requests; no raw provider response is exposed.
+
+The post-deployment cache-busted smoke pass returned 200 for health, astronomy,
+Great Lakes and ocean marine forecasts, MRMS radar timeline, and Space Weather.
+The Space Weather response now uses `Elevated geomagnetic indicators` and the
+explicit OMNIwx assessment disclaimer; it no longer returns `Storm likely` or
+the obsolete `Elevated signal from Kp` wording. Fresh DONKI requests for CME,
+SEP, GST, IPS and FLR currently receive sanitized 502 responses because NASA's
+upstream returns 404 for those uncached requests; this remains unresolved and
+does not expose provider payloads to customers.
 
 WeatherPower radar delivery and attribution remain unchanged. Self-hosted MRMS
 and Level III ingestion remain paused. No new provider, product, billing or
