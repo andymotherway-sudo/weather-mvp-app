@@ -189,3 +189,12 @@ Production rollback remains `0b803d5e-a98b-41da-b964-cb88bd71636c`. Build, deplo
 
 Google Play release notes (under 400 characters): Sky Score 2.0 adds interactive hourly astronomy charts, profile-aware observing windows, and clearer Space Wx and Solar views. NASA event retrieval now uses the current official DONKI service. Existing radar, marine, and Nautical coverage are preserved.
 
+## Final 1.1.383 evidence
+
+- Version: 1.1.383 / 10401; merge commit `321b370`; PR #16.
+- AABs: `builds/omniwx-alpha-1.1.383-10401.aab` and `android/app/build/outputs/bundle/release/app-release.aab`; both are 171,827,977 bytes and byte-identical. SHA-256: `2C8605C74D2561501BA61AA741D5B657CA7937A27A2310C3579F92599152CE38`.
+- Worker: `22711529-d025-4516-8e81-aee0a6f225e5`, created `2027-01-02T02:58:17Z`. Health, astronomy, Great Lakes marine, radar and Space Weather smoke tests returned 200.
+- Direct CCMC DONKI CME/FLR/SEP/GST/IPS returned 200. Production Worker categories returned sanitized 502 after deployment; this remains unresolved without exposing credentials or raw payloads.
+- PR #16 app and Worker jobs passed. Final documentation CI remains to be verified.
+
+
