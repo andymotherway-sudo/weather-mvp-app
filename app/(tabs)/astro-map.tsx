@@ -2565,46 +2565,39 @@ useEffect(() => {
             </Pressable>
           }
           expandedHeader={
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: 7 }}>
               <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
                 <View style={{ flex: 1, minWidth: 0, paddingRight: 4 }}>
-                  <Text style={{ color: 'white', fontWeight: '900', fontSize: 22 }} numberOfLines={1}>
-                    Sky {inspect?.skyScore ?? '—'}
+                  <Text style={{ color: 'white', fontWeight: '900', fontSize: 19 }} numberOfLines={1}>
+                    Sky {inspect?.skyScore ?? '—'} · {scoreLabel(inspect?.skyScore)}
                   </Text>
                   <Text
-                    style={{ color: 'rgba(255,255,255,0.72)', fontWeight: '800', marginTop: 4, lineHeight: 18 }}
+                    style={{ color: 'rgba(255,255,255,0.62)', fontWeight: '700', marginTop: 2, lineHeight: 16, fontSize: 11 }}
                     numberOfLines={2}
                   >
-                    {selectedPlaceName} · {scoreLabel(inspect?.skyScore)}
+                    {selectedPlaceName} · {formatHourLabel(hourOffset)}
                   </Text>
                 </View>
 
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', gap: 8 }}>
                 {showSkyScore ? (
-                  <MetricPill label="Cloud cover" value={fmtPct(selectedCloudTotal)} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <MetricPill label="Clouds · Bortle" value={`${fmtPct(selectedCloudTotal)} · ${selectedUsingActiveAstro ? fmtBortle(activeAstro?.site) : fmtBortle(inspectDetail?.site)}`} />
+                  </View>
                 ) : (
                   <>
-                    <MetricPill label="Aurora outlook" value={auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} />
-                    <MetricPill label="OVATION index" value={showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'} />
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <MetricPill label="Aurora · OVATION" value={`${auroraContextLabel(selectedCloudTotal, null, inspect?.auroraProb)} · ${showAuroraProb ? inspect?.auroraProb == null ? 'Unavailable' : String(Math.round(inspect.auroraProb)) : 'Hidden'}`} />
+                    </View>
                   </>
                 )}
-                <MetricPill
-                  label="Bortle"
-                  value={selectedUsingActiveAstro ? fmtBortle(activeAstro?.site) : fmtBortle(inspectDetail?.site)}
-                />
               </View>
-
-              <Text style={{ color: 'rgba(255,255,255,0.72)', fontWeight: '700', lineHeight: 19 }}>
-                {scoreSentence(inspect?.skyScore, selectedCloudTotal, inspect?.visibleProb)}
-              </Text>
             </View>
           }
         >
           <View style={{ gap: 10, marginBottom: 8 }}>
-            <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '900', letterSpacing: 0.5 }}>CONTROLS</Text>
-
             <TimelineSlider value={hourOffset} onChange={(v) => setHourOffset(v)} />
 
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>

@@ -1178,6 +1178,10 @@ const ALMANAC_TTL_SECONDS = 24 * 3600;
 const ALMANAC_STALE_SECONDS = 7 * 24 * 3600;
 const DONKI_TTL_SECONDS = 15 * 60;
 const DONKI_STALE_SECONDS = 24 * 3600;
+// NASA migrated the public DONKI API from api.nasa.gov to the CCMC gateway
+// effective 2026-09-30.  CCMC preserves the DONKI paths, parameters and JSON
+// schemas and does not require the NASA API key for this public catalog.
+const DONKI_API_BASE = "https://ccmc.gsfc.nasa.gov/DONKI-API/get";
 const SPACE_WEATHER_TTL_SECONDS = 5 * 60;
 const SPACE_WEATHER_STALE_SECONDS = 6 * 3600;
 const SPACE_WEATHER_CACHE_VERSION = "swpc-summary-v3";
@@ -16452,9 +16456,8 @@ async function handleWorkerRequest(
 
     if (url.pathname.startsWith("/api/nasa/donki/")) {
       const donkiPath = url.pathname.replace("/api/nasa/donki/", "");
-      const upstream = new URL(`https://api.nasa.gov/DONKI/${donkiPath}`);
+      const upstream = new URL(`${DONKI_API_BASE}/${donkiPath}`);
       url.searchParams.forEach((v, k) => upstream.searchParams.set(k, v));
-      upstream.searchParams.set("api_key", env.NASA_API_KEY);
       const cacheKey = buildDonkiCacheKey(url, donkiPath);
 
       return swrFetchJson(request, ctx, {

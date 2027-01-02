@@ -655,3 +655,19 @@ zero errors. Fresh CI, Android artifact verification, production Worker smoke
 tests, and physical-device acceptance remain release gates. The prior known-good
 Worker deployment remains `49c38e6c-1733-4f92-9a64-c17786106ac6`; no new
 deployment or artifact is claimed until independently verified.
+
+### Internal physical-device candidate — 1.1.382 / 10400
+
+Phase E interactive astronomy chart work and the NASA DONKI compatibility fix
+are implemented locally for this candidate. The chart is a single synchronized,
+scrollable timeline with snap-to-hour selection, compact metric rows, local
+daylight shading and best-window highlighting; it does not make additional
+network requests while scrolling. The Worker now uses NASA's documented CCMC
+DONKI public API base, preserving the existing route and sanitized error
+contract without forwarding `NASA_API_KEY` to that endpoint.
+
+Regression evidence currently includes the Pass E chart/presentation tests and
+the Worker routing guard. Direct fresh provider checks returned HTTP 200 for
+CME, FLR, SEP, GST and IPS from CCMC, while the legacy gateway returned 403.
+Final application/Worker suites, CI, production deployment verification, signed
+artifact checks and physical-device acceptance remain release gates.

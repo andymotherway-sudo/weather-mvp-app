@@ -25,7 +25,7 @@ test('Tonight renders personalized setup before the compact timeline and Moon se
   const timelineIndex = source.indexOf('<AstroForecastTimeline', setupIndex);
   const moonIndex = source.indexOf('<MoonDarknessCard', timelineIndex);
   assert.ok(setupIndex >= 0 && timelineIndex > setupIndex && moonIndex > timelineIndex);
-  assert.match(source.slice(timelineIndex, timelineIndex + 260), /hours=\{astro\.tonightHours\}/);
+  assert.match(source.slice(timelineIndex, timelineIndex + 320), /selectAstroForecastHours\(astro, spaceMode === 'hourly' \? 'hourly' : 'tonight'\)/);
   assert.match(setup, /backgroundColor: '#071226'/);
   assert.match(setup, /optionSelected/);
   assert.match(setup, /minHeight: 52/);

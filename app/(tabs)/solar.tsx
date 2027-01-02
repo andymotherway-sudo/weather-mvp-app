@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { AstroForecastTimeline } from '../../components/astro/AstroForecastTimeline';
 import { ObservingConditionsCard } from '../../components/astro/ObservingConditionsCard';
 import { MoonDarknessCard } from '../../components/astro/MoonDarknessCard';
+import { astroForecastTitle, selectAstroForecastHours } from '../lib/astro/forecastPresentation';
 import { AnimatedPageBackground } from '../../components/backgrounds/AnimatedPageBackground';
 import { LearnMoreModal } from '../../components/common/LearnMoreModal';
 import {
@@ -28,8 +29,8 @@ import {
 } from '../../components/common/NerdyExplainModal';
 import { OmniChip } from '../../components/common/OmniChip';
 import { OmniSectionHeader } from '../../components/common/OmniSectionHeader';
-import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 import { OmniStatusCard } from '../../components/common/OmniStatusCard';
+import { OmniSourceMeta } from '../../components/common/OmniSourceMeta';
 
 import { usePlace } from '../context/PlaceContext';
 import { typography } from '../../styles/typography';
@@ -245,8 +246,8 @@ export default function SolarScreen() {
   const [earthDiskLoading, setEarthDiskLoading] = useState(true);
   const [earthDiskError, setEarthDiskError] = useState<string | null>(null);
   const [earthDiskImageState, setEarthDiskImageState] = useState<'idle' | 'loading' | 'loaded' | 'error'>('idle');
-  const [openDetailSections, setOpenDetailSections] = useState<Record<string, boolean>>({});
   const [showAllSwpcAlerts, setShowAllSwpcAlerts] = useState(false);
+  const [openDetailSections, setOpenDetailSections] = useState<Record<string, boolean>>({});
   const pageScrollRef = useRef<ScrollView>(null);
   const sectionYRef = useRef<Partial<Record<SpaceMode, number>>>({});
   const earthDiskRefreshInFlightRef = useRef(false);
@@ -797,26 +798,6 @@ export default function SolarScreen() {
     );
   };
 
-  const renderSourceFreshness = () => {
-    const sources = data?.sources ?? [];
-    if (!sources.length) return null;
-    return (
-      <View style={themedCard}>
-        <Text style={styles.cardTitle}>Source Freshness</Text>
-        {sources.map((source) => (
-          <OmniSourceMeta
-            key={source.id}
-            source={source.label}
-            updated={source.provider}
-            freshness={source.freshness}
-            ageMinutes={source.ageMinutes}
-            style={styles.sourceRow}
-          />
-        ))}
-      </View>
-    );
-  };
-
   const contentPad = useMemo(
     () => ({
       paddingTop: Math.max(20, insets.top * 0.4),
@@ -837,10 +818,6 @@ export default function SolarScreen() {
     [solarViewId]
   );
   const activeSolarImageState = solarImageState[activeSolarView.id] ?? 'idle';
-
-  const toggleDetailSection = useCallback((key: string) => {
-    setOpenDetailSections((current) => ({ ...current, [key]: !current[key] }));
-  }, []);
 
   const renderNoaaScaleTile = (k: 'G' | 'R' | 'S') => {
     const raw = (data as any)?.noaaScales?.[k];
@@ -879,7 +856,7 @@ export default function SolarScreen() {
         <Text style={styles.statusTileTitle}>{title}</Text>
         <Text style={styles.statusTileLabel}>{k} Scale</Text>
         <Text style={styles.noaaStatusValue}>{scale == null ? `${k}—` : `${k}${scale}`}</Text>
-        {text ? <Text style={styles.statusTileBody} numberOfLines={2}>{text}</Text> : null}
+        {text ? <Text style={styles.statusTileBody}>{text}</Text> : null}
       </Pressable>
     );
   };
@@ -912,23 +889,23 @@ export default function SolarScreen() {
           </Pressable>
           <Pressable style={styles.auroraHeroBlock} onPress={() => openLearnTopic('kp')}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraHeroValue} numberOfLines={2}>{auroraHeadline(localAurora)}</Text>
-            <Text style={styles.statusTileBody} numberOfLines={2}>{localAurora.darkness} · {localAurora.clouds}</Text>
+            <Text style={styles.auroraHeroValue}>{auroraHeadline(localAurora)}</Text>
+            <Text style={styles.statusTileBody}>{localAurora.darkness} · {localAurora.clouds}</Text>
           </Pressable>
         </View>
 
         <View style={styles.scaleMiniRow}>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>G</Text>
-            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('G', gScale)}</Text>
+            <Text style={styles.scaleMiniValue}>{noaaScaleNarrative('G', gScale)}</Text>
           </Pressable>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>R</Text>
-            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('R', rScale)}</Text>
+            <Text style={styles.scaleMiniValue}>{noaaScaleNarrative('R', rScale)}</Text>
           </Pressable>
           <Pressable style={styles.scaleMiniTile} onPress={() => openLearnTopic('noaa-scales')}>
             <Text style={styles.statusTileLabel}>S</Text>
-            <Text style={styles.scaleMiniValue} numberOfLines={2}>{noaaScaleNarrative('S', sScale)}</Text>
+            <Text style={styles.scaleMiniValue}>{noaaScaleNarrative('S', sScale)}</Text>
           </Pressable>
         </View>
       </View>
@@ -998,7 +975,7 @@ export default function SolarScreen() {
           </View>
           <View style={styles.auroraBadge}>
             <Text style={styles.statusTileLabel}>Assessment</Text>
-            <Text style={styles.auroraBadgeValue} numberOfLines={2}>{auroraHeadline(localAurora)}</Text>
+            <Text style={styles.auroraBadgeValue}>{auroraHeadline(localAurora)}</Text>
           </View>
         </View>
         {renderKpGauge(data.kp)}
@@ -1077,6 +1054,34 @@ export default function SolarScreen() {
 
         {renderSpeedDial(data.solarWindSpeed)}
         {renderWindHistory(true)}
+      </View>
+    );
+  };
+
+  const renderSourceFreshness = () => {
+    const sources = data?.sources ?? [];
+    if (!sources.length) return null;
+    return <View style={themedCard}><Text style={styles.cardTitle}>Source Freshness</Text>{sources.map((source) => <OmniSourceMeta key={source.id} source={source.label} updated={source.provider} freshness={source.freshness} ageMinutes={source.ageMinutes} style={styles.sourceRow} />)}</View>;
+  };
+
+  const toggleDetailSection = useCallback((key: string) => {
+    setOpenDetailSections((current) => ({ ...current, [key]: !current[key] }));
+  }, []);
+
+  const renderCompactSolarWind = () => {
+    if (!data) return null;
+    const bz = data.imf?.bzGsmNt;
+    return (
+      <View style={themedCard}>
+        <View style={styles.cardHeaderRow}>
+          <Text style={styles.cardTitle}>Solar wind indicators</Text>
+          <LearnRow onPress={() => openLearnTopic('solar-wind')} />
+        </View>
+        <View style={styles.secondaryMetricGrid}>
+          <View style={styles.secondaryMetricTile}><Text style={styles.label}>Speed</Text><Text style={styles.secondaryMetricValue}>{data.solarWindSpeed.toFixed(0)} km/s</Text></View>
+          <View style={styles.secondaryMetricTile}><Text style={styles.label}>Density</Text><Text style={styles.secondaryMetricValue}>{data.solarWindDensity.toFixed(1)} p/cm³</Text></View>
+          <View style={styles.secondaryMetricTile}><Text style={styles.label}>IMF Bz</Text><Text style={styles.secondaryMetricValue}>{typeof bz === 'number' ? `${bz.toFixed(1)} nT` : '—'}</Text></View>
+        </View>
       </View>
     );
   };
@@ -1254,15 +1259,7 @@ export default function SolarScreen() {
 
   const renderDetailAccordion = (key: string, title: string, children: React.ReactNode) => {
     const open = !!openDetailSections[key];
-    return (
-      <View style={styles.accordionItem}>
-        <Pressable style={styles.accordionHeader} onPress={() => toggleDetailSection(key)}>
-          <Text style={styles.accordionTitle}>{title}</Text>
-          <Text style={styles.accordionChevron}>{open ? '−' : '+'}</Text>
-        </Pressable>
-        {open ? <View style={styles.accordionBody}>{children}</View> : null}
-      </View>
-    );
+    return <View style={styles.accordionItem}><Pressable style={styles.accordionHeader} onPress={() => toggleDetailSection(key)}><Text style={styles.accordionTitle}>{title}</Text><Text style={styles.accordionChevron}>{open ? '−' : '+'}</Text></Pressable>{open ? <View style={styles.accordionBody}>{children}</View> : null}</View>;
   };
 
   useEffect(() => {
@@ -1337,12 +1334,13 @@ export default function SolarScreen() {
         <>
           <ObservingConditionsCard forecast={astro} units="imperial" />
           <AstroForecastTimeline
-            hours={astro.tonightHours}
+            hours={selectAstroForecastHours(astro, spaceMode === 'hourly' ? 'hourly' : 'tonight')}
             latitude={astro.lat}
             timeZone={astro.timezone}
             kpForecast={data?.kpForecast}
             moonDays={astro.moonDays}
             forecast={astro}
+            title={astroForecastTitle(spaceMode === 'hourly' ? 'hourly' : 'tonight')}
             onLearnSkyScore={() =>
               openExplain({
                 title: 'Sky Score',
@@ -1437,57 +1435,15 @@ export default function SolarScreen() {
               {renderStormSignal()}
               {renderSwpcAlerts()}
 
-              <View onLayout={registerSpaceSection('solar')}>
-                <>
-              <OmniSectionHeader
-                title="Solar Wx"
-                subtitle="Current space weather, aurora context, upstream solar wind, and solar activity"
-              />
-
+              {renderNoaaScaleGrid()}
+              {renderKpAuroraOutlook()}
+              {renderCompactSolarWind()}
               <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>NOAA SPACE WEATHER SCALES</Text>
-                {renderNoaaScaleGrid()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>KP & AURORA OUTLOOK</Text>
-                {renderKpAuroraOutlook()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>SOLAR WIND AT L1</Text>
-                {renderSolarWindPanel()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>SOLAR EVENTS</Text>
-                {renderRecentEvents()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>SOLAR ACTIVITY</Text>
-                {renderSolarActivityPanel()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>EARTH VIEW</Text>
-                {renderEarthDiskPanel()}
-              </View>
-
-              <View style={styles.dashboardSection}>
-                <Text style={styles.dashboardSectionTitle}>DETAILS & LEARN</Text>
+                <Text style={styles.dashboardSectionTitle}>DETAILS &amp; LEARN</Text>
                 <View style={themedCard}>
                   {renderDetailAccordion('source-freshness', 'Data Sources', renderSourceFreshness())}
-                  {renderDetailAccordion(
-                    'wxlearn',
-                    'WxLearn',
-                    <Text style={styles.cardBody}>
-                      Use the wxLearn buttons on each panel for NOAA scales, Kp, solar wind, solar imagery, and DONKI event context.
-                    </Text>
-                  )}
+                  {renderDetailAccordion('wxlearn', 'WxLearn', <Text style={styles.cardBody}>Use the wxLearn buttons on each panel for NOAA scales, Kp, solar wind, solar imagery, and DONKI event context.</Text>)}
                 </View>
-              </View>
-                </>
               </View>
 
               <View style={styles.footer}>
@@ -1942,6 +1898,7 @@ const styles = StyleSheet.create({
   },
 
   auroraHeroValue: {
+    flexShrink: 1,
     color: '#67E8F9',
     fontSize: 34,
     lineHeight: 40,
@@ -1964,6 +1921,7 @@ const styles = StyleSheet.create({
   },
 
   scaleMiniValue: {
+    flexShrink: 1,
     color: '#E5E7EB',
     fontSize: 18,
     fontWeight: '900',
@@ -2004,6 +1962,7 @@ const styles = StyleSheet.create({
   },
 
   statusTileBody: {
+    flexShrink: 1,
     color: 'rgba(255,255,255,0.62)',
     fontSize: 11,
     lineHeight: 15,
@@ -2037,6 +1996,7 @@ const styles = StyleSheet.create({
   },
 
   auroraBadgeValue: {
+    flexShrink: 1,
     color: '#67E8F9',
     fontSize: 26,
     fontWeight: '900',

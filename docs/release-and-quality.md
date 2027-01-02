@@ -11,9 +11,14 @@ and Regression Audit](historical-regression-audit.md).
 
 ## Current release candidate
 
-**Version 1.1.381 · Android code 10399 · Consolidated Astronomy & Space release candidate**
+**Version 1.1.382 · Android code 10400 · Internal physical-device testing candidate**
 
-This candidate consolidates Sky Score 2.0 Phases 3A–3D and the final Space Wx
+This candidate consolidates Sky Score 2.0 Phases 3A–3D, Pass E interactive
+astronomy charts, and the NASA DONKI endpoint migration. It preserves the
+existing Nautical, radar, marine and provider contracts. It is intended for
+internal physical-device testing.
+
+The prior 1.1.381 candidate consolidated Sky Score 2.0 Phases 3A–3D and the final Space Wx
 presentation corrections: terrain-aware scoring,
 corrected cloud/aerosol handling, observing field conditions and local astronomy
 profiles. It also preserves the existing Nautical, radar, marine and provider
@@ -21,12 +26,12 @@ contracts. Build and deployment evidence will be recorded after validation.
 
 | Artifact | Value |
 | --- | --- |
-| Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
-| Handoff AAB | `builds/omniwx-alpha-1.1.381-10399.aab` |
+| Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` (to be rebuilt) |
+| Handoff AAB | `builds/omniwx-alpha-1.1.382-10400.aab` (to be rebuilt) |
 | Size | 171,827,586 bytes |
 | SHA-256 | `6748804C5FBB82E6479383E037C39EAC0DEBB6163355639E2C83FE731493016E` (canonical and handoff match) |
-| Build result | `npm run build:android:prod` succeeded in 12m 34s |
-| Signature | `jarsigner -verify` passed; physical install remains pending |
+| Build result | Pending fresh 1.1.382 production build |
+| Signature | Pending fresh artifact verification; physical install remains pending |
 
 This is an internal release candidate, not a Play publication.
 
@@ -47,23 +52,24 @@ This is an internal release candidate, not a Play publication.
 
 ## Store release notes (400-character limit)
 
-> Sky Score 2.0 adds terrain-aware scoring, practical observing windows, profile-aware astronomy guidance, and clearer Space Wx and Solar views. Missing data stays explicit, local preferences persist, and existing radar, marine, and Nautical coverage are preserved.
+> Sky Score 2.0 adds interactive hourly astronomy charts, profile-aware observing windows, and clearer Space Wx and Solar views. NASA event retrieval now uses the current official DONKI service. Existing radar, marine, and Nautical coverage are preserved.
 
-Character count: `259/400`.
+Character count: `231/400`.
 
 ## Validation evidence
 
 | Check | Result |
 | --- | --- |
-| Full application contract suite | 201/201 passed |
+| Full application contract suite | 206/206 passed, including Pass E |
 | Phase 3A–3D focused suites | Passed |
 | Worker unit suite | 36/36 passed |
+| Full Worker integration suite | 171/171 passed across 18 test files |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
 | Android production bundle | Fresh signed 1.1.381 AAB built locally |
 | Signature and artifact hashes | Passed; canonical and handoff artifacts are byte-identical |
 | GitHub Actions CI | PR #11 and post-merge main CI passed |
-| Worker deployment | Production deployment `0b803d5e-a98b-41da-b964-cb88bd71636c` created `2027-01-02T00:25:45Z`; bounded smoke checks passed; fresh DONKI requests remain upstream-404/sanitized-502 |
+| Worker deployment | Pending approved deployment after CI; rollback `0b803d5e-a98b-41da-b964-cb88bd71636c` |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -74,6 +80,11 @@ not available on this Windows ARM64 host.
 ## Provider and deployment state
 
 The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
+The 1.1.382 source routes DONKI through the official CCMC public base
+`https://ccmc.gsfc.nasa.gov/DONKI-API/get/`, which NASA documents as preserving
+the existing paths, parameters and JSON schemas. The public CCMC route does not
+receive `NASA_API_KEY`; that secret remains exclusively available to legacy NASA
+routes such as APOD.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
 `49c38e6c-1733-4f92-9a64-c17786106ac6`. The immediate pre-deployment rollback
@@ -89,10 +100,11 @@ rows and site-local time zones for Mesa (`America/Phoenix`), Payson
 wind direction fields. Elevation remains an application-side lookup and is
 allowed to be null when the provider does not return it.
 
-Earlier verification accepted the replacement NASA credential for CME, SEP, GST
-and IPS. The current cache-busted production pass receives sanitized 502
-responses for all five DONKI categories because NASA's upstream returns 404 for
-the uncached requests; no raw provider response is exposed.
+Fresh direct checks on 2027-01-01 returned HTTP 200 from CCMC for CME, FLR, SEP,
+GST and IPS, with the documented DONKI JSON shapes and empty-result responses.
+The legacy `api.nasa.gov/DONKI` gateway returned HTTP 403 for the same uncached
+requests. Production verification of the new Worker remains required after
+deployment.
 
 The post-deployment cache-busted smoke pass returned 200 for health, astronomy,
 Great Lakes and ocean marine forecasts, MRMS radar timeline, and Space Weather.
@@ -155,7 +167,8 @@ both CI jobs, then perform the exact-build device checklist above.
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| 1.1.381 / 10399 | Consolidated Astronomy & Space and Space Wx corrections | Current candidate; device acceptance pending |
+| 1.1.382 / 10400 | DONKI migration and interactive astronomy chart release candidate | Current internal candidate; device acceptance pending |
+| 1.1.381 / 10399 | Consolidated Astronomy & Space and Space Wx corrections | Superseded; device acceptance pending |
 | 1.1.380 / 10398 | Consolidated Astronomy & Space | Superseded; device acceptance pending |
 | 1.1.379 / 10397 | Sky Score 2.0 internal release candidate | Superseded by current candidate |
 | 1.1.378 / 10396 | Global Nautical and Great Lakes restoration | Superseded |
