@@ -26,12 +26,12 @@ contracts. Build and deployment evidence will be recorded after validation.
 
 | Artifact | Value |
 | --- | --- |
-| Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` (to be rebuilt) |
-| Handoff AAB | `builds/omniwx-alpha-1.1.382-10400.aab` (to be rebuilt) |
-| Size | 171,827,586 bytes |
-| SHA-256 | `6748804C5FBB82E6479383E037C39EAC0DEBB6163355639E2C83FE731493016E` (canonical and handoff match) |
-| Build result | Pending fresh 1.1.382 production build |
-| Signature | Pending fresh artifact verification; physical install remains pending |
+| Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
+| Handoff AAB | `builds/omniwx-alpha-1.1.382-10400.aab` |
+| Size | 171,827,618 bytes |
+| SHA-256 | `DF5D48317F0664F68FFA40F0F37E63BF649FDB9D31049C2DA5CE63E964021273` (canonical and handoff match) |
+| Build result | Fresh signed production build completed 2027-01-01 19:23:41 MST |
+| Signature | `jarsigner -verify`: jar verified; physical install remains pending |
 
 This is an internal release candidate, not a Play publication.
 
@@ -66,10 +66,10 @@ Character count: `231/400`.
 | Full Worker integration suite | 171/171 passed across 18 test files |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
-| Android production bundle | Fresh signed 1.1.381 AAB built locally |
+| Android production bundle | Fresh signed 1.1.382/10400 AAB built locally |
 | Signature and artifact hashes | Passed; canonical and handoff artifacts are byte-identical |
-| GitHub Actions CI | PR #11 and post-merge main CI passed |
-| Worker deployment | Pending approved deployment after CI; rollback `0b803d5e-a98b-41da-b964-cb88bd71636c` |
+| GitHub Actions CI | PR #14 passed; post-merge main CI run `53235493385` was queued at record update |
+| Worker deployment | Deployed version `4a326375-8483-4d7b-8f85-68ccdcacfff7` at `2027-01-02T02:25:34Z`; rollback `0b803d5e-a98b-41da-b964-cb88bd71636c` |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -88,9 +88,9 @@ routes such as APOD.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
 `49c38e6c-1733-4f92-9a64-c17786106ac6`. The immediate pre-deployment rollback
-version was `c27c2d06-5da1-4cf7-946d-13bd499878c9`. The verified 1.1.381
-deployment is `0b803d5e-a98b-41da-b964-cb88bd71636c`, created at
-`2027-01-02T00:25:45Z`; rollback remains available through Wrangler.
+version was `c27c2d06-5da1-4cf7-946d-13bd499878c9`. The 1.1.382 deployment is
+`4a326375-8483-4d7b-8f85-68ccdcacfff7`, created at `2027-01-02T02:25:34Z`;
+the immediate known-good rollback remains `0b803d5e-a98b-41da-b964-cb88bd71636c`.
 
 Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
 rows and site-local time zones for Mesa (`America/Phoenix`), Payson
@@ -103,17 +103,17 @@ allowed to be null when the provider does not return it.
 Fresh direct checks on 2027-01-01 returned HTTP 200 from CCMC for CME, FLR, SEP,
 GST and IPS, with the documented DONKI JSON shapes and empty-result responses.
 The legacy `api.nasa.gov/DONKI` gateway returned HTTP 403 for the same uncached
-requests. Production verification of the new Worker remains required after
-deployment.
+requests. The deployed Worker was verified independently from the release build.
 
 The post-deployment cache-busted smoke pass returned 200 for health, astronomy,
 Great Lakes and ocean marine forecasts, MRMS radar timeline, and Space Weather.
-The Space Weather response now uses `Elevated geomagnetic indicators` and the
-explicit OMNIwx assessment disclaimer; it no longer returns `Storm likely` or
-the obsolete `Elevated signal from Kp` wording. Fresh DONKI requests for CME,
-SEP, GST, IPS and FLR currently receive sanitized 502 responses because NASA's
-upstream returns 404 for those uncached requests; this remains unresolved and
-does not expose provider payloads to customers.
+The Space Weather response uses the revised OMNIwx assessment wording and no
+longer returns `Storm likely` or the obsolete `Elevated signal from Kp` wording.
+Production DONKI requests currently receive sanitized 502 responses from the
+CCMC upstream path (the direct bounded CCMC checks used for release returned
+HTTP 200 for CME, FLR, SEP, GST and IPS). This provider-side production issue
+remains unresolved; the Worker does not expose credentials or raw upstream
+payloads.
 
 WeatherPower radar delivery and attribution remain unchanged. Self-hosted MRMS
 and Level III ingestion remain paused. No new provider, product, billing or
