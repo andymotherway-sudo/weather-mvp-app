@@ -23,12 +23,13 @@ const GOES_GEOCOLOR_IMAGES: Record<'east' | 'west', { imageUrl: string; source: 
   },
 };
 
-export async function fetchLatestTerminatorEarthDisk(hemisphere: 'east' | 'west'): Promise<EarthDiskImage> {
+export async function fetchLatestTerminatorEarthDisk(hemisphere: 'east' | 'west', forceRefresh = false): Promise<EarthDiskImage> {
   const config = GOES_GEOCOLOR_IMAGES[hemisphere];
-  const cacheBust = Date.now();
-
+  const imageUrl = forceRefresh ? `${config.imageUrl}?refresh=${Date.now()}` : config.imageUrl;
   return {
-    imageUrl: `${config.imageUrl}?v=${cacheBust}`,
+    // Keep a stable URI so the native image cache can reuse a successful disk
+    // while the explicit Refresh action controls when a new request is made.
+    imageUrl,
     caption:
       'GOES GeoColor full-disk view: true color during daylight and multispectral infrared at night, showing the day-night terminator.',
     date: new Date().toISOString(),

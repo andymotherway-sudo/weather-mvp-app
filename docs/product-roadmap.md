@@ -671,3 +671,7 @@ the Worker routing guard. Direct fresh provider checks returned HTTP 200 for
 CME, FLR, SEP, GST and IPS from CCMC, while the legacy gateway returned 403.
 Final application/Worker suites, CI, production deployment verification, signed
 artifact checks and physical-device acceptance remain release gates.
+
+### Internal physical-device candidate — 1.1.383 / 10401
+
+Pass F corrections are implemented locally: chart selection uses one canonical offset/snap origin, preserves forecast timestamps across rerenders and refreshes, exposes direct graph/label/metric taps, shares astronomy data for Space Wx and Solar, and makes Earth View refresh cache-busting explicit with bounded loading recovery. DONKI requests now send an explicit client User-Agent. Automated evidence is 209/209 application tests, 36/36 Worker unit tests, 171/171 Worker integration tests, TypeScript passed, lint 0 errors, and diff checks passed. Direct CCMC DONKI CME/FLR/SEP/GST/IPS checks returned 200; production pre-deployment DONKI requests timed out while health and Space Weather remained available. Worker deployment, Android artifact verification and physical-device acceptance remain open gates.

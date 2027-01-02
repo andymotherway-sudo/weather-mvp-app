@@ -60,7 +60,7 @@ Character count: `231/400`.
 
 | Check | Result |
 | --- | --- |
-| Full application contract suite | 206/206 passed, including Pass E |
+| Full application contract suite | 209/209 passed, including Pass E |
 | Phase 3A–3D focused suites | Passed |
 | Worker unit suite | 36/36 passed |
 | Full Worker integration suite | 171/171 passed across 18 test files |
@@ -155,7 +155,7 @@ Run from the Windows checkout:
 Set-Location C:\Users\andym_au640pp\weather-app
 npm run build:android:prod
 Get-FileHash -Algorithm SHA256 .\android\app\build\outputs\bundle\release\app-release.aab
-Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.381-10399.aab
+Get-FileHash -Algorithm SHA256 .\builds\omniwx-alpha-1.1.383-10401.aab
 ```
 
 Use WSL for Worker tests and Wrangler. Never run native Windows ARM64 Wrangler,
@@ -167,7 +167,7 @@ both CI jobs, then perform the exact-build device checklist above.
 
 | Version | Scope | Status |
 | --- | --- | --- |
-| 1.1.382 / 10400 | DONKI migration and interactive astronomy chart release candidate | Current internal candidate; device acceptance pending |
+| 1.1.383 / 10401 | DONKI migration and interactive astronomy chart release candidate | Current internal candidate; device acceptance pending |
 | 1.1.381 / 10399 | Consolidated Astronomy & Space and Space Wx corrections | Superseded; device acceptance pending |
 | 1.1.380 / 10398 | Consolidated Astronomy & Space | Superseded; device acceptance pending |
 | 1.1.379 / 10397 | Sky Score 2.0 internal release candidate | Superseded by current candidate |
@@ -180,3 +180,12 @@ both CI jobs, then perform the exact-build device checklist above.
 Older radar, astronomy, integrity and provider-validation evidence remains in
 the roadmap and specialist operation documents. It is not repeated here as
 separate “current candidate” sections.
+
+## 1.1.383 / 10401 internal candidate
+
+Pass F chart-selection, responsive Space Wx, astronomy data-sharing, image lifecycle and DONKI client compatibility corrections are included. Local validation: application 209/209, Worker unit 36/36, Worker integration 171/171, TypeScript passed, lint 0 errors, and diff checks passed. The Worker User-Agent correction requires a fresh production deployment after CI; no deployment is claimed yet. Direct CCMC checks for CME, FLR, SEP, GST and IPS returned HTTP 200; pre-deployment production DONKI requests timed out while health and Space Weather remained healthy.
+
+Production rollback remains `0b803d5e-a98b-41da-b964-cb88bd71636c`. Build, deployment evidence, CI and physical-device acceptance remain release gates.
+
+Google Play release notes (under 400 characters): Sky Score 2.0 adds interactive hourly astronomy charts, profile-aware observing windows, and clearer Space Wx and Solar views. NASA event retrieval now uses the current official DONKI service. Existing radar, marine, and Nautical coverage are preserved.
+

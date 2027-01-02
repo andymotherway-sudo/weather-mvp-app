@@ -376,3 +376,7 @@ to an hour updates one detail panel without another network request. The Worker
 routes NASA DONKI through the official CCMC public API base; the application
 continues to use the existing `/api/nasa/donki/<TYPE>` contract and sanitized
 unavailable states.
+
+### Astronomy chart and image refresh behavior — 1.1.383 candidate
+
+Tonight and Full Hourly use one synchronized horizontal chart. Slow drags, taps and snaps select the nearest available forecast hour without additional requests; selection is retained by forecast timestamp through ordinary rerenders and refreshes. Solar Disk and Earth View use bounded loading/error states, and manual Earth View refresh adds a cache-busting query so a stable image URL can still obtain updated imagery. Device validation remains required for drag feel, orientation persistence and image refresh.
