@@ -226,7 +226,7 @@ export default function SolarScreen() {
     lat: active?.lat,
     lon: active?.lon,
     placeName: active?.name,
-    enabled: isFocused && !!active && (spaceMode === 'tonight' || spaceMode === 'hourly'),
+    enabled: isFocused && !!active && (spaceMode === 'tonight' || spaceMode === 'hourly' || spaceMode === 'space' || spaceMode === 'solar'),
   });
 
   const localHour = currentAuroraHour(astro?.hours ?? [], astro?.timezone);
@@ -252,6 +252,8 @@ export default function SolarScreen() {
   const sectionYRef = useRef<Partial<Record<SpaceMode, number>>>({});
   const earthDiskRefreshInFlightRef = useRef(false);
   const solarCaptureRunKeyRef = useRef<string | null>(null);
+  const earthDiskLoadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const solarImageTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (!isFocused) return;
@@ -283,14 +285,14 @@ export default function SolarScreen() {
     setLearnOpen(true);
   }, []);
 
-  const refreshEarthDisk = useCallback(async () => {
+  const refreshEarthDisk = useCallback(async (forceRefresh = false) => {
     if (earthDiskRefreshInFlightRef.current) return;
     earthDiskRefreshInFlightRef.current = true;
     setEarthDiskLoading(true);
     setEarthDiskError(null);
     setEarthDiskImageState('loading');
     try {
-      const next = await fetchLatestTerminatorEarthDisk(earthDiskView === 'goes-west' ? 'west' : 'east');
+      const next = await fetchLatestTerminatorEarthDisk(earthDiskView === 'goes-west' ? 'west' : 'east', forceRefresh);
       setEarthDisk(next);
     } catch (err: any) {
       setEarthDiskError(err?.message ? String(err.message) : 'Earth disk unavailable right now.');
@@ -306,7 +308,7 @@ export default function SolarScreen() {
         Promise.resolve(refresh()),
         Promise.resolve(refreshAstro()),
         Promise.resolve(refreshMars()),
-        Promise.resolve(refreshEarthDisk()),
+        Promise.resolve(refreshEarthDisk(true)),
       ]);
     } catch {
       // no-op
@@ -321,7 +323,7 @@ export default function SolarScreen() {
   useEffect(() => {
     if (!isFocused) return;
     const timer = setInterval(() => {
-      refreshEarthDisk();
+      refreshEarthDisk(true);
     }, EARTH_DISK_REFRESH_MS);
     return () => clearInterval(timer);
   }, [refreshEarthDisk, isFocused]);
@@ -819,6 +821,17 @@ export default function SolarScreen() {
   );
   const activeSolarImageState = solarImageState[activeSolarView.id] ?? 'idle';
 
+  useEffect(() => {
+    if (solarImageTimerRef.current) clearTimeout(solarImageTimerRef.current);
+    if (activeSolarImageState === 'loaded' || activeSolarImageState === 'error') return;
+    solarImageTimerRef.current = setTimeout(() => {
+      setSolarImageState((current) => ({ ...current, [activeSolarView.id]: 'error' }));
+    }, 15000);
+    return () => {
+      if (solarImageTimerRef.current) clearTimeout(solarImageTimerRef.current);
+    };
+  }, [activeSolarImageState, activeSolarView.id]);
+
   const renderNoaaScaleTile = (k: 'G' | 'R' | 'S') => {
     const raw = (data as any)?.noaaScales?.[k];
     const scale = getNoaaScaleLevel(raw);
@@ -889,7 +902,7 @@ export default function SolarScreen() {
           </Pressable>
           <Pressable style={styles.auroraHeroBlock} onPress={() => openLearnTopic('kp')}>
             <Text style={styles.statusTileLabel}>Aurora</Text>
-            <Text style={styles.auroraHeroValue}>{auroraHeadline(localAurora)}</Text>
+            <Text style={styles.auroraHeroValue} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{auroraHeadline(localAurora)}</Text>
             <Text style={styles.statusTileBody}>{localAurora.darkness} · {localAurora.clouds}</Text>
           </Pressable>
         </View>
@@ -975,7 +988,7 @@ export default function SolarScreen() {
           </View>
           <View style={styles.auroraBadge}>
             <Text style={styles.statusTileLabel}>Assessment</Text>
-            <Text style={styles.auroraBadgeValue}>{auroraHeadline(localAurora)}</Text>
+            <Text style={styles.auroraBadgeValue} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.82}>{auroraHeadline(localAurora)}</Text>
           </View>
         </View>
         {renderKpGauge(data.kp)}
@@ -1129,7 +1142,7 @@ export default function SolarScreen() {
 
           {activeSolarImageState !== 'loaded' ? (
             <View style={styles.solarImageOverlay}>
-              <ActivityIndicator color="#E0F2FE" />
+              {activeSolarImageState !== 'error' ? <ActivityIndicator color="#E0F2FE" /> : null}
               <Text style={styles.solarImageOverlayText}>
                 {activeSolarImageState === 'error'
                   ? 'Solar image unavailable right now'
@@ -1188,7 +1201,7 @@ export default function SolarScreen() {
             <LearnRow onPress={() => openLearnTopic('earth-disk')} />
             <Pressable
               style={styles.solarSourcePill}
-              onPress={refreshEarthDisk}
+              onPress={() => refreshEarthDisk(true)}
               accessibilityRole="button"
               accessibilityLabel="Refresh Earth view"
             >
@@ -1215,9 +1228,23 @@ export default function SolarScreen() {
               source={{ uri: earthDisk.imageUrl }}
               style={styles.earthDiskImage}
               resizeMode="contain"
-              onLoadStart={() => setEarthDiskImageState('loading')}
-              onLoad={() => setEarthDiskImageState('loaded')}
-              onError={() => setEarthDiskImageState('error')}
+              onLoadStart={() => {
+                if (earthDiskLoadTimerRef.current) clearTimeout(earthDiskLoadTimerRef.current);
+                setEarthDiskImageState('loading');
+                earthDiskLoadTimerRef.current = setTimeout(() => {
+                  setEarthDiskImageState('error');
+                  setEarthDiskError('Earth disk timed out. Tap Refresh to try again.');
+                }, 15000);
+              }}
+              onLoad={() => {
+                if (earthDiskLoadTimerRef.current) clearTimeout(earthDiskLoadTimerRef.current);
+                setEarthDiskImageState('loaded');
+              }}
+              onError={() => {
+                if (earthDiskLoadTimerRef.current) clearTimeout(earthDiskLoadTimerRef.current);
+                setEarthDiskImageState('error');
+                setEarthDiskError('Earth disk unavailable right now. Tap Refresh to retry.');
+              }}
             />
           ) : null}
 
@@ -1868,12 +1895,15 @@ const styles = StyleSheet.create({
 
   nowHeroGrid: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 10,
     marginBottom: 10,
   },
 
   kpHeroBlock: {
-    flex: 1.1,
+    flex: 1,
+    flexBasis: '48%',
+    minWidth: 0,
     borderRadius: 14,
     padding: 12,
     backgroundColor: 'rgba(251,191,36,0.10)',
@@ -1883,6 +1913,8 @@ const styles = StyleSheet.create({
 
   auroraHeroBlock: {
     flex: 1,
+    flexBasis: '48%',
+    minWidth: 0,
     borderRadius: 14,
     padding: 12,
     backgroundColor: 'rgba(34,211,238,0.10)',
@@ -1900,8 +1932,8 @@ const styles = StyleSheet.create({
   auroraHeroValue: {
     flexShrink: 1,
     color: '#67E8F9',
-    fontSize: 34,
-    lineHeight: 40,
+    fontSize: 28,
+    lineHeight: 33,
     fontWeight: '900',
   },
 
@@ -1938,7 +1970,7 @@ const styles = StyleSheet.create({
   noaaStatusTile: {
     flexGrow: 1,
     flexBasis: '30%',
-    minWidth: 96,
+    minWidth: 0,
     borderRadius: 14,
     padding: 12,
     backgroundColor: 'rgba(255,255,255,0.045)',
@@ -1998,7 +2030,7 @@ const styles = StyleSheet.create({
   auroraBadgeValue: {
     flexShrink: 1,
     color: '#67E8F9',
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '900',
   },
 

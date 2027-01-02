@@ -1108,7 +1108,10 @@ async function fetchDonkiUpstream(upstream: URL) {
     try {
       const res = await fetch(upstream.toString(), {
         signal: ctrl.signal,
-        headers: { accept: "application/json" },
+        headers: {
+          accept: "application/json",
+          "user-agent": "OMNIwx/1.1.383 (DONKI client)",
+        },
       });
 
       if ((res.status === 429 || res.status >= 500) && attempt === 0) {

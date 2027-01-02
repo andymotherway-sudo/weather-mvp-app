@@ -35,7 +35,7 @@ test('Astronomy Hourly has explicit initialization and insufficient-data states'
   assert.match(source, /Initializing tonight’s forecast/);
   assert.match(source, /Tonight’s forecast has insufficient hourly data/);
   assert.match(source, /astro\.tonightHours\.length > 0/);
-  assert.match(source, /enabled: isFocused && !!active && \(spaceMode === 'tonight' \|\| spaceMode === 'hourly'\)/);
+  assert.match(source, /enabled: isFocused && !!active && \(spaceMode === 'tonight' \|\| spaceMode === 'hourly' \|\| spaceMode === 'space' \|\| spaceMode === 'solar'\)/);
 });
 
 test('Astro Map inspector exposes three intentional sheet states with an opaque surface', () => {

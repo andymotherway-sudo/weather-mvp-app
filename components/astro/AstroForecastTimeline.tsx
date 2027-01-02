@@ -8,7 +8,7 @@ import {
   type LocationAstroForecast,
 } from '../../app/lib/astro/locationAstro';
 import type { KpForecastSample } from '../../app/lib/spaceweather/types';
-import { bestWindowContains, snapHourIndex } from '../../app/lib/astro/forecastChart';
+import { bestWindowContains, chartOffsetForHour, preserveSelectedIndex, snapHourIndex } from '../../app/lib/astro/forecastChart';
 import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 
 type Props = {
@@ -154,6 +154,8 @@ export function AstroForecastTimeline({
   const router = useRouter();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const trackRef = useRef<ScrollView>(null);
+  const selectedTimestampRef = useRef<string | null>(null);
+  const initializedForecastRef = useRef<string | null>(null);
   const model = useMemo(() => {
     if (!hours.length) return null;
 
@@ -257,28 +259,44 @@ export function AstroForecastTimeline({
     return { width, xFor, yFor, linePoints, areaPath, best, dayGroups, enrichedHours, bestRange };
   }, [hours, kpForecast, latitude, moonDays, timeZone, forecast.bestStartTime, forecast.bestEndTime, columnWidth]);
 
+  const forecastIdentity = model?.enrichedHours.length
+    ? `${model.enrichedHours[0].hour.time}|${model.enrichedHours[model.enrichedHours.length - 1].hour.time}|${model.enrichedHours.length}`
+    : 'empty';
+
   useEffect(() => {
     if (!model?.enrichedHours.length) {
       setSelectedIndex(0);
+      selectedTimestampRef.current = null;
+      initializedForecastRef.current = forecastIdentity;
       return;
     }
+    if (initializedForecastRef.current === forecastIdentity) return;
     const firstNightIndex = model.enrichedHours.findIndex(({ hour }) => hour.isNight);
-    const nextIndex = firstNightIndex >= 0 ? firstNightIndex : 0;
+    const nextIndex = preserveSelectedIndex(
+      model.enrichedHours.map(({ hour }) => hour.time),
+      selectedTimestampRef.current,
+      firstNightIndex >= 0 ? firstNightIndex : 0,
+    );
     setSelectedIndex(nextIndex);
+    selectedTimestampRef.current = model.enrichedHours[nextIndex].hour.time;
+    initializedForecastRef.current = forecastIdentity;
     requestAnimationFrame(() => {
-      trackRef.current?.scrollTo({
-        x: Math.max(0, LABEL_WIDTH + nextIndex * columnWidth - columnWidth),
-        animated: false,
-      });
+      trackRef.current?.scrollTo({ x: chartOffsetForHour(nextIndex, columnWidth, model.enrichedHours.length), animated: false });
     });
-  }, [model, columnWidth]);
+  }, [columnWidth, forecastIdentity, model]);
 
   if (!model) return null;
   const selected = model.enrichedHours[Math.min(selectedIndex, model.enrichedHours.length - 1)];
+  const selectIndex = (index: number, align = false) => {
+    const nextIndex = Math.max(0, Math.min(model.enrichedHours.length - 1, index));
+    selectedTimestampRef.current = model.enrichedHours[nextIndex].hour.time;
+    setSelectedIndex(nextIndex);
+    if (align) trackRef.current?.scrollTo({ x: chartOffsetForHour(nextIndex, columnWidth, model.enrichedHours.length), animated: true });
+  };
   const selectFromOffset = (offset: number) => {
-    const index = snapHourIndex(offset, LABEL_WIDTH, columnWidth, model.enrichedHours.length);
-    setSelectedIndex(index);
-    trackRef.current?.scrollTo({ x: Math.max(0, LABEL_WIDTH + index * columnWidth - columnWidth), animated: true });
+    const index = snapHourIndex(offset, columnWidth, model.enrichedHours.length);
+    const target = chartOffsetForHour(index, columnWidth, model.enrichedHours.length);
+    selectIndex(index, Math.abs(offset - target) > 2);
   };
   const openAstroMap = () =>
     router.push({
@@ -369,12 +387,13 @@ export function AstroForecastTimeline({
         <Text style={styles.trackHint}>Tap a row or swipe; it snaps to the nearest hour</Text>
       </View>
 
-      <ScrollView ref={trackRef} horizontal showsHorizontalScrollIndicator={false} snapToInterval={columnWidth} decelerationRate="fast" scrollEventThrottle={16} onMomentumScrollEnd={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)} onScrollEndDrag={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)}>
+      <ScrollView ref={trackRef} horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" scrollEventThrottle={16} onMomentumScrollEnd={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)}>
         <View style={{ width: model.width }}>
           <View style={styles.daySummaryRow}>
             <View style={[styles.rowLabelCell, { width: LABEL_WIDTH }]}><Text style={styles.rowLabel}>DATE</Text></View>
             {model.dayGroups.map((group) => <View key={group.key} style={[styles.daySummary, { width: group.count * columnWidth, borderColor: chrome.border }]}><Text style={styles.dayLabel}>{group.label}</Text><Text style={styles.dayPeak}>Peak {group.peak.score ?? '—'} · {group.peak.timeLabel}</Text></View>)}
           </View>
+          <View style={styles.chartWrap}>
           <Svg width={model.width} height={CHART_HEIGHT}>
             {[0, 25, 50, 75, 100].map((tick) => { const y = model.yFor(tick); return <React.Fragment key={tick}><Line x1={LABEL_WIDTH} y1={y} x2={model.width} y2={y} stroke="rgba(255,255,255,0.08)" strokeWidth={1} /><SvgText x={4} y={y - 5} fill="rgba(255,255,255,0.52)" fontSize="10">{tick}</SvgText></React.Fragment>; })}
             {hours.map((hour, index) => <Rect key={`phase-${hour.time}`} x={LABEL_WIDTH + index * columnWidth} y={PAD_TOP} width={columnWidth} height={PLOT_HEIGHT} fill={hour.isTrueDark ? 'rgba(30,41,86,0.30)' : hour.isNight ? 'rgba(30,41,86,0.18)' : 'rgba(148,163,184,0.035)'} />)}
@@ -382,7 +401,19 @@ export function AstroForecastTimeline({
             <Path d={model.areaPath} fill="rgba(59,130,246,0.12)" /><Path d={model.linePoints} fill="none" stroke="#60A5FA" strokeWidth={3} />
             {hours.map((hour, index) => { const x = model.xFor(index); const y = model.yFor(hour.score); const isSelected = index === selectedIndex; return <React.Fragment key={hour.time}>{isSelected ? <Rect x={LABEL_WIDTH + index * columnWidth + 2} y={0} width={columnWidth - 4} height={CHART_HEIGHT} rx={8} fill="rgba(125,211,252,0.07)" stroke="rgba(125,211,252,0.28)" strokeWidth={1} /> : null}<Line x1={x} y1={PAD_TOP} x2={x} y2={PAD_TOP + PLOT_HEIGHT} stroke="rgba(255,255,255,0.035)" strokeWidth={1} /><Circle cx={x} cy={y} r={hour.score == null ? 0 : isSelected ? 6 : 4} fill={scoreColor(hour.score)} stroke={isSelected ? '#F8FAFC' : 'transparent'} strokeWidth={isSelected ? 2 : 0} /><SvgText x={x} y={CHART_HEIGHT - 10} fill="rgba(255,255,255,0.68)" fontSize="10" fontWeight="700" textAnchor="middle">{hour.timeLabel}</SvgText></React.Fragment>; })}
           </Svg>
-          {(['Sky Score', 'Clouds', 'Wind', 'Temperature', 'Moon'] as const).map((label) => <View key={label} style={styles.metricRow}><View style={[styles.rowLabelCell, { width: LABEL_WIDTH }]}><Text style={styles.rowLabel}>{label}</Text></View>{model.enrichedHours.map(({ hour }, index) => <Pressable key={`${label}-${hour.time}`} onPress={() => selectFromOffset(LABEL_WIDTH + index * columnWidth)} style={[styles.metricCell, { width: columnWidth, backgroundColor: index === selectedIndex ? 'rgba(14,116,144,0.22)' : 'rgba(2,6,23,0.28)', borderColor: model.bestRange(hour.time) ? 'rgba(250,204,21,0.35)' : chrome.border }]}><Text style={[styles.metricCellText, label === 'Sky Score' ? { color: scoreColor(hour.score), fontWeight: '900' } : null]}>{label === 'Sky Score' ? hour.score ?? '—' : label === 'Clouds' ? cloudPct(hour.cloudTotal) : label === 'Wind' ? windMph(hour.windMps) : label === 'Temperature' ? temperatureF(hour.temperatureC) : hour.moonIsUp ? `Up ${hour.moonIlluminationPct == null ? '—' : `${Math.round(hour.moonIlluminationPct)}%`}` : 'Down'}</Text></Pressable>)}</View>)}
+          <View style={styles.chartTouchOverlay} pointerEvents="box-none">
+            {model.enrichedHours.map(({ hour }, index) => (
+              <Pressable
+                key={`chart-touch-${hour.time}`}
+                accessibilityRole="button"
+                accessibilityLabel={`Select ${hour.timeLabel}`}
+                onPress={() => selectIndex(index)}
+                style={[styles.chartTouchCell, { left: LABEL_WIDTH + index * columnWidth, width: columnWidth }]}
+              />
+            ))}
+          </View>
+          </View>
+          {(['Sky Score', 'Clouds', 'Wind', 'Temperature', 'Moon'] as const).map((label) => <View key={label} style={styles.metricRow}><View style={[styles.rowLabelCell, { width: LABEL_WIDTH }]}><Text style={styles.rowLabel}>{label}</Text></View>{model.enrichedHours.map(({ hour }, index) => <Pressable key={`${label}-${hour.time}`} onPress={() => selectIndex(index)} style={[styles.metricCell, { width: columnWidth, backgroundColor: index === selectedIndex ? 'rgba(14,116,144,0.22)' : 'rgba(2,6,23,0.28)', borderColor: model.bestRange(hour.time) ? 'rgba(250,204,21,0.35)' : chrome.border }]}><Text style={[styles.metricCellText, label === 'Sky Score' ? { color: scoreColor(hour.score), fontWeight: '900' } : null]}>{label === 'Sky Score' ? hour.score ?? '—' : label === 'Clouds' ? cloudPct(hour.cloudTotal) : label === 'Wind' ? windMph(hour.windMps) : label === 'Temperature' ? temperatureF(hour.temperatureC) : hour.moonIsUp ? `Up ${hour.moonIlluminationPct == null ? '—' : `${Math.round(hour.moonIlluminationPct)}%`}` : 'Down'}</Text></Pressable>)}</View>)}
         </View>
       </ScrollView>
       <View style={styles.selectedDetail}>
@@ -559,6 +590,20 @@ const styles = StyleSheet.create({
   daySummaryRow: {
     flexDirection: 'row',
     paddingHorizontal: 0,
+  },
+  chartWrap: {
+    position: 'relative',
+  },
+  chartTouchOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    top: 0,
+    bottom: 0,
+    flexDirection: 'row',
+  },
+  chartTouchCell: {
+    position: 'absolute',
+    top: 0,
+    height: CHART_HEIGHT,
   },
   rowLabelCell: {
     justifyContent: 'center',
