@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Line, Path, Polyline, Rect, Text as SvgText } from 'react-native-svg';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import {
   type AstroHourRow,
   type LocationAstroForecast,
 } from '../../app/lib/astro/locationAstro';
 import type { KpForecastSample } from '../../app/lib/spaceweather/types';
+import { bestWindowContains, snapHourIndex } from '../../app/lib/astro/forecastChart';
 import { useAppChrome } from '../../app/lib/theme/useAppChrome';
 
 type Props = {
@@ -27,7 +28,7 @@ type Props = {
   title?: string;
 };
 
-const COLUMN_WIDTH = 142;
+const LABEL_WIDTH = 58;
 const CHART_HEIGHT = 210;
 const PAD_TOP = 30;
 const PAD_BOTTOM = 34;
@@ -133,14 +134,6 @@ function isoToWallClockMs(value: string, timeZone: string) {
   }
 }
 
-function shortTime(value?: string | null) {
-  const match = value?.match(/[T\s](\d{2}):(\d{2})/);
-  if (!match) return '--';
-  const hour = Number(match[1]);
-  const minute = match[2];
-  return `${hour % 12 || 12}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
-}
-
 function auroraViewingPotential(_kp: number | null, _latitude: number, hour: AstroHourRow) {
   return hour.cloudTotal == null ? 'Clouds unavailable' : !hour.isTrueDark ? 'Daylight/twilight' : 'Dark; check OVATION';
 }
@@ -156,6 +149,8 @@ export function AstroForecastTimeline({
   title = '72-Hour Night Sky Forecast',
 }: Props) {
   const { chrome } = useAppChrome();
+  const { width: windowWidth } = useWindowDimensions();
+  const columnWidth = Math.max(56, Math.min(76, Math.round((windowWidth - LABEL_WIDTH) / 6)));
   const router = useRouter();
   const [selectedIndex, setSelectedIndex] = useState(0);
   const trackRef = useRef<ScrollView>(null);
@@ -186,8 +181,8 @@ export function AstroForecastTimeline({
       };
     });
 
-    const width = Math.max(320, hours.length * COLUMN_WIDTH);
-    const xFor = (index: number) => index * COLUMN_WIDTH + COLUMN_WIDTH / 2;
+    const width = Math.max(320, LABEL_WIDTH + hours.length * columnWidth);
+    const xFor = (index: number) => LABEL_WIDTH + index * columnWidth + columnWidth / 2;
     const yFor = (score: number | null) => PAD_TOP + (1 - (score ?? 0) / 100) * PLOT_HEIGHT;
     const linePoints = hours.map((h, i) => h.score == null ? '' : ((i === 0 || hours[i - 1].score == null) ? 'M ' : 'L ') + xFor(i) + ' ' + yFor(h.score)).join(' ');
     const areaPath = '';
@@ -255,8 +250,12 @@ export function AstroForecastTimeline({
       }
     }
 
-    return { width, xFor, yFor, linePoints, areaPath, best, dayGroups, enrichedHours };
-  }, [hours, kpForecast, latitude, moonDays, timeZone]);
+    const bestRange = (time: string) => {
+      const value = wallClockMs(time);
+      return value != null && bestWindowContains(time, forecast.bestStartTime, forecast.bestEndTime);
+    };
+    return { width, xFor, yFor, linePoints, areaPath, best, dayGroups, enrichedHours, bestRange };
+  }, [hours, kpForecast, latitude, moonDays, timeZone, forecast.bestStartTime, forecast.bestEndTime, columnWidth]);
 
   useEffect(() => {
     if (!model?.enrichedHours.length) {
@@ -268,14 +267,19 @@ export function AstroForecastTimeline({
     setSelectedIndex(nextIndex);
     requestAnimationFrame(() => {
       trackRef.current?.scrollTo({
-        x: Math.max(0, nextIndex * COLUMN_WIDTH - COLUMN_WIDTH),
+        x: Math.max(0, LABEL_WIDTH + nextIndex * columnWidth - columnWidth),
         animated: false,
       });
     });
-  }, [model]);
+  }, [model, columnWidth]);
 
   if (!model) return null;
   const selected = model.enrichedHours[Math.min(selectedIndex, model.enrichedHours.length - 1)];
+  const selectFromOffset = (offset: number) => {
+    const index = snapHourIndex(offset, LABEL_WIDTH, columnWidth, model.enrichedHours.length);
+    setSelectedIndex(index);
+    trackRef.current?.scrollTo({ x: Math.max(0, LABEL_WIDTH + index * columnWidth - columnWidth), animated: true });
+  };
   const openAstroMap = () =>
     router.push({
       pathname: '/(tabs)/astro-map',
@@ -362,183 +366,31 @@ export function AstroForecastTimeline({
 
       <View style={styles.trackLabelRow}>
         <Text style={styles.trackLabel}>HOURLY FORECAST</Text>
-        <Text style={styles.trackHint}>Tap an hour to update clouds</Text>
+        <Text style={styles.trackHint}>Tap a row or swipe; it snaps to the nearest hour</Text>
       </View>
 
-      <ScrollView ref={trackRef} horizontal showsHorizontalScrollIndicator={false}>
+      <ScrollView ref={trackRef} horizontal showsHorizontalScrollIndicator={false} snapToInterval={columnWidth} decelerationRate="fast" scrollEventThrottle={16} onMomentumScrollEnd={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)} onScrollEndDrag={(event) => selectFromOffset(event.nativeEvent.contentOffset.x)}>
         <View style={{ width: model.width }}>
           <View style={styles.daySummaryRow}>
-            {model.dayGroups.map((group) => (
-              <View
-                key={group.key}
-                style={[
-                  styles.daySummary,
-                  {
-                    width: group.count * COLUMN_WIDTH,
-                    borderColor: chrome.border,
-                  },
-                ]}
-              >
-                <Text style={styles.dayLabel}>{group.label}</Text>
-                <Text style={styles.dayPeak}>
-                  Peak {group.peak.score ?? '—'} · {group.peak.timeLabel}
-                </Text>
-                <Text style={styles.dayDetails} numberOfLines={1}>
-                  Clouds{' '}
-                  {group.minCloud == null
-                    ? '--'
-                    : `${Math.round(group.minCloud)}–${Math.round(group.maxCloud ?? group.minCloud)}%`}
-                  {' · '}Moon {group.moonIllumination == null ? '--' : `${Math.round(group.moonIllumination)}%`}
-                  {' · '}Dark {group.trueDarkHours}h
-                  {' · '}Wind {windMph(group.maxWindMps)}
-                </Text>
-                <Text style={styles.dayDetails} numberOfLines={1}>
-                  Kp {group.maxKp == null ? '--' : group.maxKp.toFixed(1)}
-                  {' · '}Aurora: {group.maxAuroraPotential}
-                  {' · '}{group.moonPhaseLabel ?? 'Moon'} {shortTime(group.moonrise)}–{shortTime(group.moonset)}
-                </Text>
-              </View>
-            ))}
+            <View style={[styles.rowLabelCell, { width: LABEL_WIDTH }]}><Text style={styles.rowLabel}>DATE</Text></View>
+            {model.dayGroups.map((group) => <View key={group.key} style={[styles.daySummary, { width: group.count * columnWidth, borderColor: chrome.border }]}><Text style={styles.dayLabel}>{group.label}</Text><Text style={styles.dayPeak}>Peak {group.peak.score ?? '—'} · {group.peak.timeLabel}</Text></View>)}
           </View>
-
           <Svg width={model.width} height={CHART_HEIGHT}>
-            {[0, 25, 50, 75, 100].map((tick) => {
-              const y = model.yFor(tick);
-              return (
-                <React.Fragment key={tick}>
-                  <Line
-                    x1={0}
-                    y1={y}
-                    x2={model.width}
-                    y2={y}
-                    stroke="rgba(255,255,255,0.08)"
-                    strokeWidth={1}
-                  />
-                  <SvgText x={6} y={y - 5} fill="rgba(255,255,255,0.42)" fontSize="10">
-                    {tick}
-                  </SvgText>
-                </React.Fragment>
-              );
-            })}
-
-            {hours.map((hour, index) => (
-              <Rect
-                key={`phase-${hour.time}`}
-                x={index * COLUMN_WIDTH}
-                y={PAD_TOP}
-                width={COLUMN_WIDTH}
-                height={PLOT_HEIGHT}
-                fill={
-                  hour.isTrueDark
-                    ? 'rgba(30,41,86,0.30)'
-                    : hour.isNight
-                      ? 'rgba(30,41,86,0.18)'
-                      : 'rgba(148,163,184,0.035)'
-                }
-              />
-            ))}
-
-            <Path d={model.areaPath} fill="rgba(59,130,246,0.12)" />
-            <Path
-              d={model.linePoints}
-              fill="none"
-              stroke="#60A5FA"
-              strokeWidth={3}
-            />
-
-            {hours.map((hour, index) => {
-              const x = model.xFor(index);
-              const y = model.yFor(hour.score);
-              const isSelected = index === selectedIndex;
-              return (
-                <React.Fragment key={hour.time}>
-                  {isSelected ? (
-                    <Rect
-                      x={index * COLUMN_WIDTH + 2}
-                      y={0}
-                      width={COLUMN_WIDTH - 4}
-                      height={CHART_HEIGHT}
-                      rx={8}
-                      fill="rgba(125,211,252,0.07)"
-                      stroke="rgba(125,211,252,0.28)"
-                      strokeWidth={1}
-                    />
-                  ) : null}
-                  <Line
-                    x1={x}
-                    y1={PAD_TOP}
-                    x2={x}
-                    y2={PAD_TOP + PLOT_HEIGHT}
-                    stroke="rgba(255,255,255,0.035)"
-                    strokeWidth={1}
-                  />
-                  <Circle
-                    cx={x}
-                    cy={y}
-                    r={hour.score == null ? 0 : isSelected ? 6 : 4}
-                    fill={scoreColor(hour.score)}
-                    stroke={isSelected ? '#F8FAFC' : 'transparent'}
-                    strokeWidth={isSelected ? 2 : 0}
-                  />
-                  <SvgText
-                    x={x}
-                    y={CHART_HEIGHT - 10}
-                    fill="rgba(255,255,255,0.68)"
-                    fontSize="10"
-                    fontWeight="700"
-                    textAnchor="middle"
-                  >
-                    {hour.timeLabel}
-                  </SvgText>
-                </React.Fragment>
-              );
-            })}
+            {[0, 25, 50, 75, 100].map((tick) => { const y = model.yFor(tick); return <React.Fragment key={tick}><Line x1={LABEL_WIDTH} y1={y} x2={model.width} y2={y} stroke="rgba(255,255,255,0.08)" strokeWidth={1} /><SvgText x={4} y={y - 5} fill="rgba(255,255,255,0.52)" fontSize="10">{tick}</SvgText></React.Fragment>; })}
+            {hours.map((hour, index) => <Rect key={`phase-${hour.time}`} x={LABEL_WIDTH + index * columnWidth} y={PAD_TOP} width={columnWidth} height={PLOT_HEIGHT} fill={hour.isTrueDark ? 'rgba(30,41,86,0.30)' : hour.isNight ? 'rgba(30,41,86,0.18)' : 'rgba(148,163,184,0.035)'} />)}
+            {hours.map((hour, index) => model.bestRange(hour.time) ? <Rect key={`best-${hour.time}`} x={LABEL_WIDTH + index * columnWidth + 2} y={PAD_TOP} width={columnWidth - 4} height={PLOT_HEIGHT} rx={6} fill="rgba(250,204,21,0.10)" stroke="rgba(250,204,21,0.30)" strokeWidth={1} /> : null)}
+            <Path d={model.areaPath} fill="rgba(59,130,246,0.12)" /><Path d={model.linePoints} fill="none" stroke="#60A5FA" strokeWidth={3} />
+            {hours.map((hour, index) => { const x = model.xFor(index); const y = model.yFor(hour.score); const isSelected = index === selectedIndex; return <React.Fragment key={hour.time}>{isSelected ? <Rect x={LABEL_WIDTH + index * columnWidth + 2} y={0} width={columnWidth - 4} height={CHART_HEIGHT} rx={8} fill="rgba(125,211,252,0.07)" stroke="rgba(125,211,252,0.28)" strokeWidth={1} /> : null}<Line x1={x} y1={PAD_TOP} x2={x} y2={PAD_TOP + PLOT_HEIGHT} stroke="rgba(255,255,255,0.035)" strokeWidth={1} /><Circle cx={x} cy={y} r={hour.score == null ? 0 : isSelected ? 6 : 4} fill={scoreColor(hour.score)} stroke={isSelected ? '#F8FAFC' : 'transparent'} strokeWidth={isSelected ? 2 : 0} /><SvgText x={x} y={CHART_HEIGHT - 10} fill="rgba(255,255,255,0.68)" fontSize="10" fontWeight="700" textAnchor="middle">{hour.timeLabel}</SvgText></React.Fragment>; })}
           </Svg>
-
-          <View style={styles.hourRow}>
-            {model.enrichedHours.map(({ hour, kpSample, auroraPotential }, index) => (
-              <Pressable
-                key={`detail-${hour.time}`}
-                onPress={() => setSelectedIndex(index)}
-                style={[
-                  styles.hourColumn,
-                  {
-                    width: COLUMN_WIDTH,
-                    borderColor: index === selectedIndex ? 'rgba(125,211,252,0.55)' : chrome.border,
-                    backgroundColor:
-                      index === selectedIndex ? 'rgba(14,116,144,0.16)' : 'rgba(2,6,23,0.34)',
-                    opacity: hour.isNight ? 1 : 0.66,
-                  },
-                ]}
-              >
-                <View style={styles.hourTop}>
-                  <Text style={styles.hourTime}>{hour.timeLabel}</Text>
-                  <Text style={[styles.hourScore, { color: scoreColor(hour.score) }]}>
-                    {hour.score ?? '—'}
-                  </Text>
-                </View>
-                <Text style={styles.hourQuality}>{hour.label}</Text>
-                <Text style={styles.phase}>{phaseLabel(hour)}</Text>
-                <View style={styles.metricGrid}>
-                  <Text style={styles.metric}>Clouds {hour.cloudTotal == null ? '--' : `${Math.round(hour.cloudTotal)}%`}</Text>
-                  <Text style={styles.metric}>
-                    {hour.moonIsUp
-                      ? `Moon ${hour.moonIlluminationPct == null ? 'up' : `${Math.round(hour.moonIlluminationPct)}%`}`
-                      : 'Moon down'}
-                  </Text>
-                  <Text style={styles.metric}>Vis {visibilityLabel(hour.visibilityM)}</Text>
-                  <Text style={styles.metric}>Wind {windMph(hour.windMps)}</Text>
-                  <Text style={styles.metric}>Temp {temperatureF(hour.temperatureC)}</Text>
-                  <Text style={styles.metric}>
-                    Kp {kpSample == null ? '--' : kpSample.kp.toFixed(1)} {kpSample?.status ?? ''}
-                  </Text>
-                  <Text style={styles.metric}>Aurora: {auroraPotential}</Text>
-                </View>
-              </Pressable>
-            ))}
-          </View>
+          {(['Sky Score', 'Clouds', 'Wind', 'Temperature', 'Moon'] as const).map((label) => <View key={label} style={styles.metricRow}><View style={[styles.rowLabelCell, { width: LABEL_WIDTH }]}><Text style={styles.rowLabel}>{label}</Text></View>{model.enrichedHours.map(({ hour }, index) => <Pressable key={`${label}-${hour.time}`} onPress={() => selectFromOffset(LABEL_WIDTH + index * columnWidth)} style={[styles.metricCell, { width: columnWidth, backgroundColor: index === selectedIndex ? 'rgba(14,116,144,0.22)' : 'rgba(2,6,23,0.28)', borderColor: model.bestRange(hour.time) ? 'rgba(250,204,21,0.35)' : chrome.border }]}><Text style={[styles.metricCellText, label === 'Sky Score' ? { color: scoreColor(hour.score), fontWeight: '900' } : null]}>{label === 'Sky Score' ? hour.score ?? '—' : label === 'Clouds' ? cloudPct(hour.cloudTotal) : label === 'Wind' ? windMph(hour.windMps) : label === 'Temperature' ? temperatureF(hour.temperatureC) : hour.moonIsUp ? `Up ${hour.moonIlluminationPct == null ? '—' : `${Math.round(hour.moonIlluminationPct)}%`}` : 'Down'}</Text></Pressable>)}</View>)}
         </View>
       </ScrollView>
+      <View style={styles.selectedDetail}>
+        <Text style={styles.selectedDetailTitle}>{selected.hour.timeLabel} · {phaseLabel(selected.hour)} · {selected.hour.label}</Text>
+        <Text style={styles.selectedDetailBody}>Sky Score {selected.hour.score ?? '—'} · Clouds {cloudPct(selected.hour.cloudTotal)} · Wind {windMph(selected.hour.windMps)} (gust {windMph(selected.hour.gustMps)}) · Temp {temperatureF(selected.hour.temperatureC)} · Humidity {selected.hour.humidityPct == null ? '--' : `${Math.round(selected.hour.humidityPct)}%`}</Text>
+        <Text style={styles.selectedDetailBody}>Low / mid / high clouds {cloudPct(selected.hour.cloudLow)} / {cloudPct(selected.hour.cloudMid)} / {cloudPct(selected.hour.cloudHigh)} · Transparency: unavailable from this hourly feed · Visibility {visibilityLabel(selected.hour.visibilityM)} · Moon {selected.hour.moonIsUp ? `above (${selected.hour.moonIlluminationPct == null ? '--' : `${Math.round(selected.hour.moonIlluminationPct)}%`})` : 'below horizon'}</Text>
+        <Text style={styles.selectedDetailBody}>Aurora context: {selected.auroraPotential} · Kp {selected.kpSample == null ? 'unavailable' : selected.kpSample.kp.toFixed(1)} · Precipitation {selected.hour.precipitationMm == null ? '--' : `${selected.hour.precipitationMm.toFixed(1)} mm`}</Text>
+      </View>
 
       <Text style={styles.footer}>
         Best hour: {model.best?.timeLabel ?? 'Unavailable'} · Sky Score {model.best?.score ?? '—'}
@@ -708,6 +560,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     paddingHorizontal: 0,
   },
+  rowLabelCell: {
+    justifyContent: 'center',
+    paddingHorizontal: 6,
+    backgroundColor: 'rgba(15,23,42,0.82)',
+    borderRightWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+  },
+  rowLabel: {
+    color: '#94A3B8',
+    fontSize: 8,
+    fontWeight: '900',
+    textTransform: 'uppercase',
+  },
   daySummary: {
     borderTopWidth: 1,
     borderBottomWidth: 1,
@@ -723,6 +588,46 @@ const styles = StyleSheet.create({
   dayPeak: {
     color: '#94A3B8',
     fontSize: 10,
+    fontWeight: '700',
+    marginTop: 2,
+  },
+  metricRow: {
+    flexDirection: 'row',
+    minHeight: 34,
+  },
+  metricCell: {
+    minHeight: 34,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRightWidth: 1,
+    borderBottomWidth: 1,
+    paddingHorizontal: 3,
+  },
+  metricCellText: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  selectedDetail: {
+    marginHorizontal: 12,
+    marginTop: 10,
+    padding: 11,
+    borderRadius: 12,
+    backgroundColor: 'rgba(15,23,42,0.58)',
+    borderWidth: 1,
+    borderColor: 'rgba(125,211,252,0.16)',
+  },
+  selectedDetailTitle: {
+    color: '#E0F2FE',
+    fontSize: 12,
+    fontWeight: '900',
+    marginBottom: 5,
+  },
+  selectedDetailBody: {
+    color: '#CBD5E1',
+    fontSize: 10,
+    lineHeight: 15,
     fontWeight: '700',
     marginTop: 2,
   },

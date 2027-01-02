@@ -367,3 +367,12 @@ until a separate activation. Existing radar playback and resolution are retained
 interactive background polling is suspended, while native exports remain independent.
 
 Storm Scope Local adds CC (correlation coefficient, unitless) and ZDR (differential reflectivity, dB) under WeatherPower. CC describes target consistency, not forecast confidence. ZDR is a particle-shape clue, not rainfall intensity. Neither alone identifies hail or tornado debris. Legends use WeatherPower's actual colors and scale intervals, including CC up to 1.05. Native histories and exports retain scan times and source credits. No compatible fallback is offered for these two products; unavailable imagery is explicit. The app and Worker source are integrated, but the new production products and device acceptance remain pending. Existing reflectivity/base velocity and street-map acceptance are recorded separately.
+
+### Astronomy forecast chart and DONKI provider note — 1.1.382
+
+Tonight and Full Hourly share a synchronized horizontal forecast chart with
+compact Sky Score, cloud, wind, temperature and moon rows. Selecting or snapping
+to an hour updates one detail panel without another network request. The Worker
+routes NASA DONKI through the official CCMC public API base; the application
+continues to use the existing `/api/nasa/donki/<TYPE>` contract and sanitized
+unavailable states.

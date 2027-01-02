@@ -334,6 +334,8 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
     { label: 'Sunrise', value: toLocalLabel(forecast.sunrise, timeZone), topicId: astroLearnTopicId('sunrise') },
     { label: 'Moonrise', value: toLocalLabel(forecast.moonrise, timeZone), topicId: astroLearnTopicId('moonrise') },
     { label: 'Moonset', value: toLocalLabel(forecast.moonset, timeZone), topicId: astroLearnTopicId('moonset') },
+  ];
+  const twilightTiles = [
     { label: 'Civil dusk', value: toLocalLabel(forecast.civilDusk, timeZone), topicId: astroLearnTopicId('civil') },
     { label: 'Civil dawn', value: toLocalLabel(forecast.civilDawn, timeZone), topicId: astroLearnTopicId('civil') },
     { label: 'Nautical dusk', value: toLocalLabel(forecast.nauticalDusk, timeZone), topicId: astroLearnTopicId('nautical') },
@@ -381,6 +383,12 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
         </View>
       </View>
 
+      <View style={styles.compactNightSummary}>
+        <View style={styles.compactNightItem}><Text style={styles.infoLabel}>NIGHT</Text><Text style={styles.compactNightValue}>{formatWindow(forecast.nightStartTime, forecast.nightEndTime, timeZone)}</Text></View>
+        <View style={styles.compactNightItem}><Text style={styles.infoLabel}>TRUE DARK</Text><Text style={styles.compactNightValue}>{formatWindow(forecast.trueDarkStartTime, forecast.trueDarkEndTime, timeZone)}</Text></View>
+        <View style={styles.compactNightItem}><Text style={styles.infoLabel}>DARKEST</Text><Text style={styles.compactNightValue}>{formatWindow(forecast.darkestStartTime, forecast.darkestEndTime, timeZone)}</Text></View>
+      </View>
+
       {showDetails ? <View style={styles.miniGrid}>
         <InfoBox label="BORTLE" value={formatBortle(forecast)} tone="accent" />
         {onLearnTopic ? (
@@ -420,31 +428,13 @@ export function MoonDarknessCard({ forecast, onLearnTopic }: Props) {
       {showDetails ? <><InfoBox label="ELEVATION" value={formatElevation(forecast)} />
       <Text style={styles.sourceFinePrint}>Source: {formatSiteSource(forecast)}</Text></> : null}
 
-      {showDetails && (onLearnTopic ? (
-        <Pressable onPress={() => onLearnTopic(astroLearnTopicId('night'))}>
-          <InfoBox label="NIGHT WINDOW" value={formatWindow(forecast.nightStartTime, forecast.nightEndTime, timeZone)} />
-        </Pressable>
-      ) : (
-        <InfoBox label="NIGHT WINDOW" value={formatWindow(forecast.nightStartTime, forecast.nightEndTime, timeZone)} />
-      ))}
+      {showDetails ? <View style={styles.eventsGrid}>
+        {twilightTiles.map((item) => (
+          <EventTile key={item.label} label={item.label} value={item.value} topicId={item.topicId} onLearnTopic={onLearnTopic} />
+        ))}
+      </View> : null}
 
       {showDetails ? <InfoBox label="NIGHT LENGTH" value={formatDuration(forecast.nightStartTime, forecast.nightEndTime)} /> : null}
-
-      {showDetails && (onLearnTopic ? (
-        <Pressable onPress={() => onLearnTopic(astroLearnTopicId('true-dark'))}>
-          <InfoBox label="TRUE DARK" value={formatWindow(forecast.trueDarkStartTime, forecast.trueDarkEndTime, timeZone)} />
-        </Pressable>
-      ) : (
-        <InfoBox label="TRUE DARK" value={formatWindow(forecast.trueDarkStartTime, forecast.trueDarkEndTime, timeZone)} />
-      ))}
-
-      {showDetails && (onLearnTopic ? (
-        <Pressable onPress={() => onLearnTopic(astroLearnTopicId('darkest'))}>
-          <InfoBox label="DARKEST WINDOW" value={formatWindow(forecast.darkestStartTime, forecast.darkestEndTime, timeZone)} />
-        </Pressable>
-      ) : (
-        <InfoBox label="DARKEST WINDOW" value={formatWindow(forecast.darkestStartTime, forecast.darkestEndTime, timeZone)} />
-      ))}
     </View>
   );
 }
@@ -560,6 +550,27 @@ const styles = StyleSheet.create({
   },
   detailsToggle: { alignSelf: 'flex-start', paddingVertical: 8 },
   detailsToggleText: { color: '#8CE7FF', fontSize: 12, fontWeight: '800' },
+  compactNightSummary: {
+    flexDirection: 'row',
+    gap: 8,
+    marginBottom: 8,
+  },
+  compactNightItem: {
+    flex: 1,
+    minWidth: 0,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    backgroundColor: 'rgba(255,255,255,0.035)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+  },
+  compactNightValue: {
+    color: '#F9FAFB',
+    fontSize: 11,
+    fontWeight: '800',
+    lineHeight: 15,
+  },
   sourceFinePrint: {
     color: '#9CA3AF',
     fontSize: 10,
