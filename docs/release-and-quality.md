@@ -23,10 +23,10 @@ contracts. Build and deployment evidence will be recorded after validation.
 | --- | --- |
 | Canonical AAB | `android/app/build/outputs/bundle/release/app-release.aab` |
 | Handoff AAB | `builds/omniwx-alpha-1.1.381-10399.aab` |
-| Size | Pending fresh build |
-| SHA-256 | Pending fresh build |
-| Build result | Pending fresh `npm run build:android:prod` |
-| Signature | Pending fresh artifact verification; physical install remains pending |
+| Size | 171,827,586 bytes |
+| SHA-256 | `6748804C5FBB82E6479383E037C39EAC0DEBB6163355639E2C83FE731493016E` (canonical and handoff match) |
+| Build result | `npm run build:android:prod` succeeded in 12m 34s |
+| Signature | `jarsigner -verify` passed; physical install remains pending |
 
 This is an internal release candidate, not a Play publication.
 
@@ -60,10 +60,10 @@ Character count: `259/400`.
 | Worker unit suite | 36/36 passed |
 | TypeScript | Passed with no diagnostics |
 | App lint | 0 errors; existing repository warnings remain |
-| Android production bundle | Pending fresh 1.1.381 build |
-| Signature and artifact hashes | Pending fresh artifact verification |
-| GitHub Actions CI | Pending release branch workflow |
-| Worker deployment | No 1.1.381 deployment yet |
+| Android production bundle | Fresh signed 1.1.381 AAB built locally |
+| Signature and artifact hashes | Passed; canonical and handoff artifacts are byte-identical |
+| GitHub Actions CI | PR #11 and post-merge main CI passed |
+| Worker deployment | Production deployment `c27c2d06-5da1-4cf7-946d-13bd499878c9`; bounded smoke checks passed except known NASA FLR provider compatibility failure |
 
 The focused suite covers adapter field separation, timezone conversion,
 missing-field handling, grid displacement, cache policy, live-screen wiring and
@@ -76,8 +76,9 @@ not available on this Windows ARM64 host.
 The production Worker is `https://omniwx-api-production.omniwx.workers.dev`.
 Open-Meteo Professional routing is active there with credentials held only in
 Worker secrets. The prior known-good deployment was
-`49c38e6c-1733-4f92-9a64-c17786106ac6`. The 1.1.381 Worker deployment decision
-and identifier remain pending CI and compatibility review.
+`49c38e6c-1733-4f92-9a64-c17786106ac6`. The 1.1.381 deployment is
+`c27c2d06-5da1-4cf7-946d-13bd499878c9`; rollback is available by restoring the
+known-good deployment through Wrangler.
 
 Bounded post-deploy astronomy smoke requests returned `ok: true`, 96 hourly
 rows and site-local time zones for Mesa (`America/Phoenix`), Payson
